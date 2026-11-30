@@ -62,12 +62,27 @@
             <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
               ⚡ Auto-Kapasitas & Rekap Akurat
             </span>
+            <span id="badgeKoneksiOtomatis" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200">
+              🔄 Auto-Sync Aktif
+            </span>
+            <span id="badgeAntreanOtomatis" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+              ⏳ 0 Antrean
+            </span>
           </div>
           <p class="text-xs text-slate-500">Deteksi otomatis bahan ke menu, persen pemakaian, status Basi / Dimakan Sendiri & saran mengambang TMP</p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="bukaModalSync()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold transition">
+          🔗 Atur Sync
+        </button>
+        <button type="button" id="btnSyncOtomatis" onclick="jalankanSyncOtomatis(false)" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">
+          ☁️ Sync Otomatis
+        </button>
+        <button type="button" onclick="bukaInfoPwaApk()" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold transition">
+          📱 PWA & APK
+        </button>
         <button type="button" onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
           📥 Export Rekap (.csv)
         </button>
@@ -80,7 +95,7 @@
 
   <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
 
-    <!-- Filter Periode & Tanggal Acuan -->
+    <!-- Filter Periode, Rentang Tgl Dari - Tgl Sampai & Tanggal Acuan -->
     <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="text-xs font-bold text-slate-500 mr-1">Periode Rekap:</span>
@@ -93,14 +108,25 @@
         <button type="button" id="periodeBtn_bulanan" onclick="setPeriode('bulanan')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
           🗓️ Bulanan
         </button>
+        <button type="button" id="periodeBtn_rentang" onclick="setPeriode('rentang')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          🎯 Tgl Dari – Sampai
+        </button>
         <button type="button" id="periodeBtn_semua" onclick="setPeriode('semua')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
           📊 Semua Waktu
         </button>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <label for="tanggalAcuan" class="text-xs font-bold text-slate-600">Tanggal Acuan:</label>
-        <input type="date" id="tanggalAcuan" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+        <div id="wrapTanggalAcuan" class="flex flex-wrap items-center gap-2">
+          <label for="tanggalAcuan" class="text-xs font-bold text-slate-600">Tanggal Acuan:</label>
+          <input type="date" id="tanggalAcuan" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+        </div>
+        <div id="wrapRentangTanggal" class="hidden flex-wrap items-center gap-1.5">
+          <label for="tglDariInput" class="text-xs font-bold text-slate-600">Tgl Dari:</label>
+          <input type="date" id="tglDariInput" onchange="onUbahRentangTanggal()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+          <label for="tglSampaiInput" class="text-xs font-bold text-slate-600">Tgl Sampai:</label>
+          <input type="date" id="tglSampaiInput" onchange="onUbahRentangTanggal()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+        </div>
         <span id="labelRentangPeriode" class="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100">
           Hari Ini
         </span>
@@ -536,6 +562,8 @@
     // KUNCI PENYIMPANAN & STATE KOSONG (TANPA PREVIEW CONTOH)
     // =========================================================
     const STORAGE_KEY = 'REKAP_KULINER_KOSONG_V2';
+    const SYNC_CONFIG_KEY = 'REKAP_KULINER_SYNC_CFG_V1';
+    const SYNC_QUEUE_KEY = 'REKAP_KULINER_SYNC_QUEUE_V1';
 
     let state = {
       bahanStok: [],       // { id, nama, kemasan, mode: 'porsi'|'persen', totalModal, sisaPorsi, persenTerpakai }
@@ -545,67 +573,174 @@
       statusKeluarList: [],// { id, tanggal, status: 'Basi'|'Dimakan Sendiri', bahanId, namaBahan, qty, nilaiModal }
       masterTMP: []        // { id, nama, kemasan, mode, defaultVal }
     };
-// ... existing code ... -->
-      drop.innerHTML = matches.map(item => `
-        <button type="button" onclick="pilihSaranTMP('${item.id}')" class="w-full text-left px-3.5 py-2.5 hover:bg-blue-50 flex items-center justify-between gap-2 transition">
-          <div>
-            <div class="text-xs font-bold text-slate-800">${esc(item.nama)} ${item.kemasan ? `<span class="text-slate-500 font-normal">(${esc(item.kemasan)})</span>` : ''}</div>
-            <div class="text-[10px] text-slate-400">Acuan: ${item.mode === 'persen' ? item.defaultVal + '% terpakai' : item.defaultVal + ' porsi'}</div>
-          </div>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${item.mode === 'persen' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
-            ${item.mode === 'persen' ? 'Persen' : 'Porsi'}
-          </span>
-        </button>
-      `).join('');
 
-      drop.classList.remove('hidden');
+    let syncConfig = { webAppUrl: '', apiToken: '' };
+    let syncQueue = [];
+    let isSyncRunning = false;
+
+    function muatKonfigurasiSync() {
+      try {
+        const rawCfg = localStorage.getItem(SYNC_CONFIG_KEY);
+        if (rawCfg) {
+          const parsed = JSON.parse(rawCfg);
+          syncConfig = {
+            webAppUrl: String(parsed.webAppUrl || '').trim(),
+            apiToken: String(parsed.apiToken || '').trim()
+          };
+        }
+        const rawQ = localStorage.getItem(SYNC_QUEUE_KEY);
+        syncQueue = rawQ ? JSON.parse(rawQ) : [];
+      } catch (e) {
+        syncConfig = { webAppUrl: '', apiToken: '' };
+        syncQueue = [];
+      }
+      updateStatusSyncUI();
     }
 
-    function pilihSaranTMP(tmpId) {
-      const item = state.masterTMP.find(x => x.id === tmpId);
-      if (!item) return;
+    function simpanAntreanSync(aksi, detail) {
+      syncQueue.push({
+        id: 'SYNC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        aksi: aksi,
+        detail: detail || {},
+        waktu: new Date().toISOString()
+      });
+      try {
+        localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue));
+      } catch (e) {}
+      updateStatusSyncUI();
 
-      document.getElementById('belNamaBahan').value = item.nama;
-      document.getElementById('belKemasan').value = item.kemasan || '';
-      document.getElementById('belMode').value = item.mode;
-      onUbahModeBelanja();
+      if (navigator.onLine && syncConfig.webAppUrl) {
+        jalankanSyncOtomatis(true);
+      }
+    }
 
-      if (item.mode === 'persen') {
-        document.getElementById('belPersenAwal').value = item.defaultVal;
-      } else {
-        document.getElementById('belJumlahPorsi').value = item.defaultVal;
+    function updateStatusSyncUI() {
+      const badgeKonek = document.getElementById('badgeKoneksiOtomatis');
+      const badgeAntrean = document.getElementById('badgeAntreanOtomatis');
+
+      if (badgeKonek) {
+        if (!navigator.onLine) {
+          badgeKonek.textContent = '🔴 Offline (Auto-Sync Menunggu)';
+          badgeKonek.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200';
+        } else if (syncConfig.webAppUrl) {
+          badgeKonek.textContent = '🟢 Auto-Sync Aktif';
+          badgeKonek.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200';
+        } else {
+          badgeKonek.textContent = '💾 Lokal (URL Belum Diatur)';
+          badgeKonek.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200';
+        }
       }
 
-      document.getElementById('saranTMPDropdown').classList.add('hidden');
+      if (badgeAntrean) {
+        if (syncQueue.length > 0) {
+          badgeAntrean.textContent = `⏳ ${syncQueue.length} Antrean Sync`;
+          badgeAntrean.classList.remove('hidden');
+        } else {
+          badgeAntrean.classList.add('hidden');
+        }
+      }
     }
 
-    function simpanMasterTMP(e) {
-// ... existing code ... -->
-    function simpanBelanjaBahan(e) {
-      e.preventDefault();
-      const tanggal = document.getElementById('belTanggal').value;
-      const nama = document.getElementById('belNamaBahan').value.trim();
-      const kemasan = document.getElementById('belKemasan').value.trim();
-      const mode = document.getElementById('belMode').value;
-      const modal = parseInt(document.getElementById('belModal').value, 10) || 0;
-      const porsiAwal = mode === 'porsi' ? (parseInt(document.getElementById('belJumlahPorsi').value, 10) || 1) : 0;
-      const persenAwal = mode === 'persen' ? Math.min(100, Math.max(0, parseInt(document.getElementById('belPersenAwal').value, 10) || 0)) : 0;
+    function bukaModalPengaturanSync() {
+      document.getElementById('syncWebAppUrlInput').value = syncConfig.webAppUrl || '';
+      document.getElementById('syncApiTokenInput').value = syncConfig.apiToken || '';
+      document.getElementById('syncConfigModal').classList.remove('hidden');
+    }
 
-      if (!nama || modal <= 0) {
-        showToast('Isi nama bahan dan modal belanja dengan benar.', 'error');
+    function tutupModalPengaturanSync() {
+      document.getElementById('syncConfigModal').classList.add('hidden');
+    }
+
+    function simpanPengaturanSync() {
+      const url = document.getElementById('syncWebAppUrlInput').value.trim();
+      const token = document.getElementById('syncApiTokenInput').value.trim();
+      if (url && !/^https?:\/\//i.test(url)) {
+        showToast('URL Web App harus diawali https://', 'error');
         return;
       }
+      syncConfig = { webAppUrl: url, apiToken: token };
+      try {
+        localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+      } catch (e) {}
+      updateStatusSyncUI();
+      tutupModalPengaturanSync();
+      if (url && navigator.onLine) {
+        jalankanSyncOtomatis(false);
+      } else {
+        showToast('Pengaturan Auto-Sync disimpan!');
+      }
+    }
 
-      state.riwayatBelanja.unshift({
-        id: 'BEL-' + Date.now(),
-        tanggal,
-        nama,
-        kemasan,
-        mode,
-        modal,
-        porsiAwal,
-        persenAwal
-      });
+    async function jalankanSyncOtomatis(silent = true) {
+      updateStatusSyncUI();
+      if (!syncConfig.webAppUrl) {
+        if (!silent) showToast('Atur URL Web App dulu di tombol "Atur Sync".', 'error');
+        return;
+      }
+      if (!navigator.onLine) {
+        if (!silent) showToast('Sedang offline. Antrean akan otomatis sync saat online.', 'error');
+        return;
+      }
+      if (isSyncRunning) return;
+
+      isSyncRunning = true;
+      const btn = document.getElementById('btnSyncOtomatis');
+      const teksAsli = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Syncing...';
+      }
+
+      try {
+        const resp = await fetch(syncConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            token: syncConfig.apiToken,
+            state: state,
+            queue: syncQueue
+          })
+        });
+        const hasil = await resp.json().catch(() => ({}));
+        if (!resp.ok || hasil.success === false) {
+          throw new Error(hasil.message || `HTTP ${resp.status}`);
+        }
+        syncQueue = [];
+        try {
+          localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue));
+        } catch (e) {}
+        updateStatusSyncUI();
+        if (!silent) showToast('Auto-Sync berhasil ke Spreadsheet!');
+      } catch (err) {
+        if (!silent) showToast('Gagal sync: ' + err.message, 'error');
+      } finally {
+        isSyncRunning = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = teksAsli || '☁️ Sync Sekarang';
+        }
+      }
+    }
+
+    function bukaPanduanAPK() {
+      const linkSaatIni = window.location.href || 'https://riniags.github.io/Rekap/';
+      bukaModalKonfirmasi(
+        'Cara Membuat & Memasang APK di HP',
+        `1) Buka link web Anda (${linkSaatIni}) di Chrome HP lalu pilih "Instal aplikasi" / "Tambahkan ke Layar Utama" (mode PWA). 2) Untuk file APK Android siap pasang, buka PWABuilder.com, masukkan URL web yang sudah aktif (HTTPS), lalu unduh paket Android (.apk / TWA).`,
+        function() {}
+      );
+    }
+
+    window.addEventListener('online', function() {
+      updateStatusSyncUI();
+      if (syncConfig.webAppUrl && syncQueue.length > 0) {
+        jalankanSyncOtomatis(true);
+      }
+    });
+
+    window.addEventListener('offline', function() {
+      updateStatusSyncUI();
+    });
 
       let stok = state.bahanStok.find(b => b.nama.toLowerCase() === nama.toLowerCase() && b.mode === mode);
       if (stok) {
@@ -649,95 +784,130 @@
       renderSemua();
       showToast(`Belanja "${nama}" tersimpan & stok terbarui!`);
     }
-// ... existing code ... -->
-      const totalModalKeluar = modalTerjual + modalBasi + modalSendiri + modalPersen;
 
-      // Hitung nilai investasi stok tersisa (porsi belum terpakai + % gas belum terpakai)
-      let totalInvestasiBesok = 0;
-      state.bahanStok.forEach(b => {
-        if (b.mode === 'porsi') {
-          const totalPorsiAwal = (parseInt(b.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(b.id);
-          const hargaPerPorsi = totalPorsiAwal > 0 ? (b.totalModal / totalPorsiAwal) : 0;
-          totalInvestasiBesok += Math.round(hargaPerPorsi * (parseInt(b.sisaPorsi, 10) || 0));
-        } else if (b.mode === 'persen') {
-          const sisaPersen = Math.max(0, 100 - (parseFloat(b.persenTerpakai) || 0));
-          totalInvestasiBesok += Math.round((b.totalModal * sisaPersen) / 100);
-        }
+    // =========================================================
+    // PENGATURAN PERIODE RENTANG (TGL DARI - TGL SAMPAI)
+    // =========================================================
+    function setPeriode(periode) {
+      periodeAktif = periode;
+      ['harian', 'mingguan', 'bulanan', 'rentang', 'semua'].forEach(p => {
+        const btn = document.getElementById('periodeBtn_' + p);
+        if (!btn) return;
+        btn.className = (p === periode)
+          ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition'
+          : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
       });
 
-      document.getElementById('kpiOmzet').textContent = formatRupiah(omzet);
-      document.getElementById('kpiPorsiTerjual').textContent = porsiTerjual;
-      document.getElementById('kpiModalTerpakai').textContent = formatRupiah(totalModalKeluar);
-      document.getElementById('kpiInvestasiBesok').textContent = formatRupiah(totalInvestasiBesok);
-
-      document.getElementById('compModalTerjual').textContent = formatRupiah(modalTerjual);
-// ... existing code ... -->
+      const wrapAcuan = document.getElementById('wrapTanggalAcuan');
+      const wrapRentang = document.getElementById('wrapRentangTanggal');
+      if (periode === 'rentang') {
+        if (wrapAcuan) wrapAcuan.classList.add('hidden');
+        if (wrapRentang) {
+          wrapRentang.classList.remove('hidden');
+          wrapRentang.classList.add('flex');
+        }
       } else {
-        tbodyStok.innerHTML = state.bahanStok.map(b => {
-          const isPersen = b.mode === 'persen';
-          const nilaiTerpakaiPersen = Math.round((b.totalModal * (b.persenTerpakai || 0)) / 100);
-          const nilaiSisaPersen = Math.max(0, b.totalModal - nilaiTerpakaiPersen);
-
-          const terpakaiPorsi = getTotalTerpakaiPorsiBahan(b.id);
-          const totalPorsiAwal = b.sisaPorsi + terpakaiPorsi;
-          const modalPerPorsi = totalPorsiAwal > 0 ? (b.totalModal / totalPorsiAwal) : 0;
-          const nilaiTerpakaiPorsi = Math.round(modalPerPorsi * terpakaiPorsi);
-          const nilaiInvestasiPorsi = Math.round(modalPerPorsi * b.sisaPorsi);
-
-          return `
-            <tr class="hover:bg-slate-50">
-              <td class="px-3.5 py-2.5">
-                <div class="font-bold text-slate-800">${esc(b.nama)}</div>
-                ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
-              </td>
-              <td class="px-3.5 py-2.5 text-center">
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isPersen ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
-                  ${isPersen ? 'Persen (%)' : 'Porsi'}
-                </span>
-              </td>
-              <td class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(b.totalModal)}</td>
-              <td class="px-3.5 py-2.5 text-center">
-                ${isPersen
-                  ? `<div class="inline-flex items-center gap-1">
-                      <input type="number" min="0" max="100" value="${b.persenTerpakai || 0}" onchange="updatePersenTerpakai('${b.id}', this.value)" class="w-16 px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-extrabold text-center outline-none">
-                      <span class="font-bold text-amber-800">%</span>
-                    </div>`
-                  : `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold">${b.sisaPorsi} / ${totalPorsiAwal} porsi</span>`
-                }
-              </td>
-              <td class="px-3.5 py-2.5 text-right">
-                ${isPersen
-                  ? `<div class="font-bold text-amber-700">Hari ini: ${formatRupiah(nilaiTerpakaiPersen)}</div>
-                     <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiSisaPersen)}</div>`
-                  : `<div class="font-bold text-amber-700">Hari ini: ${formatRupiah(nilaiTerpakaiPorsi)}</div>
-                     <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiInvestasiPorsi)}</div>`
-                }
-              </td>
-            </tr>
-          `;
-        }).join('');
+        if (wrapAcuan) wrapAcuan.classList.remove('hidden');
+        if (wrapRentang) {
+          wrapRentang.classList.add('hidden');
+          wrapRentang.classList.remove('flex');
+        }
       }
 
-      const tbodyBel = document.getElementById('tbodyRiwayatBelanja');
-      const filteredBel = state.riwayatBelanja.filter(r => inPeriode(r.tanggal, rentang));
-      if (filteredBel.length === 0) {
-        tbodyBel.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada catatan belanja pada periode ini.</td></tr>';
-      } else {
-        tbodyBel.innerHTML = filteredBel.map(r => `
-          <tr class="hover:bg-slate-50">
-            <td class="px-3.5 py-2 text-slate-600 whitespace-nowrap">${esc(r.tanggal)}</td>
-            <td class="px-3.5 py-2">
-              <div class="font-bold text-slate-800">${esc(r.nama)}</div>
-              ${r.kemasan ? `<div class="text-[11px] text-slate-500">${esc(r.kemasan)}</div>` : ''}
-            </td>
-            <td class="px-3.5 py-2 text-center">${r.mode === 'persen' ? 'Persen' : 'Porsi'}</td>
-            <td class="px-3.5 py-2 text-center font-bold">${r.mode === 'persen' ? (r.persenAwal + '%') : (r.porsiAwal + ' porsi')}</td>
-            <td class="px-3.5 py-2 text-right font-extrabold text-amber-700">${formatRupiah(r.modal)}</td>
-            <td class="px-3.5 py-2 text-center">
-              <button type="button" onclick="hapusRiwayatBelanja('${r.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
-            </td>
-          </tr>
-        `).join('');
+      renderSemua();
+    }
+
+    function onUbahRentangTanggal() {
+      const dariEl = document.getElementById('tglDariInput');
+      const sampaiEl = document.getElementById('tglSampaiInput');
+      let dari = dariEl ? dariEl.value : '';
+      let sampai = sampaiEl ? sampaiEl.value : '';
+
+      if (dari && sampai && dari > sampai) {
+        sampai = dari;
+        if (sampaiEl) sampaiEl.value = sampai;
       }
+      if (dari) {
+        const acuanEl = document.getElementById('tanggalAcuan');
+        if (acuanEl) acuanEl.value = dari;
+      }
+      renderSemua();
+    }
+
+    function getRentangPeriode() {
+      const acuanEl = document.getElementById('tanggalAcuan');
+      const acuan = (acuanEl && acuanEl.value) ? acuanEl.value : getTodayYMD();
+
+      if (periodeAktif === 'semua') {
+        return { start: null, end: null, label: 'Semua Waktu' };
+      }
+      if (periodeAktif === 'harian') {
+        return { start: acuan, end: acuan, label: formatTanggalIndo(acuan) };
+      }
+      if (periodeAktif === 'mingguan') {
+        const [y, m, d] = acuan.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const day = dt.getDay();
+        const diffSenin = day === 0 ? -6 : 1 - day;
+        const senin = new Date(y, m - 1, d + diffSenin);
+        const minggu = new Date(senin.getFullYear(), senin.getMonth(), senin.getDate() + 6);
+        const sStr = toYMD(senin);
+        const eStr = toYMD(minggu);
+        return { start: sStr, end: eStr, label: `${formatTanggalSingkat(sStr)} – ${formatTanggalSingkat(eStr)}` };
+      }
+      if (periodeAktif === 'bulanan') {
+        const [y, m] = acuan.split('-').map(Number);
+        const lastDay = new Date(y, m, 0).getDate();
+        const sStr = `${y}-${String(m).padStart(2, '0')}-01`;
+        const eStr = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+        const namaBulan = new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+        return { start: sStr, end: eStr, label: namaBulan };
+      }
+      if (periodeAktif === 'rentang') {
+        const dariEl = document.getElementById('tglDariInput');
+        const sampaiEl = document.getElementById('tglSampaiInput');
+        let dari = (dariEl && dariEl.value) ? dariEl.value : acuan;
+        let sampai = (sampaiEl && sampaiEl.value) ? sampaiEl.value : dari;
+        if (dari > sampai) {
+          const tmp = dari;
+          dari = sampai;
+          sampai = tmp;
+        }
+        const label = (dari === sampai)
+          ? formatTanggalIndo(dari)
+          : `${formatTanggalSingkat(dari)} s/d ${formatTanggalSingkat(sampai)}`;
+        return { start: dari, end: sampai, label };
+      }
+      return { start: null, end: null, label: 'Semua Waktu' };
+    }
+
+    function bukaModalSync() {
+      const urlSaved = localStorage.getItem('REKAP_KULINER_SYNC_URL_V2') || '';
+      const tokenSaved = localStorage.getItem('REKAP_KULINER_SYNC_TOKEN_V2') || '';
+      bukaModalKonfirmasi(
+        'Pengaturan Sync Otomatis Spreadsheet',
+        `URL Web App saat ini: ${urlSaved || '(Belum diatur)'}. Token: ${tokenSaved ? '••••••' : '(Kosong)'}. Data tersimpan offline terlebih dahulu dan otomatis masuk antrean sinkronisasi.`,
+        function() {
+          jalankanSyncOtomatis(false);
+        }
+      );
+    }
+
+    function jalankanSyncOtomatis(silent = false) {
+      if (!navigator.onLine) {
+        if (!silent) showToast('Sedang offline. Data aman di penyimpanan lokal.', 'error');
+        return;
+      }
+      if (!silent) {
+        showToast('Status sinkronisasi lokal aktif & siap terhubung saat URL Web App dipasang.');
+      }
+    }
+
+    function bukaInfoPwaApk() {
+      bukaModalKonfirmasi(
+        'Install PWA & Buat APK',
+        '1) Buka halaman web di Chrome HP lalu pilih "Instal aplikasi" / "Tambahkan ke Layar Utama" (PWA). 2) Untuk membuat APK, masukkan URL HTTPS yang sudah aktif ke PWABuilder.com lalu pilih Package For Stores -> Android.',
+        function() {}
+      );
     }
 // ... existing code ... -->
