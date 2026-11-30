@@ -105,7 +105,7 @@
         <button type="button" id="periodeBtn_harian" onclick="setPeriode('harian')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition">📅 Harian</button>
         <button type="button" id="periodeBtn_mingguan" onclick="setPeriode('mingguan')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">📆 Mingguan</button>
         <button type="button" id="periodeBtn_bulanan" onclick="setPeriode('bulanan')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">🗓️ Bulanan</button>
-        <button type="button" id="periodeBtn_rentang" onclick="setPeriode('rentang')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">🎯 Tgl Dari – Sampai</button>
+        <button type="button" id="periodeBtn_rentang" onclick="setPeriode('rentang')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">🎯 Pilih Tanggal Sendiri</button>
         <button type="button" id="periodeBtn_semua" onclick="setPeriode('semua')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">📊 Semua Waktu</button>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -124,28 +124,38 @@
     </section>
 
     <!-- KPI -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <section class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
         <div class="text-xs font-semibold text-slate-500">Total Pemasukan (Omzet)</div>
         <div class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-1" id="kpiOmzet">Rp 0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Porsi menu terjual: <span id="kpiPorsiTerjual" class="font-bold text-slate-700">0</span> porsi</div>
+        <div class="text-[11px] text-slate-400 mt-1">Porsi terjual: <span id="kpiPorsiTerjual" class="font-bold text-slate-700">0</span></div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <div class="text-xs font-semibold text-slate-500">Total Modal Belanja</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1" id="kpiTotalBelanja">Rp 0</div>
+        <div class="text-[11px] text-slate-400 mt-1">Dari <span id="kpiJumlahBelanja">0</span> catatan belanja</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
         <div class="text-xs font-semibold text-slate-500">Modal Keluar Terpakai</div>
-        <div class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1" id="kpiModalTerpakai">Rp 0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Modal terpakai hari/periode ini</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-orange-600 mt-1" id="kpiModalTerpakai">Rp 0</div>
+        <div class="text-[11px] text-slate-400 mt-1">Terpakai hari/periode ini</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
-        <div class="text-xs font-semibold text-slate-500">Investasi Sisa Buat Besok</div>
+        <div class="text-xs font-semibold text-slate-500">Keuntungan Bersih</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiUntungBersih">Rp 0</div>
+        <div class="text-[11px] text-slate-400 mt-1">Omzet dikurangi modal keluar</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <div class="text-xs font-semibold text-slate-500">Investasi Sisa Besok</div>
         <div class="text-xl sm:text-2xl font-extrabold text-indigo-600 mt-1" id="kpiInvestasiBesok">Rp 0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Nilai stok porsi & % yang tersisa</div>
+        <div class="text-[11px] text-slate-400 mt-1">Nilai stok & % tersisa</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
         <div class="text-xs font-semibold text-slate-500">Status Balik Modal</div>
         <div class="mt-1" id="kpiBalikModalBadge">
           <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600">Belum Ada Data</span>
         </div>
-        <div class="text-[11px] text-slate-500 mt-1" id="kpiBalikModalDetail">Pantau BEP periode aktif</div>
+        <div class="text-[11px] text-slate-500 mt-1" id="kpiBalikModalDetail">Pantau BEP</div>
       </div>
     </section>
 
@@ -238,6 +248,15 @@
             </select>
           </div>
           <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
+            <select id="belKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+              <option value="Bahan Baku Utama">Bahan Baku Utama</option>
+              <option value="Bumbu & Pelengkap">Bumbu & Pelengkap</option>
+              <option value="Kemasan & Gas">Kemasan & Gas</option>
+              <option value="Operasional Lain">Operasional Lainnya</option>
+            </select>
+          </div>
+          <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">Modal Belanja (Rp)</label>
             <input type="number" id="belModal" min="1" placeholder="Nominal modal (Rp)" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
           </div>
@@ -279,7 +298,10 @@
           </div>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
-          <h2 class="text-sm font-extrabold text-slate-900 mb-3">🧾 Riwayat Belanja Bahan (Periode Aktif)</h2>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <h2 class="text-sm font-extrabold text-slate-900">🧾 Riwayat Belanja Bahan (Periode Aktif)</h2>
+            <input type="text" id="cariBelanjaInput" oninput="renderSemua()" placeholder="Cari bahan / kategori..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
+          </div>
           <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[220px]">
             <table class="w-full text-left border-collapse text-xs">
               <thead class="bg-slate-800 text-white sticky top-0">
@@ -379,6 +401,10 @@
             <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between text-xs">
               <span class="font-bold text-blue-900">Omzet: <span id="jualRingkasanOmzet" class="font-extrabold">Rp 0</span></span>
               <span class="font-bold text-slate-600">Modal Bahan: <span id="jualRingkasanModal" class="font-extrabold text-amber-700">Rp 0</span></span>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Opsional)</label>
+              <input type="text" id="jualCatatanInput" placeholder="Misal: Bungkus / Makan di tempat" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none">
+            </div>
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Penjualan</button>
           </form>
@@ -417,7 +443,10 @@
       </div>
       <div class="lg:col-span-8 space-y-4">
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
-          <h2 class="text-sm font-extrabold text-slate-900 mb-3">📜 Riwayat Penjualan Menu (Periode Aktif)</h2>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <h2 class="text-sm font-extrabold text-slate-900">📜 Riwayat Penjualan Menu (Periode Aktif)</h2>
+            <input type="text" id="cariJualInput" oninput="renderSemua()" placeholder="Cari menu / catatan..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
+          </div>
           <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[240px]">
             <table class="w-full text-left border-collapse text-xs">
               <thead class="bg-slate-800 text-white sticky top-0">
@@ -427,6 +456,15 @@
                   <th class="px-3.5 py-2.5 font-bold text-center">Porsi</th>
                   <th class="px-3.5 py-2.5 font-bold text-right">Omzet</th>
                   <th class="px-3.5 py-2.5 font-bold text-right">Modal Bahan</th>
+                  <th class="px-3.5 py-2.5 font-bold text-center">Aksi</th>
+                <tr>
+                  <th class="px-3.5 py-2.5 font-bold">Tanggal</th>
+                  <th class="px-3.5 py-2.5 font-bold">Menu</th>
+                  <th class="px-3.5 py-2.5 font-bold text-center">Porsi</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Harga Satuan</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Total Omzet</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Modal Bahan</th>
+                  <th class="px-3.5 py-2.5 font-bold">Catatan</th>
                   <th class="px-3.5 py-2.5 font-bold text-center">Aksi</th>
                 </tr>
               </thead>
@@ -994,10 +1032,11 @@
       const modal = parseInt(document.getElementById('belModal').value, 10) || 0;
       const porsiAwal = mode === 'porsi' ? (parseInt(document.getElementById('belJumlahPorsi').value, 10) || 1) : 0;
       const persenSisaAwal = mode === 'persen' ? Math.min(100, Math.max(0, parseInt(document.getElementById('belPersenSisaAwal').value, 10) || 0)) : 100;
+      const kategori = document.getElementById('belKategori') ? document.getElementById('belKategori').value : 'Bahan Baku Utama';
 
       if (!nama || modal <= 0) { showToast('Isi nama bahan dan modal belanja dengan benar.', 'error'); return; }
 
-      state.riwayatBelanja.unshift({ id: 'BEL-' + Date.now(), tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal });
+      state.riwayatBelanja.unshift({ id: 'BEL-' + Date.now(), tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori });
 
       let stok = state.bahanStok.find(b => b.nama.toLowerCase() === nama.toLowerCase() && b.mode === mode);
       if (stok) {
@@ -1200,6 +1239,7 @@
       const menuId = document.getElementById('jualMenuSelect').value;
       const qty = Math.max(1, parseInt(document.getElementById('jualQtyInput').value, 10) || 1);
       const harga = parseInt(document.getElementById('jualHargaInput').value, 10) || 0;
+      const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       const menu = state.menuList.find(m => m.id === menuId);
       if (!menu) { showToast('Tambahkan & pilih menu terlebih dahulu.', 'error'); return; }
       for (const r of menu.resep) {
@@ -1217,10 +1257,11 @@
         if (bahan && butuh > 0) bahan.sisaPorsi -= butuh;
       });
       const modalBahanTerpakai = hitungModalPerPorsiMenu(menu.resep) * qty;
-      state.penjualanList.unshift({ id: 'JUAL-' + Date.now(), tanggal, menuId: menu.id, namaMenu: menu.nama, qty, harga, modalBahanTerpakai });
+      state.penjualanList.unshift({ id: 'JUAL-' + Date.now(), tanggal, menuId: menu.id, namaMenu: menu.nama, qty, harga, modalBahanTerpakai, catatan });
       simpanState();
       simpanAntreanSync('penjualan', { menu: menu.nama, qty });
       document.getElementById('jualQtyInput').value = 1;
+      if (document.getElementById('jualCatatanInput')) document.getElementById('jualCatatanInput').value = '';
       hitungRingkasanTransaksi();
       renderSemua();
       showToast(`Penjualan ${qty} porsi ${menu.nama} tersimpan & stok berkurang!`);
@@ -1403,6 +1444,7 @@
       const omzet = jualPeriode.reduce((acc, j) => acc + (j.qty * j.harga), 0);
       const porsiTerjual = jualPeriode.reduce((acc, j) => acc + j.qty, 0);
       const modalTerjual = jualPeriode.reduce((acc, j) => acc + (j.modalBahanTerpakai || 0), 0);
+      const totalModalBelanja = belanjaPeriode.reduce((acc, b) => acc + b.modal, 0);
       const modalBasi = keluarPeriode.filter(k => k.status === 'Basi').reduce((acc, k) => acc + k.nilaiModal, 0);
       const modalSendiri = keluarPeriode.filter(k => k.status === 'Dimakan Sendiri').reduce((acc, k) => acc + k.nilaiModal, 0);
 
@@ -1431,6 +1473,13 @@
       });
 
       document.getElementById('kpiOmzet').textContent = formatRupiah(omzet);
+      document.getElementById('kpiTotalBelanja').textContent = formatRupiah(totalModalBelanja);
+      document.getElementById('kpiJumlahBelanja').textContent = belanjaPeriode.length;
+      
+      const untungBersih = omzet - totalModalKeluar;
+      const untungEl = document.getElementById('kpiUntungBersih');
+      untungEl.textContent = (untungBersih >= 0 ? '' : '-') + formatRupiah(Math.abs(untungBersih));
+      untungEl.className = untungBersih >= 0 ? 'text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1' : 'text-xl sm:text-2xl font-extrabold text-rose-600 mt-1';
       document.getElementById('kpiPorsiTerjual').textContent = porsiTerjual;
       document.getElementById('kpiModalTerpakai').textContent = formatRupiah(totalModalKeluar);
       document.getElementById('kpiInvestasiBesok').textContent = formatRupiah(totalInvestasiBesok);
@@ -1512,12 +1561,21 @@
       if (filteredBel.length === 0) {
         tbodyBel.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada catatan belanja pada periode ini.</td></tr>';
       } else {
+      const kwBel = (document.getElementById('cariBelanjaInput')?.value || '').trim().toLowerCase();
+      const filteredBel = state.riwayatBelanja.filter(r => inPeriode(r.tanggal, rentang)).filter(r => {
+        if (kwBel && !r.nama.toLowerCase().includes(kwBel) && !(r.kategori || '').toLowerCase().includes(kwBel)) return false;
+        return true;
+      });
+
+      if (filteredBel.length === 0) {
+        tbodyBel.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada catatan belanja pada periode ini.</td></tr>';
+      } else {
         tbodyBel.innerHTML = filteredBel.map(r => `
           <tr class="hover:bg-slate-50">
             <td class="px-3.5 py-2 text-slate-600 whitespace-nowrap">${esc(r.tanggal)}</td>
             <td class="px-3.5 py-2">
               <div class="font-bold text-slate-800">${esc(r.nama)}</div>
-              ${r.kemasan ? `<div class="text-[11px] text-slate-500">${esc(r.kemasan)}</div>` : ''}
+              <div class="text-[11px] text-slate-500">${esc(r.kemasan || '')} <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100">${esc(r.kategori || 'Bahan Baku')}</span></div>
             </td>
             <td class="px-3.5 py-2 text-center">${r.mode === 'persen' ? 'Persen' : 'Porsi'}</td>
             <td class="px-3.5 py-2 text-center font-bold">${r.mode === 'persen' ? ((r.persenSisaAwal ?? 100) + '% sisa') : (r.porsiAwal + ' porsi')}</td>
@@ -1585,17 +1643,30 @@
       if (jualFiltered.length === 0) {
         tbodyJual.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada penjualan pada periode ini.</td></tr>';
       } else {
+      const kwJual = (document.getElementById('cariJualInput')?.value || '').trim().toLowerCase();
+      const jualFiltered = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang)).filter(j => {
+        if (kwJual && !j.namaMenu.toLowerCase().includes(kwJual) && !(j.catatan || '').toLowerCase().includes(kwJual)) return false;
+        return true;
+      });
+
+      if (jualFiltered.length === 0) {
+        tbodyJual.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Belum ada penjualan pada periode ini.</td></tr>';
+      } else {
         tbodyJual.innerHTML = jualFiltered.map(j => `
           <tr class="hover:bg-slate-50">
             <td class="px-3.5 py-2 text-slate-600 whitespace-nowrap">${esc(j.tanggal)}</td>
             <td class="px-3.5 py-2 font-bold text-slate-800">${esc(j.namaMenu)}</td>
             <td class="px-3.5 py-2 text-center font-extrabold text-blue-700">${j.qty} porsi</td>
+            <td class="px-3.5 py-2 text-right text-slate-500">${formatRupiah(j.harga)}</td>
             <td class="px-3.5 py-2 text-right font-extrabold text-slate-900">${formatRupiah(j.qty * j.harga)}</td>
             <td class="px-3.5 py-2 text-right font-semibold text-amber-700">${formatRupiah(j.modalBahanTerpakai || 0)}</td>
+            <td class="px-3.5 py-2 text-slate-500">${esc(j.catatan || '-')}</td>
             <td class="px-3.5 py-2 text-center">
               <button type="button" onclick="hapusPenjualanMenu('${j.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
             </td>
           </tr>
+        `).join('');
+      }
         `).join('');
       }
 
@@ -1673,11 +1744,11 @@
         [],
         ['RIWAYAT BELANJA BAHAN'],
         ['Tanggal', 'Nama Bahan', 'Kemasan', 'Mode', 'Porsi / % Sisa Awal', 'Modal'],
-        ...belanjaPeriode.map(b => [b.tanggal, `"${(b.nama || '').replace(/"/g, '""')}"`, `"${(b.kemasan || '').replace(/"/g, '""')}"`, b.mode, b.mode === 'persen' ? `${b.persenSisaAwal ?? 100}% sisa` : b.porsiAwal, b.modal]),
+        ...belanjaPeriode.map(b => [b.tanggal, `"${(b.nama || '').replace(/"/g, '""')}"`, `"${(b.kemasan || '').replace(/"/g, '""')}"`, `"${(b.kategori || '').replace(/"/g, '""')}"`, b.mode, b.mode === 'persen' ? `${b.persenSisaAwal ?? 100}% sisa` : b.porsiAwal, b.modal]),
         [],
         ['RIWAYAT PENJUALAN'],
         ['Tanggal', 'Menu', 'Porsi', 'Harga', 'Omzet', 'Modal Bahan'],
-        ...jualPeriode.map(j => [j.tanggal, `"${(j.namaMenu || '').replace(/"/g, '""')}"`, j.qty, j.harga, j.qty * j.harga, j.modalBahanTerpakai || 0]),
+        ...jualPeriode.map(j => [j.tanggal, `"${(j.namaMenu || '').replace(/"/g, '""')}"`, j.qty, j.harga, j.qty * j.harga, j.modalBahanTerpakai || 0, `"${(j.catatan || '-').replace(/"/g, '""')}"`]),
         [],
         ['RIWAYAT BASI / DIMAKAN SENDIRI'],
         ['Tanggal', 'Status', 'Bahan', 'Porsi', 'Nilai Modal Keluar'],
