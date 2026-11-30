@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#d97706">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Rekap Kuliner">
+  <link id="pwaManifestLink" rel="manifest">
+  <title>Rekap Modal & Keuntungan Kuliner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Toast Notifikasi -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden transition-all duration-300">
+    <div id="toastContent" class="px-4 py-3 rounded-xl shadow-lg text-sm font-semibold text-white bg-slate-900 flex items-center gap-2 max-w-sm">
+      <span id="toastIcon">✅</span>
+      <span id="toastText">Berhasil</span>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+      <h3 class="text-base font-extrabold text-slate-900" id="confirmTitle">Konfirmasi</h3>
+      <p class="text-sm text-slate-600 mt-2 leading-relaxed" id="confirmMessage">Apakah Anda yakin?</p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" onclick="tutupModalKonfirmasi()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          Batal
+        </button>
+        <button type="button" id="confirmYesBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan Google Spreadsheet -->
+  <div id="sheetConfigModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-100 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">🔗 Sambungkan ke Google Spreadsheet</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Masukkan URL Web App Google Apps Script & Token API Anda</p>
+        </div>
+        <button type="button" onclick="tutupModalSheet()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">URL Web App Apps Script (https://script.google.com/...)</label>
+          <input type="url" id="cfgWebAppUrl" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Token Keamanan (Sesuai API_TOKEN di Apps Script)</label>
+          <input type="text" id="cfgApiToken" placeholder="Contoh: KULINER_TOKEN_2026" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+          <b>Mode Offline-First:</b> Saat sinyal kurang bagus atau URL belum diisi, semua catatan tetap tersimpan di HP/browser dan otomatis masuk antrean sinkronisasi saat koneksi tersedia.
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2 pt-2">
+        <button type="button" onclick="tutupModalSheet()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          Tutup
+        </button>
+        <button type="button" onclick="simpanKonfigurasiSheet()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white transition">
+          💾 Simpan & Tarik Data Sheet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center font-extrabold text-lg shadow-xs shrink-0">
+          🍜
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Rekap Modal & Keuntungan Kuliner</h1>
+            <span id="badgeKoneksi" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+              🟢 Online
+            </span>
+            <span id="badgeAntrean" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+              ⏳ 0 Antrean Sync
+            </span>
+          </div>
+          <p class="text-xs text-slate-500" id="statusSheetTeks">Mulai dari 0 • Penyimpanan Lokal + Siap Sinkron Google Spreadsheet</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="bukaModalSheet()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold transition">
+          🔗 Atur Spreadsheet
+        </button>
+        <button type="button" id="btnSyncSekarang" onclick="sinkronkanKeSpreadsheet(false)" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">
+          ☁️ Sync Sheet
+        </button>
+        <button type="button" id="btnInstallApp" onclick="klikInstallAplikasi()" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">
+          📲 Install PWA
+        </button>
+        <button type="button" onclick="exportLaporanCSV()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
+          📥 Export CSV
+        </button>
+        <button type="button" onclick="konfirmasiKosongkanSemua()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+          🗑️ Kosongkan Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Filter Periode & Tanggal Acuan -->
+    <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-xs font-bold text-slate-500 mr-1">Periode Rekap:</span>
+        <button type="button" id="periodeBtn_harian" onclick="setPeriode('harian')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition">
+          📅 Harian
+        </button>
+        <button type="button" id="periodeBtn_mingguan" onclick="setPeriode('mingguan')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          📆 Mingguan
+        </button>
+        <button type="button" id="periodeBtn_bulanan" onclick="setPeriode('bulanan')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          🗓️ Bulanan
+        </button>
+        <button type="button" id="periodeBtn_semua" onclick="setPeriode('semua')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          📊 Semua Waktu
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="tanggalAcuan" class="text-xs font-bold text-slate-600">Tanggal Acuan:</label>
+        <input type="date" id="tanggalAcuan" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+        <span id="labelRentangPeriode" class="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100">
+          Hari Ini
+        </span>
+      </div>
+    </section>
+
+    <!-- Kartu Ringkasan (KPI) -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <div class="text-xs font-semibold text-slate-500">Total Pemasukan (Omzet)</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-1" id="statOmzet">Rp 0</div>
+        <div class="text-[11px] text-slate-400 mt-1">Total terjual: <span id="statTotalPorsi" class="font-bold text-slate-700">0</span> porsi</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <div class="text-xs font-semibold text-slate-500">Total Modal Belanja</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1" id="statModal">Rp 0</div>
+        <div class="text-[11px] text-slate-400 mt-1">Dari <span id="statJumlahBelanja" class="font-bold text-slate-700">0</span> catatan belanja</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <div class="text-xs font-semibold text-slate-500">Keuntungan Bersih</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="statUntung">Rp 0</div>
+        <div class="text-[11px] text-slate-400 mt-1">Omzet dikurangi modal belanja</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        <div class="text-xs font-semibold text-slate-500">Status Balik Modal</div>
+        <div class="mt-1" id="statBalikModalBadge">
+          <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600">Belum Ada Data</span>
+        </div>
+        <div class="text-[11px] text-slate-500 mt-1" id="statBalikModalDetail">Mulai catat modal & penjualan dari 0</div>
+      </div>
+    </section>
+
+    <!-- Rekap Per Menu & Tabel Rekap Periode -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3">🍜 Rekap Porsi Terjual Per Menu</h2>
+        <div id="rekapPerMenuList" class="space-y-2 max-h-[210px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="lg:col-span-7 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide" id="judulTabelRekapPeriode">📊 Ringkasan Keuntungan Harian (7 Hari Terakhir)</h2>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[210px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-800 text-white sticky top-0">
+              <tr>
+                <th class="px-3 py-2 font-bold">Periode</th>
+                <th class="px-3 py-2 font-bold text-center">Terjual</th>
+                <th class="px-3 py-2 font-bold text-right">Omzet</th>
+                <th class="px-3 py-2 font-bold text-right">Modal</th>
+                <th class="px-3 py-2 font-bold text-right">Untung / Rugi</th>
+                <th class="px-3 py-2 font-bold text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRekapPeriode" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigasi Tab Utama -->
+    <div class="bg-white p-1.5 rounded-2xl border border-slate-200 inline-flex flex-wrap gap-1.5 w-full sm:w-auto">
+      <button type="button" id="tabBtn_penjualan" onclick="switchTab('penjualan')" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition">
+        🧾 1. Catat Penjualan Menu
+      </button>
+      <button type="button" id="tabBtn_modal" onclick="switchTab('modal')" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 transition">
+        🛒 2. Catat Modal Belanja Bahan
+      </button>
+      <button type="button" id="tabBtn_menu" onclick="switchTab('menu')" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 transition">
+        📋 3. Daftar Menu & Harga
+      </button>
+    </div>
+
+    <!-- PANEL 1: CATAT PENJUALAN MENU -->
+    <section id="panel_penjualan" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs h-fit">
+        <h2 class="text-sm font-extrabold text-slate-900 mb-4 flex items-center gap-2">
+          <span>🍜</span><span>Input Penjualan</span>
+        </h2>
+
+        <form id="formPenjualan" onsubmit="simpanPenjualan(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Penjualan</label>
+            <input type="date" id="jualTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Menu Terjual</label>
+            <select id="jualMenuId" onchange="onPilihMenuJual()" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+              <option value="">-- Tambah Menu di Tab 3 Dulu --</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Porsi</label>
+              <input type="number" id="jualQty" min="1" value="1" oninput="hitungSubtotalJual()" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Harga / Porsi (Rp)</label>
+              <input type="number" id="jualHarga" min="0" oninput="hitungSubtotalJual()" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Opsional)</label>
+            <input type="text" id="jualCatatan" placeholder="Contoh: Makan di tempat / Bungkus" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between">
+            <span class="text-xs font-bold text-blue-800">Total Pemasukan:</span>
+            <span class="text-base font-extrabold text-blue-700" id="jualSubtotalTeks">Rp 0</span>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">
+            💾 Simpan Penjualan
+          </button>
+        </form>
+      </div>
+
+      <div class="lg:col-span-8 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">📜 Rincian Penjualan (Sesuai Periode Terpilih)</h2>
+            <p class="text-xs text-slate-500">Daftar porsi menu yang terjual pada periode aktif</p>
+          </div>
+          <input type="text" id="cariJualInput" oninput="renderTabelPenjualan()" placeholder="Cari menu / catatan..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-full sm:w-52 outline-none focus:border-blue-500">
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[430px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-800 text-white sticky top-0">
+              <tr>
+                <th class="px-3.5 py-2.5 font-bold">Tanggal</th>
+                <th class="px-3.5 py-2.5 font-bold">Nama Menu</th>
+                <th class="px-3.5 py-2.5 font-bold text-center">Porsi</th>
+                <th class="px-3.5 py-2.5 font-bold text-right">Harga Satuan</th>
+                <th class="px-3.5 py-2.5 font-bold text-right">Total Omzet</th>
+                <th class="px-3.5 py-2.5 font-bold">Catatan</th>
+                <th class="px-3.5 py-2.5 font-bold text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyPenjualan" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 2: CATAT MODAL BELANJA BAHAN BAKU -->
+    <section id="panel_modal" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs h-fit">
+        <h2 class="text-sm font-extrabold text-slate-900 mb-4 flex items-center gap-2">
+          <span>🛒</span><span>Input Modal Belanja Bahan</span>
+        </h2>
+
+        <form id="formModalBelanja" onsubmit="simpanModalBelanja(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Belanja</label>
+            <input type="date" id="modalTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Rincian Bahan yang Dibeli</label>
+            <textarea id="modalRincian" rows="3" placeholder="Contoh: Ayam, sayur, mie mentah, baso, kulit pangsit mentah" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Total Modal Keluar (Rp)</label>
+            <input type="number" id="modalNominal" min="1" placeholder="Contoh: 200000" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
+            <select id="modalKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+              <option value="Bahan Baku Utama">Bahan Baku Utama</option>
+              <option value="Bumbu & Pelengkap">Bumbu & Pelengkap</option>
+              <option value="Kemasan & Gas">Kemasan & Gas</option>
+              <option value="Operasional Lain">Operasional Lainnya</option>
+            </select>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold transition shadow-xs">
+            💾 Simpan Modal Belanja
+          </button>
+        </form>
+      </div>
+
+      <div class="lg:col-span-8 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">💸 Riwayat Modal Belanja (Sesuai Periode Terpilih)</h2>
+            <p class="text-xs text-slate-500">Semua pengeluaran belanja bahan baku yang dihitung untuk balik modal</p>
+          </div>
+          <input type="text" id="cariModalInput" oninput="renderTabelModal()" placeholder="Cari rincian bahan..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-full sm:w-52 outline-none focus:border-blue-500">
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[430px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-800 text-white sticky top-0">
+              <tr>
+                <th class="px-3.5 py-2.5 font-bold">Tanggal</th>
+                <th class="px-3.5 py-2.5 font-bold">Kategori</th>
+                <th class="px-3.5 py-2.5 font-bold">Rincian Bahan</th>
+                <th class="px-3.5 py-2.5 font-bold text-right">Total Modal</th>
+                <th class="px-3.5 py-2.5 font-bold text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyModal" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: DAFTAR MENU & HARGA JUAL -->
+    <section id="panel_menu" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs h-fit">
+        <h2 class="text-sm font-extrabold text-slate-900 mb-4">➕ Tambah Variasi Menu Baru</h2>
+        <form id="formMenuBaru" onsubmit="tambahMenuBaru(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Menu</label>
+            <input type="text" id="menuNama" placeholder="Contoh: Mie Ayam Pangsit" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Harga Jual Per Porsi (Rp)</label>
+            <input type="number" id="menuHarga" min="0" placeholder="Contoh: 15000" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-extrabold transition">
+            💾 Simpan Menu
+          </button>
+        </form>
+      </div>
+
+      <div class="lg:col-span-8 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
+        <div class="mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">📋 Daftar Variasi Menu Jualan</h2>
+          <p class="text-xs text-slate-500">Buat daftar menu jualan Anda dari nol (tanpa batas stok per menu)</p>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[430px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-800 text-white sticky top-0">
+              <tr>
+                <th class="px-3.5 py-2.5 font-bold">Nama Menu</th>
+                <th class="px-3.5 py-2.5 font-bold text-right">Harga Jual</th>
+                <th class="px-3.5 py-2.5 font-bold text-center">Terjual (Periode Ini)</th>
+                <th class="px-3.5 py-2.5 font-bold text-right">Omzet Menu</th>
+                <th class="px-3.5 py-2.5 font-bold text-center">Hapus</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyMenu" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================
+    // STATE KOSONG DARI 0 + OFFLINE QUEUE + GOOGLE SHEET SYNC
+    // =========================================================
+    const KEY_MENU      = 'APP_KULINER_ZERO_MENU_V1';
+    const KEY_PENJUALAN = 'APP_KULINER_ZERO_JUAL_V1';
+    const KEY_MODAL     = 'APP_KULINER_ZERO_MODAL_V1';
+    const KEY_QUEUE     = 'APP_KULINER_ZERO_QUEUE_V1';
+    const KEY_SHEET_CFG = 'APP_KULINER_ZERO_SHEET_CFG_V1';
+
+    let daftarMenu = [];
+    let daftarPenjualan = [];
+    let daftarModal = [];
+    let antreanSync = [];
+    let sheetConfig = { webAppUrl: '', apiToken: '' };
+
+    let periodeAktif = 'harian';
+    let pendingConfirmAction = null;
+    let deferredInstallPrompt = null;
+    let isSyncing = false;
+
+    window.onload = function() {
+      setupModeAplikasiPWA();
+      muatData();
+      perbaruiIndikatorKoneksi();
+      perbaruiBadgeAntrean();
+
+      const today = getTanggalOffset(0);
+      document.getElementById('tanggalAcuan').value = today;
+      document.getElementById('jualTanggal').value = today;
+      document.getElementById('modalTanggal').value = today;
+
+      renderSemua();
+
+      if (navigator.onLine && sheetConfig.webAppUrl) {
+        if (antreanSync.length > 0) {
+          sinkronkanKeSpreadsheet(true);
+        } else {
+          tarikDataDariSpreadsheet(true);
+        }
+      }
+    };
+
+    // =========================================================
+    // PWA MANIFEST, INSTALL PROMPT & SERVICE WORKER OFFLINE
+    // =========================================================
+    function buatIconDataUrl(ukuran) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = ukuran;
+        canvas.height = ukuran;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return '';
+        const radius = Math.round(ukuran * 0.22);
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.roundRect(0, 0, ukuran, ukuran, radius);
+        ctx.fill();
+
+        ctx.font = `${Math.round(ukuran * 0.54)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🍜', ukuran / 2, ukuran / 2 + Math.round(ukuran * 0.03));
+        return canvas.toDataURL('image/png');
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function setupModeAplikasiPWA() {
+      try {
+        const icon192 = buatIconDataUrl(192);
+        const icon512 = buatIconDataUrl(512);
+        const icons = [];
+        if (icon192) icons.push({ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' });
+        if (icon512) icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' });
+
+        const manifestObj = {
+          name: 'Rekap Modal & Keuntungan Kuliner',
+          short_name: 'Rekap Kuliner',
+          description: 'Catat modal belanja bahan baku, porsi terjual, status balik modal & laporan Harian/Mingguan/Bulanan',
+          start_url: './',
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          background_color: '#f8fafc',
+          theme_color: '#d97706',
+          icons: icons
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById('pwaManifestLink');
+        if (manifestLink) {
+          manifestLink.setAttribute('href', manifestUrl);
+        }
+
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+          const swCode = `
+            const CACHE_NAME = 'rekap-kuliner-zero-v1';
+            self.addEventListener('install', event => {
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', event => {
+              event.waitUntil(clients.claim());
+            });
+            self.addEventListener('fetch', event => {
+              if (event.request.method !== 'GET') return;
+              if (event.request.url.includes('script.google.com')) return;
+              event.respondWith(
+                caches.match(event.request).then(cached => {
+                  return cached || fetch(event.request).then(resp => {
+                    const clone = resp.clone();
+                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone)).catch(() => {});
+                    return resp;
+                  }).catch(() => cached);
+                })
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    window.addEventListener('beforeinstallprompt', function(e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    window.addEventListener('appinstalled', function() {
+      deferredInstallPrompt = null;
+      showToast('Aplikasi berhasil diinstal ke layar utama!');
+    });
+
+    function klikInstallAplikasi() {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) {
+        showToast('Aplikasi sudah berjalan dalam mode layar penuh.');
+        return;
+      }
+
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.then(function(choiceResult) {
+          if (choiceResult && choiceResult.outcome === 'accepted') {
+            showToast('Proses instalasi dimulai!');
+          }
+          deferredInstallPrompt = null;
+        }).catch(function() {});
+        return;
+      }
+
+      bukaModalKonfirmasi(
+        'Cara Pasang ke Layar Utama HP',
+        'Di Android (Chrome): ketuk menu titik tiga (⋮) lalu pilih "Instal aplikasi" atau "Tambahkan ke Layar Utama". Di iPhone (Safari): ketuk ikon Share lalu pilih "Add to Home Screen".',
+        function() {}
+      );
+    }
+
+    // =========================================================
+    // PENYIMPANAN LOKAL & ANTREAN SINKRONISASI
+    // =========================================================
+    function muatData() {
+      try {
+        daftarMenu = JSON.parse(localStorage.getItem(KEY_MENU) || '[]');
+        daftarPenjualan = JSON.parse(localStorage.getItem(KEY_PENJUALAN) || '[]');
+        daftarModal = JSON.parse(localStorage.getItem(KEY_MODAL) || '[]');
+        antreanSync = JSON.parse(localStorage.getItem(KEY_QUEUE) || '[]');
+        const cfg = JSON.parse(localStorage.getItem(KEY_SHEET_CFG) || '{}');
+        sheetConfig = {
+          webAppUrl: String(cfg.webAppUrl || '').trim(),
+          apiToken: String(cfg.apiToken || '').trim()
+        };
+      } catch (e) {
+        daftarMenu = [];
+        daftarPenjualan = [];
+        daftarModal = [];
+        antreanSync = [];
+        sheetConfig = { webAppUrl: '', apiToken: '' };
+      }
+      perbaruiStatusSheetTeks();
+    }
+
+    function simpanKeStorage() {
+      localStorage.setItem(KEY_MENU, JSON.stringify(daftarMenu));
+      localStorage.setItem(KEY_PENJUALAN, JSON.stringify(daftarPenjualan));
+      localStorage.setItem(KEY_MODAL, JSON.stringify(daftarModal));
+      localStorage.setItem(KEY_QUEUE, JSON.stringify(antreanSync));
+      perbaruiBadgeAntrean();
+    }
+
+    function catatAntreanSync(aksi, payload) {
+      antreanSync.push({
+        opId: 'OP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        aksi,
+        payload,
+        waktu: new Date().toISOString()
+      });
+      simpanKeStorage();
+      if (navigator.onLine && sheetConfig.webAppUrl) {
+        sinkronkanKeSpreadsheet(true);
+      }
+    }
+
+    function perbaruiIndikatorKoneksi() {
+      const badge = document.getElementById('badgeKoneksi');
+      if (navigator.onLine) {
+        badge.textContent = '🟢 Online';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200';
+      } else {
+        badge.textContent = '🔴 Offline (Tersimpan Lokal)';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200';
+      }
+    }
+
+    function perbaruiBadgeAntrean() {
+      const badge = document.getElementById('badgeAntrean');
+      if (antreanSync.length > 0) {
+        badge.textContent = `⏳ ${antreanSync.length} Antrean Sync`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function perbaruiStatusSheetTeks() {
+      const el = document.getElementById('statusSheetTeks');
+      if (sheetConfig.webAppUrl) {
+        el.textContent = 'Terhubung ke Google Spreadsheet • Offline-first aktif';
+      } else {
+        el.textContent = 'Mulai dari 0 • Tersimpan di perangkat (Klik "Atur Spreadsheet" untuk hubungkan ke Google Sheets)';
+      }
+    }
+
+    window.addEventListener('online', function() {
+      perbaruiIndikatorKoneksi();
+      if (sheetConfig.webAppUrl && antreanSync.length > 0) {
+        sinkronkanKeSpreadsheet(true);
+      }
+    });
+
+    window.addEventListener('offline', function() {
+      perbaruiIndikatorKoneksi();
+    });
+
+    // =========================================================
+    // KONFIGURASI & SINKRONISASI GOOGLE SPREADSHEET
+    // =========================================================
+    function bukaModalSheet() {
+      document.getElementById('cfgWebAppUrl').value = sheetConfig.webAppUrl || '';
+      document.getElementById('cfgApiToken').value = sheetConfig.apiToken || '';
+      document.getElementById('sheetConfigModal').classList.remove('hidden');
+    }
+
+    function tutupModalSheet() {
+      document.getElementById('sheetConfigModal').classList.add('hidden');
+    }
+
+    function simpanKonfigurasiSheet() {
+      const url = document.getElementById('cfgWebAppUrl').value.trim();
+      const token = document.getElementById('cfgApiToken').value.trim();
+      sheetConfig = { webAppUrl: url, apiToken: token };
+      localStorage.setItem(KEY_SHEET_CFG, JSON.stringify(sheetConfig));
+      perbaruiStatusSheetTeks();
+      tutupModalSheet();
+
+      if (!url) {
+        showToast('Konfigurasi Spreadsheet dikosongkan (mode lokal aktif).');
+        return;
+      }
+
+      if (antreanSync.length > 0) {
+        sinkronkanKeSpreadsheet(false);
+      } else {
+        tarikDataDariSpreadsheet(false);
+      }
+    }
+
+    async function tarikDataDariSpreadsheet(silent = false) {
+      if (!sheetConfig.webAppUrl) {
+        if (!silent) showToast('Isi URL Web App Spreadsheet terlebih dahulu.', 'error');
+        return;
+      }
+      if (!navigator.onLine) {
+        if (!silent) showToast('Sedang offline, memakai data lokal.', 'error');
+        return;
+      }
+
+      try {
+        const sep = sheetConfig.webAppUrl.includes('?') ? '&' : '?';
+        const endpoint = `${sheetConfig.webAppUrl}${sep}action=getAll&token=${encodeURIComponent(sheetConfig.apiToken || '')}`;
+        const resp = await fetch(endpoint, { method: 'GET' });
+        const json = await resp.json();
+
+        if (!json || !json.success) {
+          throw new Error((json && json.message) || 'Gagal membaca data dari Spreadsheet');
+        }
+
+        if (Array.isArray(json.menu)) daftarMenu = json.menu;
+        if (Array.isArray(json.penjualan)) daftarPenjualan = json.penjualan;
+        if (Array.isArray(json.modal)) daftarModal = json.modal;
+
+        simpanKeStorage();
+        renderSemua();
+        if (!silent) showToast('Data berhasil ditarik dari Google Spreadsheet!');
+      } catch (err) {
+        if (!silent) showToast('Gagal tarik data Sheet: ' + err.message, 'error');
+      }
+    }
+
+    async function sinkronkanKeSpreadsheet(silent = false) {
+      if (!sheetConfig.webAppUrl) {
+        if (!silent) bukaModalSheet();
+        return;
+      }
+      if (!navigator.onLine) {
+        if (!silent) showToast('Sinyal tidak ada. Data tetap aman di antrean lokal.', 'error');
+        return;
+      }
+      if (isSyncing) return;
+
+      isSyncing = true;
+      const btn = document.getElementById('btnSyncSekarang');
+      const teksAsli = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Sync...';
+
+      try {
+        const payload = {
+          token: sheetConfig.apiToken || '',
+          action: 'syncSnapshot',
+          queue: antreanSync,
+          snapshot: {
+            menu: daftarMenu,
+            penjualan: daftarPenjualan,
+            modal: daftarModal
+          }
+        };
+
+        // Menggunakan text/plain agar kompatibel dengan CORS Google Apps Script Web App
+        const resp = await fetch(sheetConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const result = await resp.json();
+
+        if (!result || !result.success) {
+          throw new Error((result && result.message) || 'Sinkronisasi gagal');
+        }
+
+        antreanSync = [];
+        simpanKeStorage();
+        if (!silent) showToast('Berhasil sinkron ke Google Spreadsheet!');
+      } catch (err) {
+        if (!silent) showToast('Sync tertunda (' + err.message + '). Data aman di antrean.', 'error');
+      } finally {
+        isSyncing = false;
+        btn.disabled = false;
+        btn.textContent = teksAsli;
+      }
+    }
+
+    // =========================================================
+    // PERIODE TANGGAL (HARIAN / MINGGUAN / BULANAN / SEMUA)
+    // =========================================================
+    function setPeriode(periode) {
+      periodeAktif = periode;
+      ['harian', 'mingguan', 'bulanan', 'semua'].forEach(p => {
+        const btn = document.getElementById('periodeBtn_' + p);
+        btn.className = (p === periode)
+          ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition'
+          : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      });
+      renderSemua();
+    }
+
+    function onUbahTanggalAcuan() {
+      const tgl = document.getElementById('tanggalAcuan').value;
+      if (tgl) {
+        document.getElementById('jualTanggal').value = tgl;
+        document.getElementById('modalTanggal').value = tgl;
+      }
+      renderSemua();
+    }
+
+    function getRentangTanggalAktif() {
+      const acuanStr = document.getElementById('tanggalAcuan').value || getTanggalOffset(0);
+      if (periodeAktif === 'semua') {
+        return { start: null, end: null, label: 'Semua Waktu' };
+      }
+      if (periodeAktif === 'harian') {
+        return { start: acuanStr, end: acuanStr, label: formatTanggalIndo(acuanStr) };
+      }
+      if (periodeAktif === 'mingguan') {
+        const parts = acuanStr.split('-').map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        const day = dt.getDay();
+        const diffToMon = (day === 0 ? -6 : 1 - day);
+        const senin = new Date(dt);
+        senin.setDate(dt.getDate() + diffToMon);
+        const minggu = new Date(senin);
+        minggu.setDate(senin.getDate() + 6);
+
+        const sStr = toYMD(senin);
+        const eStr = toYMD(minggu);
+        return { start: sStr, end: eStr, label: `${formatTanggalSingkat(sStr)} – ${formatTanggalSingkat(eStr)}` };
+      }
+      if (periodeAktif === 'bulanan') {
+        const ym = acuanStr.slice(0, 7);
+        const parts = ym.split('-').map(Number);
+        const lastDay = new Date(parts[0], parts[1], 0).getDate();
+        const sStr = `${ym}-01`;
+        const eStr = `${ym}-${String(lastDay).padStart(2, '0')}`;
+        const namaBulan = new Date(parts[0], parts[1] - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+        return { start: sStr, end: eStr, label: namaBulan };
+      }
+      return { start: null, end: null, label: 'Semua Waktu' };
+    }
+
+    function isDalamRentang(tglStr, rentang) {
+      if (!rentang.start && !rentang.end) return true;
+      if (rentang.start && tglStr < rentang.start) return false;
+      if (rentang.end && tglStr > rentang.end) return false;
+      return true;
+    }
+
+    // =========================================================
+    // NAVIGASI TAB & NOTIFIKASI
+    // =========================================================
+    function switchTab(tab) {
+      ['penjualan', 'modal', 'menu'].forEach(t => {
+        const isAktif = (t === tab);
+        document.getElementById('panel_' + t).classList.toggle('hidden', !isAktif);
+        document.getElementById('tabBtn_' + t).className = isAktif
+          ? 'flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition'
+          : 'flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 transition';
+      });
+    }
+
+    let toastTimer = null;
+    function showToast(pesan, tipe = 'success') {
+      const box = document.getElementById('toastBox');
+      const content = document.getElementById('toastContent');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastText');
+
+      icon.textContent = tipe === 'error' ? '⚠️' : '✅';
+      content.className = tipe === 'error'
+        ? 'px-4 py-3 rounded-xl shadow-lg text-sm font-semibold text-white bg-rose-600 flex items-center gap-2 max-w-sm'
+        : 'px-4 py-3 rounded-xl shadow-lg text-sm font-semibold text-white bg-slate-900 flex items-center gap-2 max-w-sm';
+      text.textContent = pesan;
+      box.classList.remove('hidden');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function bukaModalKonfirmasi(judul, pesan, callback) {
+      document.getElementById('confirmTitle').textContent = judul;
+      document.getElementById('confirmMessage').textContent = pesan;
+      pendingConfirmAction = callback;
+      document.getElementById('confirmModal').classList.remove('hidden');
+      document.getElementById('confirmYesBtn').onclick = function() {
+        if (typeof pendingConfirmAction === 'function') pendingConfirmAction();
+        tutupModalKonfirmasi();
+      };
+    }
+
+    function tutupModalKonfirmasi() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      pendingConfirmAction = null;
+    }
+
+    // =========================================================
+    // CRUD PENJUALAN, MODAL BELANJA, DAN MENU (MULAI DARI 0)
+    // =========================================================
+    function onPilihMenuJual() {
+      const menuId = document.getElementById('jualMenuId').value;
+      const menu = daftarMenu.find(m => m.id === menuId);
+      const hargaEl = document.getElementById('jualHarga');
+      if (menu) {
+        hargaEl.value = menu.harga;
+      } else {
+        hargaEl.value = '';
+      }
+      hitungSubtotalJual();
+    }
+
+    function hitungSubtotalJual() {
+      const qty = parseInt(document.getElementById('jualQty').value, 10) || 0;
+      const harga = parseInt(document.getElementById('jualHarga').value, 10) || 0;
+      document.getElementById('jualSubtotalTeks').textContent = formatRupiah(qty * harga);
+    }
+
+    function simpanPenjualan(e) {
+      e.preventDefault();
+      const tanggal = document.getElementById('jualTanggal').value;
+      const menuId = document.getElementById('jualMenuId').value;
+      const qty = parseInt(document.getElementById('jualQty').value, 10) || 0;
+      const harga = parseInt(document.getElementById('jualHarga').value, 10) || 0;
+      const catatan = document.getElementById('jualCatatan').value.trim() || '-';
+
+      const menu = daftarMenu.find(m => m.id === menuId);
+      if (!menu) {
+        showToast('Tambahkan menu terlebih dahulu di tab Daftar Menu & Harga.', 'error');
+        return;
+      }
+      if (qty <= 0) {
+        showToast('Jumlah porsi minimal 1.', 'error');
+        return;
+      }
+
+      const itemBaru = {
+        id: 'J-' + Date.now(),
+        tanggal,
+        menuId: menu.id,
+        namaMenu: menu.nama,
+        qty,
+        harga,
+        catatan
+      };
+
+      daftarPenjualan.unshift(itemBaru);
+      simpanKeStorage();
+      catatAntreanSync('addPenjualan', itemBaru);
+
+      document.getElementById('jualQty').value = 1;
+      document.getElementById('jualCatatan').value = '';
+      hitungSubtotalJual();
+      renderSemua();
+      showToast(`Penjualan ${qty} porsi ${menu.nama} tersimpan!`);
+    }
+
+    function hapusPenjualan(id) {
+      const item = daftarPenjualan.find(x => x.id === id);
+      if (!item) return;
+      bukaModalKonfirmasi(
+        'Hapus Catatan Penjualan',
+        `Hapus penjualan "${item.namaMenu}" (${item.qty} porsi)?`,
+        function() {
+          daftarPenjualan = daftarPenjualan.filter(x => x.id !== id);
+          simpanKeStorage();
+          catatAntreanSync('deletePenjualan', { id });
+          renderSemua();
+          showToast('Catatan penjualan dihapus.');
+        }
+      );
+    }
+
+    function simpanModalBelanja(e) {
+      e.preventDefault();
+      const tanggal = document.getElementById('modalTanggal').value;
+      const rincian = document.getElementById('modalRincian').value.trim();
+      const nominal = parseInt(document.getElementById('modalNominal').value, 10) || 0;
+      const kategori = document.getElementById('modalKategori').value;
+
+      if (!rincian || nominal <= 0) {
+        showToast('Isi rincian bahan dan nominal modal dengan benar.', 'error');
+        return;
+      }
+
+      const itemBaru = {
+        id: 'MOD-' + Date.now(),
+        tanggal,
+        kategori,
+        rincian,
+        nominal
+      };
+
+      daftarModal.unshift(itemBaru);
+      simpanKeStorage();
+      catatAntreanSync('addModal', itemBaru);
+
+      document.getElementById('modalRincian').value = '';
+      document.getElementById('modalNominal').value = '';
+      renderSemua();
+      showToast(`Modal belanja ${formatRupiah(nominal)} dicatat!`);
+    }
+
+    function hapusModalBelanja(id) {
+      const item = daftarModal.find(x => x.id === id);
+      if (!item) return;
+      bukaModalKonfirmasi(
+        'Hapus Catatan Modal',
+        `Hapus catatan belanja "${item.rincian}" senilai ${formatRupiah(item.nominal)}?`,
+        function() {
+          daftarModal = daftarModal.filter(x => x.id !== id);
+          simpanKeStorage();
+          catatAntreanSync('deleteModal', { id });
+          renderSemua();
+          showToast('Catatan modal belanja dihapus.');
+        }
+      );
+    }
+
+    function tambahMenuBaru(e) {
+      e.preventDefault();
+      const nama = document.getElementById('menuNama').value.trim();
+      const harga = parseInt(document.getElementById('menuHarga').value, 10) || 0;
+
+      if (!nama) return;
+      if (daftarMenu.some(m => m.nama.toLowerCase() === nama.toLowerCase())) {
+        showToast('Nama menu sudah ada.', 'error');
+        return;
+      }
+
+      const menuBaru = {
+        id: 'M-' + Date.now(),
+        nama,
+        harga
+      };
+
+      daftarMenu.push(menuBaru);
+      simpanKeStorage();
+      catatAntreanSync('addMenu', menuBaru);
+
+      document.getElementById('formMenuBaru').reset();
+      renderSemua();
+      showToast(`Menu "${nama}" ditambahkan!`);
+    }
+
+    function hapusMenu(id) {
+      const menu = daftarMenu.find(m => m.id === id);
+      if (!menu) return;
+      bukaModalKonfirmasi(
+        'Hapus Menu',
+        `Hapus menu "${menu.nama}" dari daftar pilihan?`,
+        function() {
+          daftarMenu = daftarMenu.filter(m => m.id !== id);
+          simpanKeStorage();
+          catatAntreanSync('deleteMenu', { id });
+          renderSemua();
+          showToast('Menu dihapus.');
+        }
+      );
+    }
+
+    function konfirmasiKosongkanSemua() {
+      bukaModalKonfirmasi(
+        'Kosongkan Semua Data ke 0',
+        'Hapus seluruh catatan modal belanja, penjualan, dan daftar menu di perangkat ini agar kembali benar-benar kosong dari 0?',
+        function() {
+          daftarMenu = [];
+          daftarPenjualan = [];
+          daftarModal = [];
+          antreanSync = [];
+          simpanKeStorage();
+          document.getElementById('jualHarga').value = '';
+          hitungSubtotalJual();
+          renderSemua();
+          showToast('Semua data dikosongkan ke 0.');
+        }
+      );
+    }
+
+    // =========================================================
+    // RENDER SEMUA KOMPONEN UI
+    // =========================================================
+    function renderSemua() {
+      const rentang = getRentangTanggalAktif();
+      document.getElementById('labelRentangPeriode').textContent = rentang.label;
+
+      renderDropdownMenu();
+      renderStatistikDanRekapMenu(rentang);
+      renderTabelRekapPeriode();
+      renderTabelPenjualan(rentang);
+      renderTabelModal(rentang);
+      renderTabelMenu(rentang);
+    }
+
+    function renderDropdownMenu() {
+      const sel = document.getElementById('jualMenuId');
+      const prev = sel.value;
+
+      if (daftarMenu.length === 0) {
+        sel.innerHTML = '<option value="">-- Belum ada menu (tambah di Tab 3) --</option>';
+        document.getElementById('jualHarga').value = '';
+        hitungSubtotalJual();
+        return;
+      }
+
+      sel.innerHTML = '<option value="">-- Pilih Menu --</option>' +
+        daftarMenu.map(m => `<option value="${m.id}">${esc(m.nama)} (${formatRupiah(m.harga)})</option>`).join('');
+
+      if (daftarMenu.some(m => m.id === prev)) {
+        sel.value = prev;
+      }
+    }
+
+    function renderStatistikDanRekapMenu(rentang) {
+      const jualFiltered = daftarPenjualan.filter(j => isDalamRentang(j.tanggal, rentang));
+      const modalFiltered = daftarModal.filter(m => isDalamRentang(m.tanggal, rentang));
+
+      const totalOmzet = jualFiltered.reduce((acc, j) => acc + (j.qty * j.harga), 0);
+      const totalPorsi = jualFiltered.reduce((acc, j) => acc + j.qty, 0);
+      const totalModal = modalFiltered.reduce((acc, m) => acc + m.nominal, 0);
+      const untungBersih = totalOmzet - totalModal;
+
+      document.getElementById('statOmzet').textContent = formatRupiah(totalOmzet);
+      document.getElementById('statTotalPorsi').textContent = totalPorsi;
+      document.getElementById('statModal').textContent = formatRupiah(totalModal);
+      document.getElementById('statJumlahBelanja').textContent = modalFiltered.length;
+
+      const untungEl = document.getElementById('statUntung');
+      untungEl.textContent = (untungBersih >= 0 ? '' : '-') + formatRupiah(Math.abs(untungBersih));
+      untungEl.className = untungBersih >= 0
+        ? 'text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1'
+        : 'text-xl sm:text-2xl font-extrabold text-rose-600 mt-1';
+
+      const badgeEl = document.getElementById('statBalikModalBadge');
+      const detailEl = document.getElementById('statBalikModalDetail');
+
+      if (totalModal === 0 && totalOmzet === 0) {
+        badgeEl.innerHTML = '<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600">Belum Ada Data</span>';
+        detailEl.textContent = 'Catat modal & penjualan pada periode ini';
+      } else if (totalModal === 0 && totalOmzet > 0) {
+        badgeEl.innerHTML = '<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-100 text-emerald-700">✅ Untung Penuh (Modal Rp 0)</span>';
+        detailEl.textContent = 'Belum ada catatan belanja modal';
+      } else if (totalOmzet >= totalModal) {
+        const lebih = totalOmzet - totalModal;
+        badgeEl.innerHTML = '<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-100 text-emerald-700">✅ SUDAH BALIK MODAL</span>';
+        detailEl.textContent = `Surplus untung +${formatRupiah(lebih)}`;
+      } else {
+        const kurang = totalModal - totalOmzet;
+        const persen = Math.min(100, Math.round((totalOmzet / totalModal) * 100));
+        badgeEl.innerHTML = `<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-100 text-rose-700">⏳ BELUM BALIK MODAL (${persen}%)</span>`;
+        detailEl.textContent = `Kurang ${formatRupiah(kurang)} lagi untuk BEP`;
+      }
+
+      const rekapMap = {};
+      jualFiltered.forEach(j => {
+        if (!rekapMap[j.namaMenu]) {
+          rekapMap[j.namaMenu] = { nama: j.namaMenu, porsi: 0, omzet: 0 };
+        }
+        rekapMap[j.namaMenu].porsi += j.qty;
+        rekapMap[j.namaMenu].omzet += (j.qty * j.harga);
+      });
+
+      const listMenu = Object.values(rekapMap).sort((a, b) => b.porsi - a.porsi);
+      const container = document.getElementById('rekapPerMenuList');
+
+      if (listMenu.length === 0) {
+        container.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada penjualan menu pada periode ini.</div>';
+      } else {
+        container.innerHTML = listMenu.map(item => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+            <div>
+              <div class="text-xs font-bold text-slate-800">${esc(item.nama)}</div>
+              <div class="text-[11px] text-slate-400">Omzet: ${formatRupiah(item.omzet)}</div>
+            </div>
+            <div class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-extrabold">
+              ${item.porsi} porsi
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderTabelRekapPeriode() {
+      const tbody = document.getElementById('tbodyRekapPeriode');
+      const judulEl = document.getElementById('judulTabelRekapPeriode');
+      const acuanStr = document.getElementById('tanggalAcuan').value || getTanggalOffset(0);
+      const parts = acuanStr.split('-').map(Number);
+      const acuanDate = new Date(parts[0], parts[1] - 1, parts[2]);
+
+      const rows = [];
+
+      if (periodeAktif === 'bulanan') {
+        judulEl.textContent = '📊 Ringkasan Keuntungan & Modal Bulanan (6 Bulan Terakhir)';
+        for (let i = 0; i < 6; i++) {
+          const d = new Date(acuanDate.getFullYear(), acuanDate.getMonth() - i, 1);
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const label = d.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+          const jList = daftarPenjualan.filter(j => j.tanggal.startsWith(ym));
+          const mList = daftarModal.filter(m => m.tanggal.startsWith(ym));
+          rows.push(hitungBarisRekap(label, jList, mList));
+        }
+      } else if (periodeAktif === 'mingguan') {
+        judulEl.textContent = '📊 Ringkasan Keuntungan & Modal Mingguan (4 Minggu Terakhir)';
+        const day = acuanDate.getDay();
+        const diffToMon = (day === 0 ? -6 : 1 - day);
+        const seninIni = new Date(acuanDate);
+        seninIni.setDate(acuanDate.getDate() + diffToMon);
+
+        for (let w = 0; w < 4; w++) {
+          const s = new Date(seninIni);
+          s.setDate(seninIni.getDate() - (w * 7));
+          const e = new Date(s);
+          e.setDate(s.getDate() + 6);
+          const sStr = toYMD(s);
+          const eStr = toYMD(e);
+          const label = `${formatTanggalSingkat(sStr)} - ${formatTanggalSingkat(eStr)}`;
+          const jList = daftarPenjualan.filter(j => j.tanggal >= sStr && j.tanggal <= eStr);
+          const mList = daftarModal.filter(m => m.tanggal >= sStr && m.tanggal <= eStr);
+          rows.push(hitungBarisRekap(label, jList, mList));
+        }
+      } else {
+        judulEl.textContent = '📊 Ringkasan Keuntungan & Modal Harian (7 Hari Terakhir)';
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(acuanDate);
+          d.setDate(acuanDate.getDate() - i);
+          const tglStr = toYMD(d);
+          const label = formatTanggalSingkat(tglStr);
+          const jList = daftarPenjualan.filter(j => j.tanggal === tglStr);
+          const mList = daftarModal.filter(m => m.tanggal === tglStr);
+          rows.push(hitungBarisRekap(label, jList, mList));
+        }
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const untungClass = r.untung >= 0 ? 'text-emerald-600' : 'text-rose-600';
+        const statusBadge = (r.omzet === 0 && r.modal === 0)
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Kosong</span>'
+          : (r.omzet >= r.modal
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">Balik Modal</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">Belum BEP</span>');
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 font-bold text-slate-700 whitespace-nowrap">${esc(r.label)}</td>
+            <td class="px-3 py-2 text-center font-semibold text-slate-600">${r.porsi} porsi</td>
+            <td class="px-3 py-2 text-right font-semibold text-blue-700 whitespace-nowrap">${formatRupiah(r.omzet)}</td>
+            <td class="px-3 py-2 text-right font-semibold text-amber-600 whitespace-nowrap">${formatRupiah(r.modal)}</td>
+            <td class="px-3 py-2 text-right font-extrabold ${untungClass} whitespace-nowrap">${r.untung >= 0 ? '+' : '-'}${formatRupiah(Math.abs(r.untung))}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">${statusBadge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function hitungBarisRekap(label, jList, mList) {
+      const porsi = jList.reduce((acc, j) => acc + j.qty, 0);
+      const omzet = jList.reduce((acc, j) => acc + (j.qty * j.harga), 0);
+      const modal = mList.reduce((acc, m) => acc + m.nominal, 0);
+      return {
+        label,
+        porsi,
+        omzet,
+        modal,
+        untung: omzet - modal
+      };
+    }
+
+    function renderTabelPenjualan(rentangArg) {
+      const rentang = rentangArg || getRentangTanggalAktif();
+      const tbody = document.getElementById('tbodyPenjualan');
+      const kw = document.getElementById('cariJualInput').value.trim().toLowerCase();
+
+      const filtered = daftarPenjualan.filter(j => {
+        if (!isDalamRentang(j.tanggal, rentang)) return false;
+        if (kw && !j.namaMenu.toLowerCase().includes(kw) && !j.catatan.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada catatan penjualan pada periode ini.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(j => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="px-3.5 py-2.5 font-medium text-slate-600 whitespace-nowrap">${esc(j.tanggal)}</td>
+          <td class="px-3.5 py-2.5 font-bold text-slate-800">${esc(j.namaMenu)}</td>
+          <td class="px-3.5 py-2.5 text-center font-extrabold text-blue-700">${j.qty} porsi</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-500 whitespace-nowrap">${formatRupiah(j.harga)}</td>
+          <td class="px-3.5 py-2.5 text-right font-extrabold text-slate-900 whitespace-nowrap">${formatRupiah(j.qty * j.harga)}</td>
+          <td class="px-3.5 py-2.5 text-slate-500">${esc(j.catatan)}</td>
+          <td class="px-3.5 py-2.5 text-center">
+            <button type="button" onclick="hapusPenjualan('${j.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px] transition">
+              Hapus
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderTabelModal(rentangArg) {
+      const rentang = rentangArg || getRentangTanggalAktif();
+      const tbody = document.getElementById('tbodyModal');
+      const kw = document.getElementById('cariModalInput').value.trim().toLowerCase();
+
+      const filtered = daftarModal.filter(m => {
+        if (!isDalamRentang(m.tanggal, rentang)) return false;
+        if (kw && !m.rincian.toLowerCase().includes(kw) && !m.kategori.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Belum ada catatan modal belanja pada periode ini.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="px-3.5 py-2.5 font-medium text-slate-600 whitespace-nowrap">${esc(m.tanggal)}</td>
+          <td class="px-3.5 py-2.5">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">${esc(m.kategori)}</span>
+          </td>
+          <td class="px-3.5 py-2.5 font-medium text-slate-800">${esc(m.rincian)}</td>
+          <td class="px-3.5 py-2.5 text-right font-extrabold text-amber-700 whitespace-nowrap">${formatRupiah(m.nominal)}</td>
+          <td class="px-3.5 py-2.5 text-center">
+            <button type="button" onclick="hapusModalBelanja('${m.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px] transition">
+              Hapus
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderTabelMenu(rentangArg) {
+      const rentang = rentangArg || getRentangTanggalAktif();
+      const tbody = document.getElementById('tbodyMenu');
+      const jualFiltered = daftarPenjualan.filter(j => isDalamRentang(j.tanggal, rentang));
+
+      if (daftarMenu.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Belum ada menu. Tambahkan menu baru di form kiri.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = daftarMenu.map(m => {
+        const terjual = jualFiltered.filter(j => j.menuId === m.id || j.namaMenu === m.nama).reduce((acc, j) => acc + j.qty, 0);
+        const omzet = jualFiltered.filter(j => j.menuId === m.id || j.namaMenu === m.nama).reduce((acc, j) => acc + (j.qty * j.harga), 0);
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-3.5 py-2.5 font-bold text-slate-800">${esc(m.nama)}</td>
+            <td class="px-3.5 py-2.5 text-right font-semibold text-slate-700 whitespace-nowrap">${formatRupiah(m.harga)}</td>
+            <td class="px-3.5 py-2.5 text-center font-bold text-blue-600">${terjual} porsi</td>
+            <td class="px-3.5 py-2.5 text-right font-bold text-emerald-600 whitespace-nowrap">${formatRupiah(omzet)}</td>
+            <td class="px-3.5 py-2.5 text-center">
+              <button type="button" onclick="hapusMenu('${m.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 font-bold text-[11px] transition">
+                ✕
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================
+    // EXPORT CSV & HELPER FORMAT
+    // =========================================================
+    function exportLaporanCSV() {
+      const rentang = getRentangTanggalAktif();
+      const jualFiltered = daftarPenjualan.filter(j => isDalamRentang(j.tanggal, rentang));
+      const modalFiltered = daftarModal.filter(m => isDalamRentang(m.tanggal, rentang));
+
+      const totalOmzet = jualFiltered.reduce((acc, j) => acc + (j.qty * j.harga), 0);
+      const totalModal = modalFiltered.reduce((acc, m) => acc + m.nominal, 0);
+      const untung = totalOmzet - totalModal;
+
+      const lines = [
+        [`LAPORAN MODAL & KEUNTUNGAN (${rentang.label})`],
+        ['Total Pemasukan (Omzet)', totalOmzet],
+        ['Total Modal Belanja', totalModal],
+        ['Keuntungan Bersih', untung],
+        ['Status Balik Modal', totalOmzet >= totalModal ? 'SUDAH BALIK MODAL' : 'BELUM BALIK MODAL'],
+        [],
+        ['RINCIAN MODAL BELANJA BAHAN'],
+        ['Tanggal', 'Kategori', 'Rincian Bahan', 'Nominal Modal'],
+        ...modalFiltered.map(m => [m.tanggal, `"${m.kategori}"`, `"${m.rincian.replace(/"/g, '""')}"`, m.nominal]),
+        [],
+        ['RINCIAN PENJUALAN MENU'],
+        ['Tanggal', 'Nama Menu', 'Jumlah Porsi', 'Harga Satuan', 'Total Omzet', 'Catatan'],
+        ...jualFiltered.map(j => [j.tanggal, `"${j.namaMenu.replace(/"/g, '""')}"`, j.qty, j.harga, j.qty * j.harga, `"${j.catatan.replace(/"/g, '""')}"`])
+      ];
+
+      const csvContent = lines.map(row => row.join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Rekap_Modal_Keuntungan_${periodeAktif}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Laporan CSV berhasil diunduh!');
+    }
+
+    function getTanggalOffset(hariOffset) {
+      const d = new Date();
+      d.setDate(d.getDate() + hariOffset);
+      return toYMD(d);
+    }
+
+    function formatRupiah(angka) {
+      return 'Rp ' + Number(angka || 0).toLocaleString('id-ID');
+    }
+
+    function toYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatTanggalIndo(tglStr) {
+      if (!tglStr) return '-';
+      const parts = tglStr.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function formatTanggalSingkat(tglStr) {
+      if (!tglStr) return '-';
+      const parts = tglStr.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+    }
+
+    function esc(str) {
+      return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[c]));
+    }
+  </script>
+</body>
+</html>
