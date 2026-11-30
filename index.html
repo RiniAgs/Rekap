@@ -43,20 +43,20 @@
     </div>
   </div>
 
-  <!-- Modal Sync PIN -->
+  <!-- Modal Sync Token -->
   <div id="syncConfigModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4 text-center">
       <div class="text-4xl mb-2">🔗</div>
       <h3 class="text-base font-extrabold text-slate-900">Sambungkan ke Spreadsheet</h3>
-      <p class="text-xs text-slate-500">Masukkan PIN Rahasia Anda untuk menyinkronkan aplikasi dengan Google Sheets.</p>
+      <p class="text-xs text-slate-500">Masukkan Token Keamanan (API Token) yang Anda atur di Apps Script.</p>
       
       <div class="pt-2">
-        <input type="password" id="syncPinInput" placeholder="Masukkan PIN" class="w-full px-3 py-3 rounded-xl border border-slate-200 bg-slate-50 text-center text-lg font-bold tracking-widest focus:bg-white focus:border-blue-500 outline-none">
+        <input type="text" id="syncTokenInput" placeholder="Contoh: KULINER_TOKEN_2026" class="w-full px-3 py-3 rounded-xl border border-slate-200 bg-slate-50 text-center text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
       </div>
 
       <div class="flex flex-wrap justify-center gap-2 pt-2">
         <button type="button" onclick="tutupModalSync()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Batal</button>
-        <button type="button" onclick="simpanPinSync()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white transition">Hubungkan</button>
+        <button type="button" onclick="simpanTokenSync()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white transition">Hubungkan</button>
       </div>
     </div>
   </div>
@@ -820,12 +820,14 @@
     // ==========================================
     // KONFIGURASI PIN & URL (GANTI DENGAN MILIK ANDA)
     // ==========================================
-    const SECRET_PIN = "123456"; 
-    const DEFAULT_WEBAPP_URL = "https://script.google.com/macros/s/XXXXX/exec"; // URL Web App Anda
-    const DEFAULT_API_TOKEN = "KULINER_TOKEN_2026"; // Token Anda
+    // ==========================================
+    // KONFIGURASI URL WEB APP ANDA
+    // ==========================================
+    // GANTI DENGAN URL ASLI DARI APPS SCRIPT ANDA
+    const DEFAULT_WEBAPP_URL = "https://script.google.com/macros/s/XXXXX/exec"; 
 
     function bukaModalSync() {
-      document.getElementById('syncPinInput').value = '';
+      document.getElementById('syncTokenInput').value = '';
       document.getElementById('syncConfigModal').classList.remove('hidden');
     }
 
@@ -833,20 +835,24 @@
       document.getElementById('syncConfigModal').classList.add('hidden');
     }
 
-    function simpanPinSync() {
-      const pin = document.getElementById('syncPinInput').value;
+    function simpanTokenSync() {
+      const tokenInput = document.getElementById('syncTokenInput').value.trim();
       
-      if (pin === SECRET_PIN) {
-        syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: DEFAULT_API_TOKEN };
+      // Minimal token tidak boleh kosong dan panjangnya masuk akal
+      if (tokenInput.length >= 5) {
+        // Simpan URL dan Token ke memori
+        syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
+        
         try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
         
         updateStatusSyncUI();
         tutupModalSync();
-        showToast('PIN Benar! Berhasil tersambung ke Spreadsheet.');
+        showToast('Berhasil tersambung ke Spreadsheet!');
         
-        if (navigator.onLine) jalankanSyncOtomatis(false);
+        // Tarik data dari Spreadsheet
+        if (navigator.onLine) sinkronAwal();
       } else {
-        showToast('PIN Salah! Silakan coba lagi.', 'error');
+        showToast('Token tidak valid. Periksa kembali.', 'error');
       }
     }
 
@@ -1845,7 +1851,6 @@
     window.onload = function() {
       muatState();
       muatKonfigurasiSync();
-      cekStatusLogin();
       setupModeAplikasiPWA();
 
       const today = getTodayYMD();
@@ -1866,36 +1871,6 @@
       updateStatusSyncUI();
       sinkronAwal();
     };
-        function cekStatusLogin() {
-      const isLoggedIn = localStorage.getItem('REKAP_IS_LOGGED_IN');
-      if (!isLoggedIn) {
-        document.getElementById('layarLogin').classList.remove('hidden');
-      } else {
-        document.getElementById('layarLogin').classList.add('hidden');
-      }
-    }
-
-    function prosesLogin() {
-      const pin = document.getElementById('inputPinLogin').value;
-      if (pin === LOGIN_PIN) {
-        // Set login sukses
-        localStorage.setItem('REKAP_IS_LOGGED_IN', 'true');
-        
-        // Otomatis simpan URL & Token ke memori
-        syncConfig = { webAppUrl: DEFAULT_SYNC_URL, apiToken: DEFAULT_API_TOKEN };
-        localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
-        
-        // Sembunyikan layar login
-        document.getElementById('layarLogin').classList.add('hidden');
-        document.getElementById('pesanErrorLogin').classList.add('hidden');
-        
-        // Tarik data otomatis
-        sinkronAwal();
-        showToast('Login Berhasil! Data tersambung.');
-      } else {
-        document.getElementById('pesanErrorLogin').classList.remove('hidden');
-      }
-    }
   </script>
 </body>
 </html>
