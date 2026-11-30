@@ -817,13 +817,15 @@
       }
     }
 
-    // GANTI DENGAN URL DAN TOKEN ASLI MILIK ANDA
+    // ==========================================
+    // KONFIGURASI PIN & URL (GANTI DENGAN MILIK ANDA)
+    // ==========================================
     const SECRET_PIN = "123456"; 
-    const DEFAULT_WEBAPP_URL = "https://script.google.com/macros/s/XXXXX/exec"; 
-    const DEFAULT_API_TOKEN = "KULINER_TOKEN_2026"; 
+    const DEFAULT_WEBAPP_URL = "https://script.google.com/macros/s/XXXXX/exec"; // URL Web App Anda
+    const DEFAULT_API_TOKEN = "KULINER_TOKEN_2026"; // Token Anda
 
     function bukaModalSync() {
-      document.getElementById('syncPinInput').value = ''; // Kosongkan input
+      document.getElementById('syncPinInput').value = '';
       document.getElementById('syncConfigModal').classList.remove('hidden');
     }
 
@@ -835,16 +837,13 @@
       const pin = document.getElementById('syncPinInput').value;
       
       if (pin === SECRET_PIN) {
-        // Jika PIN benar, otomatis set URL & Token
         syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: DEFAULT_API_TOKEN };
-        
         try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
         
         updateStatusSyncUI();
         tutupModalSync();
         showToast('PIN Benar! Berhasil tersambung ke Spreadsheet.');
         
-        // Langsung tarik/sinkron data
         if (navigator.onLine) jalankanSyncOtomatis(false);
       } else {
         showToast('PIN Salah! Silakan coba lagi.', 'error');
