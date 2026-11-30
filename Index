@@ -1213,6 +1213,312 @@
         "'": '&#39;'
       }[c]));
     }
+
+    // =========================================================
+    // PENYIMPANAN LOKAL, ANTREAN OFFLINE & SYNC SPREADSHEET
+    // =========================================================
+    function muatData() {
+      try {
+        const rawCfg = localStorage.getItem(KEY_SHEET_CFG);
+        if (rawCfg) {
+          const parsedCfg = JSON.parse(rawCfg);
+          sheetConfig = {
+            webAppUrl: String(parsedCfg.webAppUrl || '').trim(),
+            apiToken: String(parsedCfg.apiToken || '').trim()
+          };
+        }
+
+        const rawMenu = localStorage.getItem(KEY_MENU);
+        const rawJual = localStorage.getItem(KEY_PENJUALAN);
+        const rawModal = localStorage.getItem(KEY_MODAL);
+        const rawQueue = localStorage.getItem(KEY_QUEUE);
+
+        daftarMenu = rawMenu ? JSON.parse(rawMenu) : [];
+        daftarPenjualan = rawJual ? JSON.parse(rawJual) : [];
+        daftarModal = rawModal ? JSON.parse(rawModal) : [];
+        antreanSync = rawQueue ? JSON.parse(rawQueue) : [];
+      } catch (e) {
+        daftarMenu = [];
+        daftarPenjualan = [];
+        daftarModal = [];
+        antreanSync = [];
+      }
+    }
+
+    function simpanKeStorage() {
+      try {
+        localStorage.setItem(KEY_MENU, JSON.stringify(daftarMenu));
+        localStorage.setItem(KEY_PENJUALAN, JSON.stringify(daftarPenjualan));
+        localStorage.setItem(KEY_MODAL, JSON.stringify(daftarModal));
+        localStorage.setItem(KEY_QUEUE, JSON.stringify(antreanSync));
+        localStorage.setItem(KEY_SHEET_CFG, JSON.stringify(sheetConfig));
+      } catch (e) {
+        showToast('Gagal menyimpan ke memori lokal perangkat.', 'error');
+      }
+    }
+
+    function catatAntreanSync(aksi, payload) {
+      antreanSync.push({
+        id: 'Q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        aksi: aksi,
+        payload: payload,
+        waktu: new Date().toISOString()
+      });
+      simpanKeStorage();
+      perbaruiBadgeAntrean();
+
+      if (navigator.onLine && sheetConfig.webAppUrl) {
+        sinkronkanKeSpreadsheet(true);
+      }
+    }
+
+    function perbaruiIndikatorKoneksi() {
+      const badge = document.getElementById('badgeKoneksi');
+      if (!badge) return;
+      if (navigator.onLine) {
+        badge.textContent = '🟢 Online';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200';
+      } else {
+        badge.textContent = '🔴 Offline';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200';
+      }
+    }
+
+    function perbaruiBadgeAntrean() {
+      const badge = document.getElementById('badgeAntrean');
+      const statusTeks = document.getElementById('statusSheetTeks');
+      if (badge) {
+        if (antreanSync.length > 0) {
+          badge.textContent = `⏳ ${antreanSync.length} Antrean Sync`;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      if (statusTeks) {
+        if (sheetConfig.webAppUrl) {
+          statusTeks.textContent = `Terhubung ke Google Spreadsheet • ${antreanSync.length} antrean tertunda`;
+        } else {
+          statusTeks.textContent = 'Mulai dari 0 • Penyimpanan Lokal + Siap Sinkron Google Spreadsheet';
+        }
+      }
+    }
+
+    function bukaModalSheet() {
+      document.getElementById('cfgWebAppUrl').value = sheetConfig.webAppUrl || '';
+      document.getElementById('cfgApiToken').value = sheetConfig.apiToken || '';
+      document.getElementById('sheetConfigModal').classList.remove('hidden');
+    }
+
+    function tutupModalSheet() {
+      document.getElementById('sheetConfigModal').classList.add('hidden');
+    }
+
+    function simpanKonfigurasiSheet() {
+      const url = document.getElementById('cfgWebAppUrl').value.trim();
+      const token = document.getElementById('cfgApiToken').value.trim();
+
+      if (url && !/^https?:\/\//i.test(url)) {
+        showToast('URL Web App harus diawali https://', 'error');
+        return;
+      }
+
+      sheetConfig = { webAppUrl: url, apiToken: token };
+      simpanKeStorage();
+      perbaruiBadgeAntrean();
+      tutupModalSheet();
+
+      if (url && navigator.onLine) {
+        if (antreanSync.length > 0) {
+          sinkronkanKeSpreadsheet(false);
+        } else {
+          tarikDataDariSpreadsheet(false);
+        }
+      } else {
+        showToast('Pengaturan Spreadsheet disimpan.');
+      }
+    }
+
+    async function sinkronkanKeSpreadsheet(silent = false) {
+      if (!sheetConfig.webAppUrl) {
+        if (!silent) showToast('Atur URL Web App Spreadsheet terlebih dahulu.', 'error');
+        return;
+      }
+      if (!navigator.onLine) {
+        if (!silent) showToast('Sedang offline. Perubahan tetap aman di antrean lokal.', 'error');
+        return;
+      }
+      if (isSyncing) return;
+
+      isSyncing = true;
+      const btn = document.getElementById('btnSyncSekarang');
+      const origLabel = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Sync...';
+      }
+
+      try {
+        const resp = await fetch(sheetConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            token: sheetConfig.apiToken,
+            snapshot: {
+              menu: daftarMenu,
+              modal: daftarModal,
+              penjualan: daftarPenjualan
+            },
+            queue: antreanSync
+          })
+        });
+
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || data.success === false) {
+          throw new Error(data.message || `HTTP ${resp.status}`);
+        }
+
+        antreanSync = [];
+        simpanKeStorage();
+        perbaruiBadgeAntrean();
+        if (!silent) showToast('Berhasil disinkronkan ke Google Spreadsheet!');
+      } catch (err) {
+        if (!silent) showToast('Gagal sync Sheet: ' + err.message, 'error');
+      } finally {
+        isSyncing = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origLabel || '☁️ Sync Sheet';
+        }
+      }
+    }
+
+    async function tarikDataDariSpreadsheet(silent = false) {
+      if (!sheetConfig.webAppUrl || !navigator.onLine || isSyncing) return;
+      isSyncing = true;
+
+      try {
+        const sep = sheetConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
+        const endpoint = `${sheetConfig.webAppUrl}${sep}token=${encodeURIComponent(sheetConfig.apiToken || '')}`;
+        const resp = await fetch(endpoint);
+        const data = await resp.json().catch(() => ({}));
+
+        if (!resp.ok || data.success === false) {
+          throw new Error(data.message || `HTTP ${resp.status}`);
+        }
+
+        if (Array.isArray(data.menu)) daftarMenu = data.menu;
+        if (Array.isArray(data.modal)) daftarModal = data.modal;
+        if (Array.isArray(data.penjualan)) daftarPenjualan = data.penjualan;
+
+        simpanKeStorage();
+        perbaruiBadgeAntrean();
+        renderSemua();
+        if (!silent) showToast('Data terbaru berhasil ditarik dari Google Spreadsheet!');
+      } catch (err) {
+        if (!silent) showToast('Gagal tarik data Sheet: ' + err.message, 'error');
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    // =========================================================
+    // DUKUNGAN PWA (MANIFEST & INSTALL PROMPT)
+    // =========================================================
+    function buatIconDataUrl(ukuran) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = ukuran;
+        canvas.height = ukuran;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return '';
+        const radius = Math.round(ukuran * 0.22);
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.roundRect(0, 0, ukuran, ukuran, radius);
+        ctx.fill();
+
+        ctx.font = `${Math.round(ukuran * 0.54)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🍜', ukuran / 2, ukuran / 2 + Math.round(ukuran * 0.03));
+        return canvas.toDataURL('image/png');
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function setupModeAplikasiPWA() {
+      try {
+        const icon192 = buatIconDataUrl(192);
+        const icon512 = buatIconDataUrl(512);
+        const icons = [];
+        if (icon192) icons.push({ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' });
+        if (icon512) icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' });
+
+        const manifestObj = {
+          name: 'Rekap Modal & Keuntungan Kuliner',
+          short_name: 'Rekap Kuliner',
+          description: 'Catat modal belanja bahan baku, porsi terjual, status balik modal & sinkron Spreadsheet',
+          start_url: './',
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          background_color: '#f8fafc',
+          theme_color: '#d97706',
+          icons: icons
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById('pwaManifestLink');
+        if (manifestLink) {
+          manifestLink.setAttribute('href', manifestUrl);
+        }
+      } catch (e) {
+        // Abaikan jika lingkungan preview membatasi blob manifest
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', function(e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    window.addEventListener('online', function() {
+      perbaruiIndikatorKoneksi();
+      if (sheetConfig.webAppUrl && antreanSync.length > 0) {
+        sinkronkanKeSpreadsheet(true);
+      }
+    });
+
+    window.addEventListener('offline', function() {
+      perbaruiIndikatorKoneksi();
+    });
+
+    function klikInstallAplikasi() {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) {
+        showToast('Aplikasi sudah berjalan dalam mode layar penuh (Standalone).');
+        return;
+      }
+
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.then(function(choiceResult) {
+          if (choiceResult && choiceResult.outcome === 'accepted') {
+            showToast('Proses instalasi aplikasi dimulai!');
+          }
+          deferredInstallPrompt = null;
+        }).catch(function() {});
+        return;
+      }
+
+      bukaModalKonfirmasi(
+        'Pasang Aplikasi ke Layar Utama',
+        'Di Android (Chrome): ketuk menu titik tiga (⋮) lalu pilih "Instal aplikasi" atau "Tambahkan ke Layar Utama". Di iPhone (Safari): ketuk Share lalu pilih "Add to Home Screen".',
+        function() {}
+      );
+    }
   </script>
 </body>
 </html>
