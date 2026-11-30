@@ -454,13 +454,6 @@
                   <th class="px-3.5 py-2.5 font-bold">Tanggal</th>
                   <th class="px-3.5 py-2.5 font-bold">Menu</th>
                   <th class="px-3.5 py-2.5 font-bold text-center">Porsi</th>
-                  <th class="px-3.5 py-2.5 font-bold text-right">Omzet</th>
-                  <th class="px-3.5 py-2.5 font-bold text-right">Modal Bahan</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Aksi</th>
-                <tr>
-                  <th class="px-3.5 py-2.5 font-bold">Tanggal</th>
-                  <th class="px-3.5 py-2.5 font-bold">Menu</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Porsi</th>
                   <th class="px-3.5 py-2.5 font-bold text-right">Harga Satuan</th>
                   <th class="px-3.5 py-2.5 font-bold text-right">Total Omzet</th>
                   <th class="px-3.5 py-2.5 font-bold text-right">Modal Bahan</th>
@@ -1639,10 +1632,8 @@
 
     function renderRiwayatTransaksi(rentang) {
       const tbodyJual = document.getElementById('tbodyRiwayatPenjualan');
-      const jualFiltered = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
-      if (jualFiltered.length === 0) {
-        tbodyJual.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada penjualan pada periode ini.</td></tr>';
-      } else {
+      
+      // --- 1. FILTER PENJUALAN + SEARCH ---
       const kwJual = (document.getElementById('cariJualInput')?.value || '').trim().toLowerCase();
       const jualFiltered = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang)).filter(j => {
         if (kwJual && !j.namaMenu.toLowerCase().includes(kwJual) && !(j.catatan || '').toLowerCase().includes(kwJual)) return false;
@@ -1667,11 +1658,11 @@
           </tr>
         `).join('');
       }
-        `).join('');
-      }
 
+      // --- 2. FILTER STATUS KELUAR (BASI / SENDIRI) ---
       const tbodyKeluar = document.getElementById('tbodyRiwayatKeluar');
       const keluarFiltered = state.statusKeluarList.filter(k => inPeriode(k.tanggal, rentang));
+
       if (keluarFiltered.length === 0) {
         tbodyKeluar.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada catatan bahan basi atau dimakan sendiri pada periode ini.</td></tr>';
       } else {
