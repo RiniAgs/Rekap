@@ -77,7 +77,7 @@
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="bukaModalSync()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold transition">🔗 Atur Sync</button>
-        <button type="button" id="btnSyncSekarang" onclick="jalankanSyncOtomatis(false)" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">☁️ Sync Sekarang</button>
+        <button type="button" id="btnSyncSekarang" onclick="bukaModalSync()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">☁️ Sync Sekarang</button>
         <button type="button" id="btnInstallApp" onclick="klikInstallAplikasi()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">📲 Install PWA</button>
         <button type="button" onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">📥 Export CSV</button>
         <button type="button" onclick="konfirmasiKosongkanSemua()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">🗑️ Kosongkan Data</button>
@@ -816,7 +816,19 @@
         }
       }
     }
-
+      // Mengubah Tombol Sync / Lepas Sync secara otomatis
+      const btnSync = document.getElementById('btnSyncSekarang');
+      if (btnSync) {
+        if (syncConfig.webAppUrl) {
+          btnSync.innerHTML = '🚫 Lepas Sync';
+          btnSync.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition shadow-xs';
+          btnSync.setAttribute('onclick', 'lepasSync()');
+        } else {
+          btnSync.innerHTML = '☁️ Sync Sekarang';
+          btnSync.className = 'px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs';
+          btnSync.setAttribute('onclick', 'bukaModalSync()');
+        }
+      }
     // ==========================================
     // KONFIGURASI PIN & URL (GANTI DENGAN MILIK ANDA)
     // ==========================================
@@ -855,7 +867,19 @@
         showToast('Token tidak valid. Periksa kembali.', 'error');
       }
     }
-
+    function lepasSync() {
+      bukaModalKonfirmasi(
+        'Lepas Sync',
+        'Putuskan koneksi ke Spreadsheet? Data lokal di HP ini tetap aman, namun sinkronisasi otomatis akan berhenti.',
+        function() {
+          syncConfig = { webAppUrl: '', apiToken: '' };
+          try { localStorage.removeItem(SYNC_CONFIG_KEY); } catch (e) {}
+          
+          updateStatusSyncUI(); // Ini akan otomatis mengubah tombol kembali menjadi "Sync Sekarang"
+          showToast('Koneksi Spreadsheet berhasil dilepas.');
+        }
+      );
+    }
     async function jalankanSyncOtomatis(silent = true) {
       updateStatusSyncUI();
       if (!syncConfig.webAppUrl) {
