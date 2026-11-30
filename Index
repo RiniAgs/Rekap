@@ -150,11 +150,22 @@
         <button type="button" id="periodeBtn_semua" onclick="setPeriode('semua')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
           📊 Semua Waktu
         </button>
+        <button type="button" id="periodeBtn_custom" onclick="setPeriode('custom')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          🎯 Pilih Tanggal Sendiri
+        </button>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <label for="tanggalAcuan" class="text-xs font-bold text-slate-600">Tanggal Acuan:</label>
-        <input type="date" id="tanggalAcuan" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+        <div id="wrapTanggalAcuan" class="flex items-center gap-1.5">
+          <label for="tanggalAcuan" class="text-xs font-bold text-slate-600">Tanggal Acuan:</label>
+          <input type="date" id="tanggalAcuan" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+        </div>
+        <div id="wrapRentangCustom" class="hidden flex-wrap items-center gap-1.5">
+          <label for="tanggalMulaiCustom" class="text-xs font-bold text-slate-600">Dari:</label>
+          <input type="date" id="tanggalMulaiCustom" onchange="onUbahRentangCustom()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+          <label for="tanggalSelesaiCustom" class="text-xs font-bold text-slate-600">Sampai:</label>
+          <input type="date" id="tanggalSelesaiCustom" onchange="onUbahRentangCustom()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+        </div>
         <span id="labelRentangPeriode" class="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100">
           Hari Ini
         </span>
@@ -445,6 +456,8 @@
 
       const today = getTanggalOffset(0);
       document.getElementById('tanggalAcuan').value = today;
+      document.getElementById('tanggalMulaiCustom').value = today;
+      document.getElementById('tanggalSelesaiCustom').value = today;
       document.getElementById('jualTanggal').value = today;
       document.getElementById('modalTanggal').value = today;
 
@@ -460,338 +473,30 @@
     };
 
     // =========================================================
-    // PWA MANIFEST, INSTALL PROMPT & SERVICE WORKER OFFLINE
-    // =========================================================
-    function buatIconDataUrl(ukuran) {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = ukuran;
-        canvas.height = ukuran;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return '';
-        const radius = Math.round(ukuran * 0.22);
-        ctx.fillStyle = '#d97706';
-        ctx.beginPath();
-        ctx.roundRect(0, 0, ukuran, ukuran, radius);
-        ctx.fill();
-
-        ctx.font = `${Math.round(ukuran * 0.54)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('🍜', ukuran / 2, ukuran / 2 + Math.round(ukuran * 0.03));
-        return canvas.toDataURL('image/png');
-      } catch (e) {
-        return '';
-      }
-    }
-
-    function setupModeAplikasiPWA() {
-      try {
-        const icon192 = buatIconDataUrl(192);
-        const icon512 = buatIconDataUrl(512);
-        const icons = [];
-        if (icon192) icons.push({ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' });
-        if (icon512) icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' });
-
-        const manifestObj = {
-          name: 'Rekap Modal & Keuntungan Kuliner',
-          short_name: 'Rekap Kuliner',
-          description: 'Catat modal belanja bahan baku, porsi terjual, status balik modal & laporan Harian/Mingguan/Bulanan',
-          start_url: './',
-          display: 'standalone',
-          orientation: 'portrait-primary',
-          background_color: '#f8fafc',
-          theme_color: '#d97706',
-          icons: icons
-        };
-
-        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const manifestLink = document.getElementById('pwaManifestLink');
-        if (manifestLink) {
-          manifestLink.setAttribute('href', manifestUrl);
-        }
-
-        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-          const swCode = `
-            const CACHE_NAME = 'rekap-kuliner-zero-v1';
-            self.addEventListener('install', event => {
-              self.skipWaiting();
-            });
-            self.addEventListener('activate', event => {
-              event.waitUntil(clients.claim());
-            });
-            self.addEventListener('fetch', event => {
-              if (event.request.method !== 'GET') return;
-              if (event.request.url.includes('script.google.com')) return;
-              event.respondWith(
-                caches.match(event.request).then(cached => {
-                  return cached || fetch(event.request).then(resp => {
-                    const clone = resp.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone)).catch(() => {});
-                    return resp;
-                  }).catch(() => cached);
-                })
-              );
-            });
-          `;
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl).catch(() => {});
-        }
-      } catch (e) {}
-    }
-
-    window.addEventListener('beforeinstallprompt', function(e) {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-    });
-
-    window.addEventListener('appinstalled', function() {
-      deferredInstallPrompt = null;
-      showToast('Aplikasi berhasil diinstal ke layar utama!');
-    });
-
-    function klikInstallAplikasi() {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      if (isStandalone) {
-        showToast('Aplikasi sudah berjalan dalam mode layar penuh.');
-        return;
-      }
-
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        deferredInstallPrompt.userChoice.then(function(choiceResult) {
-          if (choiceResult && choiceResult.outcome === 'accepted') {
-            showToast('Proses instalasi dimulai!');
-          }
-          deferredInstallPrompt = null;
-        }).catch(function() {});
-        return;
-      }
-
-      bukaModalKonfirmasi(
-        'Cara Pasang ke Layar Utama HP',
-        'Di Android (Chrome): ketuk menu titik tiga (⋮) lalu pilih "Instal aplikasi" atau "Tambahkan ke Layar Utama". Di iPhone (Safari): ketuk ikon Share lalu pilih "Add to Home Screen".',
-        function() {}
-      );
-    }
-
-    // =========================================================
-    // PENYIMPANAN LOKAL & ANTREAN SINKRONISASI
-    // =========================================================
-    function muatData() {
-      try {
-        daftarMenu = JSON.parse(localStorage.getItem(KEY_MENU) || '[]');
-        daftarPenjualan = JSON.parse(localStorage.getItem(KEY_PENJUALAN) || '[]');
-        daftarModal = JSON.parse(localStorage.getItem(KEY_MODAL) || '[]');
-        antreanSync = JSON.parse(localStorage.getItem(KEY_QUEUE) || '[]');
-        const cfg = JSON.parse(localStorage.getItem(KEY_SHEET_CFG) || '{}');
-        sheetConfig = {
-          webAppUrl: String(cfg.webAppUrl || '').trim(),
-          apiToken: String(cfg.apiToken || '').trim()
-        };
-      } catch (e) {
-        daftarMenu = [];
-        daftarPenjualan = [];
-        daftarModal = [];
-        antreanSync = [];
-        sheetConfig = { webAppUrl: '', apiToken: '' };
-      }
-      perbaruiStatusSheetTeks();
-    }
-
-    function simpanKeStorage() {
-      localStorage.setItem(KEY_MENU, JSON.stringify(daftarMenu));
-      localStorage.setItem(KEY_PENJUALAN, JSON.stringify(daftarPenjualan));
-      localStorage.setItem(KEY_MODAL, JSON.stringify(daftarModal));
-      localStorage.setItem(KEY_QUEUE, JSON.stringify(antreanSync));
-      perbaruiBadgeAntrean();
-    }
-
-    function catatAntreanSync(aksi, payload) {
-      antreanSync.push({
-        opId: 'OP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-        aksi,
-        payload,
-        waktu: new Date().toISOString()
-      });
-      simpanKeStorage();
-      if (navigator.onLine && sheetConfig.webAppUrl) {
-        sinkronkanKeSpreadsheet(true);
-      }
-    }
-
-    function perbaruiIndikatorKoneksi() {
-      const badge = document.getElementById('badgeKoneksi');
-      if (navigator.onLine) {
-        badge.textContent = '🟢 Online';
-        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200';
-      } else {
-        badge.textContent = '🔴 Offline (Tersimpan Lokal)';
-        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200';
-      }
-    }
-
-    function perbaruiBadgeAntrean() {
-      const badge = document.getElementById('badgeAntrean');
-      if (antreanSync.length > 0) {
-        badge.textContent = `⏳ ${antreanSync.length} Antrean Sync`;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
-    }
-
-    function perbaruiStatusSheetTeks() {
-      const el = document.getElementById('statusSheetTeks');
-      if (sheetConfig.webAppUrl) {
-        el.textContent = 'Terhubung ke Google Spreadsheet • Offline-first aktif';
-      } else {
-        el.textContent = 'Mulai dari 0 • Tersimpan di perangkat (Klik "Atur Spreadsheet" untuk hubungkan ke Google Sheets)';
-      }
-    }
-
-    window.addEventListener('online', function() {
-      perbaruiIndikatorKoneksi();
-      if (sheetConfig.webAppUrl && antreanSync.length > 0) {
-        sinkronkanKeSpreadsheet(true);
-      }
-    });
-
-    window.addEventListener('offline', function() {
-      perbaruiIndikatorKoneksi();
-    });
-
-    // =========================================================
-    // KONFIGURASI & SINKRONISASI GOOGLE SPREADSHEET
-    // =========================================================
-    function bukaModalSheet() {
-      document.getElementById('cfgWebAppUrl').value = sheetConfig.webAppUrl || '';
-      document.getElementById('cfgApiToken').value = sheetConfig.apiToken || '';
-      document.getElementById('sheetConfigModal').classList.remove('hidden');
-    }
-
-    function tutupModalSheet() {
-      document.getElementById('sheetConfigModal').classList.add('hidden');
-    }
-
-    function simpanKonfigurasiSheet() {
-      const url = document.getElementById('cfgWebAppUrl').value.trim();
-      const token = document.getElementById('cfgApiToken').value.trim();
-      sheetConfig = { webAppUrl: url, apiToken: token };
-      localStorage.setItem(KEY_SHEET_CFG, JSON.stringify(sheetConfig));
-      perbaruiStatusSheetTeks();
-      tutupModalSheet();
-
-      if (!url) {
-        showToast('Konfigurasi Spreadsheet dikosongkan (mode lokal aktif).');
-        return;
-      }
-
-      if (antreanSync.length > 0) {
-        sinkronkanKeSpreadsheet(false);
-      } else {
-        tarikDataDariSpreadsheet(false);
-      }
-    }
-
-    async function tarikDataDariSpreadsheet(silent = false) {
-      if (!sheetConfig.webAppUrl) {
-        if (!silent) showToast('Isi URL Web App Spreadsheet terlebih dahulu.', 'error');
-        return;
-      }
-      if (!navigator.onLine) {
-        if (!silent) showToast('Sedang offline, memakai data lokal.', 'error');
-        return;
-      }
-
-      try {
-        const sep = sheetConfig.webAppUrl.includes('?') ? '&' : '?';
-        const endpoint = `${sheetConfig.webAppUrl}${sep}action=getAll&token=${encodeURIComponent(sheetConfig.apiToken || '')}`;
-        const resp = await fetch(endpoint, { method: 'GET' });
-        const json = await resp.json();
-
-        if (!json || !json.success) {
-          throw new Error((json && json.message) || 'Gagal membaca data dari Spreadsheet');
-        }
-
-        if (Array.isArray(json.menu)) daftarMenu = json.menu;
-        if (Array.isArray(json.penjualan)) daftarPenjualan = json.penjualan;
-        if (Array.isArray(json.modal)) daftarModal = json.modal;
-
-        simpanKeStorage();
-        renderSemua();
-        if (!silent) showToast('Data berhasil ditarik dari Google Spreadsheet!');
-      } catch (err) {
-        if (!silent) showToast('Gagal tarik data Sheet: ' + err.message, 'error');
-      }
-    }
-
-    async function sinkronkanKeSpreadsheet(silent = false) {
-      if (!sheetConfig.webAppUrl) {
-        if (!silent) bukaModalSheet();
-        return;
-      }
-      if (!navigator.onLine) {
-        if (!silent) showToast('Sinyal tidak ada. Data tetap aman di antrean lokal.', 'error');
-        return;
-      }
-      if (isSyncing) return;
-
-      isSyncing = true;
-      const btn = document.getElementById('btnSyncSekarang');
-      const teksAsli = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = '⏳ Sync...';
-
-      try {
-        const payload = {
-          token: sheetConfig.apiToken || '',
-          action: 'syncSnapshot',
-          queue: antreanSync,
-          snapshot: {
-            menu: daftarMenu,
-            penjualan: daftarPenjualan,
-            modal: daftarModal
-          }
-        };
-
-        // Menggunakan text/plain agar kompatibel dengan CORS Google Apps Script Web App
-        const resp = await fetch(sheetConfig.webAppUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        const result = await resp.json();
-
-        if (!result || !result.success) {
-          throw new Error((result && result.message) || 'Sinkronisasi gagal');
-        }
-
-        antreanSync = [];
-        simpanKeStorage();
-        if (!silent) showToast('Berhasil sinkron ke Google Spreadsheet!');
-      } catch (err) {
-        if (!silent) showToast('Sync tertunda (' + err.message + '). Data aman di antrean.', 'error');
-      } finally {
-        isSyncing = false;
-        btn.disabled = false;
-        btn.textContent = teksAsli;
-      }
-    }
-
-    // =========================================================
-    // PERIODE TANGGAL (HARIAN / MINGGUAN / BULANAN / SEMUA)
+    // PERIODE TANGGAL (HARIAN / MINGGUAN / BULANAN / SEMUA / CUSTOM)
     // =========================================================
     function setPeriode(periode) {
       periodeAktif = periode;
-      ['harian', 'mingguan', 'bulanan', 'semua'].forEach(p => {
+      ['harian', 'mingguan', 'bulanan', 'semua', 'custom'].forEach(p => {
         const btn = document.getElementById('periodeBtn_' + p);
+        if (!btn) return;
         btn.className = (p === periode)
           ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition'
           : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
       });
+
+      const wrapAcuan = document.getElementById('wrapTanggalAcuan');
+      const wrapCustom = document.getElementById('wrapRentangCustom');
+      if (periode === 'custom') {
+        wrapAcuan.classList.add('hidden');
+        wrapCustom.classList.remove('hidden');
+        wrapCustom.classList.add('flex');
+      } else {
+        wrapAcuan.classList.remove('hidden');
+        wrapCustom.classList.add('hidden');
+        wrapCustom.classList.remove('flex');
+      }
+
       renderSemua();
     }
 
@@ -800,6 +505,20 @@
       if (tgl) {
         document.getElementById('jualTanggal').value = tgl;
         document.getElementById('modalTanggal').value = tgl;
+      }
+      renderSemua();
+    }
+
+    function onUbahRentangCustom() {
+      let mulai = document.getElementById('tanggalMulaiCustom').value;
+      let selesai = document.getElementById('tanggalSelesaiCustom').value;
+      if (mulai && selesai && mulai > selesai) {
+        document.getElementById('tanggalSelesaiCustom').value = mulai;
+        selesai = mulai;
+      }
+      if (mulai) {
+        document.getElementById('jualTanggal').value = mulai;
+        document.getElementById('modalTanggal').value = mulai;
       }
       renderSemua();
     }
@@ -834,6 +553,19 @@
         const eStr = `${ym}-${String(lastDay).padStart(2, '0')}`;
         const namaBulan = new Date(parts[0], parts[1] - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
         return { start: sStr, end: eStr, label: namaBulan };
+      }
+      if (periodeAktif === 'custom') {
+        let mulai = document.getElementById('tanggalMulaiCustom').value || acuanStr;
+        let selesai = document.getElementById('tanggalSelesaiCustom').value || mulai;
+        if (mulai > selesai) {
+          const tmp = mulai;
+          mulai = selesai;
+          selesai = tmp;
+        }
+        const label = (mulai === selesai)
+          ? formatTanggalIndo(mulai)
+          : `${formatTanggalSingkat(mulai)} – ${formatTanggalSingkat(selesai)}`;
+        return { start: mulai, end: selesai, label };
       }
       return { start: null, end: null, label: 'Semua Waktu' };
     }
@@ -1180,24 +912,26 @@
     function renderTabelRekapPeriode() {
       const tbody = document.getElementById('tbodyRekapPeriode');
       const judulEl = document.getElementById('judulTabelRekapPeriode');
+      const rentang = getRentangTanggalAktif();
       const acuanStr = document.getElementById('tanggalAcuan').value || getTanggalOffset(0);
       const parts = acuanStr.split('-').map(Number);
       const acuanDate = new Date(parts[0], parts[1] - 1, parts[2]);
 
       const rows = [];
 
-      if (periodeAktif === 'bulanan') {
-        judulEl.textContent = '📊 Ringkasan Keuntungan & Modal Bulanan (6 Bulan Terakhir)';
-        for (let i = 0; i < 6; i++) {
-          const d = new Date(acuanDate.getFullYear(), acuanDate.getMonth() - i, 1);
-          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-          const label = d.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
-          const jList = daftarPenjualan.filter(j => j.tanggal.startsWith(ym));
-          const mList = daftarModal.filter(m => m.tanggal.startsWith(ym));
+      if (periodeAktif === 'harian') {
+        judulEl.textContent = `📊 Ringkasan Harian (Acuan ${formatTanggalSingkat(acuanStr)} & 6 Hari Sebelumnya)`;
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(acuanDate);
+          d.setDate(acuanDate.getDate() - i);
+          const tglStr = toYMD(d);
+          const label = formatTanggalSingkat(tglStr);
+          const jList = daftarPenjualan.filter(j => j.tanggal === tglStr);
+          const mList = daftarModal.filter(m => m.tanggal === tglStr);
           rows.push(hitungBarisRekap(label, jList, mList));
         }
       } else if (periodeAktif === 'mingguan') {
-        judulEl.textContent = '📊 Ringkasan Keuntungan & Modal Mingguan (4 Minggu Terakhir)';
+        judulEl.textContent = `📊 Ringkasan Mingguan (Periode ${rentang.label} & 3 Minggu Sebelumnya)`;
         const day = acuanDate.getDay();
         const diffToMon = (day === 0 ? -6 : 1 - day);
         const seninIni = new Date(acuanDate);
@@ -1215,16 +949,56 @@
           const mList = daftarModal.filter(m => m.tanggal >= sStr && m.tanggal <= eStr);
           rows.push(hitungBarisRekap(label, jList, mList));
         }
-      } else {
-        judulEl.textContent = '📊 Ringkasan Keuntungan & Modal Harian (7 Hari Terakhir)';
-        for (let i = 0; i < 7; i++) {
-          const d = new Date(acuanDate);
-          d.setDate(acuanDate.getDate() - i);
-          const tglStr = toYMD(d);
-          const label = formatTanggalSingkat(tglStr);
-          const jList = daftarPenjualan.filter(j => j.tanggal === tglStr);
-          const mList = daftarModal.filter(m => m.tanggal === tglStr);
+      } else if (periodeAktif === 'bulanan') {
+        judulEl.textContent = `📊 Ringkasan Bulanan (Acuan ${rentang.label} & 5 Bulan Sebelumnya)`;
+        for (let i = 0; i < 6; i++) {
+          const d = new Date(acuanDate.getFullYear(), acuanDate.getMonth() - i, 1);
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const label = d.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+          const jList = daftarPenjualan.filter(j => j.tanggal.startsWith(ym));
+          const mList = daftarModal.filter(m => m.tanggal.startsWith(ym));
           rows.push(hitungBarisRekap(label, jList, mList));
+        }
+      } else if (periodeAktif === 'custom') {
+        judulEl.textContent = `📊 Ringkasan Pilihan Tanggal (${rentang.label})`;
+        const startParts = rentang.start.split('-').map(Number);
+        const endParts = rentang.end.split('-').map(Number);
+        const startDt = new Date(startParts[0], startParts[1] - 1, startParts[2]);
+        const endDt = new Date(endParts[0], endParts[1] - 1, endParts[2]);
+        const selisihHari = Math.round((endDt - startDt) / (1000 * 60 * 60 * 24));
+
+        if (selisihHari <= 31) {
+          for (let cur = new Date(endDt); cur >= startDt; cur.setDate(cur.getDate() - 1)) {
+            const tglStr = toYMD(cur);
+            const jList = daftarPenjualan.filter(j => j.tanggal === tglStr);
+            const mList = daftarModal.filter(m => m.tanggal === tglStr);
+            rows.push(hitungBarisRekap(formatTanggalSingkat(tglStr), jList, mList));
+          }
+        } else {
+          const jList = daftarPenjualan.filter(j => isDalamRentang(j.tanggal, rentang));
+          const mList = daftarModal.filter(m => isDalamRentang(m.tanggal, rentang));
+          rows.push(hitungBarisRekap(rentang.label, jList, mList));
+        }
+      } else {
+        judulEl.textContent = '📊 Ringkasan Semua Waktu (Rekap Per Bulan)';
+        const bulanSet = new Set();
+        daftarPenjualan.forEach(j => { if (j.tanggal && j.tanggal.length >= 7) bulanSet.add(j.tanggal.slice(0, 7)); });
+        daftarModal.forEach(m => { if (m.tanggal && m.tanggal.length >= 7) bulanSet.add(m.tanggal.slice(0, 7)); });
+
+        const sortedBulan = Array.from(bulanSet).sort().reverse();
+        if (sortedBulan.length === 0) {
+          const ymIni = acuanStr.slice(0, 7);
+          const pIni = ymIni.split('-').map(Number);
+          const lblIni = new Date(pIni[0], pIni[1] - 1, 1).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+          rows.push(hitungBarisRekap(lblIni, [], []));
+        } else {
+          sortedBulan.forEach(ym => {
+            const p = ym.split('-').map(Number);
+            const lbl = new Date(p[0], p[1] - 1, 1).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+            const jList = daftarPenjualan.filter(j => j.tanggal.startsWith(ym));
+            const mList = daftarModal.filter(m => m.tanggal.startsWith(ym));
+            rows.push(hitungBarisRekap(lbl, jList, mList));
+          });
         }
       }
 
