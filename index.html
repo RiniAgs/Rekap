@@ -149,6 +149,35 @@
       </div>
     </section>
 
+    <!-- Panel Rekap Tambahan -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3">🍜 Rekap Porsi Terjual Per Menu</h2>
+        <div id="rekapPerMenuList" class="space-y-2 max-h-[210px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="lg:col-span-7 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide" id="judulTabelRekapPeriode">📊 Ringkasan Keuntungan Harian</h2>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[210px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-800 text-white sticky top-0">
+              <tr>
+                <th class="px-3 py-2 font-bold">Periode</th>
+                <th class="px-3 py-2 font-bold text-center">Terjual</th>
+                <th class="px-3 py-2 font-bold text-right">Omzet</th>
+                <th class="px-3 py-2 font-bold text-right">Modal</th>
+                <th class="px-3 py-2 font-bold text-right">Untung / Rugi</th>
+                <th class="px-3 py-2 font-bold text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRekapPeriode" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- Komponen Modal -->
     <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
@@ -1259,12 +1288,112 @@
       const rentang = getRentangPeriode();
       document.getElementById('labelRentangPeriode').textContent = rentang.label;
       renderKPI(rentang);
+      renderRekapTambahan(rentang);
       renderStokDanRiwayatBelanja(rentang);
       renderFormResepMenu();
       renderTabelMenuOtomatis();
       renderDropdownTransaksi();
       renderRiwayatTransaksi(rentang);
       renderMasterTMP();
+    }
+    function renderRekapTambahan(rentang) {
+      // 1. Render Rekap Porsi Per Menu
+      const jualPeriode = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
+      const rekapMap = {};
+      jualPeriode.forEach(j => {
+        if (!rekapMap[j.namaMenu]) rekapMap[j.namaMenu] = { nama: j.namaMenu, porsi: 0, omzet: 0 };
+        rekapMap[j.namaMenu].porsi += j.qty;
+        rekapMap[j.namaMenu].omzet += (j.qty * j.harga);
+      });
+      const listMenu = Object.values(rekapMap).sort((a, b) => b.porsi - a.porsi);
+      const container = document.getElementById('rekapPerMenuList');
+      
+      if (listMenu.length === 0) {
+        container.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada penjualan menu pada periode ini.</div>';
+      } else {
+        container.innerHTML = listMenu.map(item => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+            <div>
+              <div class="text-xs font-bold text-slate-800">${esc(item.nama)}</div>
+              <div class="text-[11px] text-slate-400">Omzet: ${formatRupiah(item.omzet)}</div>
+            </div>
+            <div class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-extrabold">${item.porsi} porsi</div>
+          </div>
+        `).join('');
+      }
+
+      // 2. Render Tabel Ringkasan Dinamis
+      const tbody = document.getElementById('tbodyRekapPeriode');
+      const judulEl = document.getElementById('judulTabelRekapPeriode');
+      const acuanStr = document.getElementById('tanggalAcuan').value || getTodayYMD();
+      const parts = acuanStr.split('-').map(Number);
+      const acuanDate = new Date(parts[0], parts[1] - 1, parts[2]);
+      const rows = [];
+
+      if (periodeAktif === 'harian') {
+        judulEl.textContent = `📊 Ringkasan Harian (Acuan ${formatTanggalSingkat(acuanStr)} & 6 Hari Sebelumnya)`;
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(acuanDate); d.setDate(acuanDate.getDate() - i);
+          const tglStr = toYMD(d);
+          const label = formatTanggalSingkat(tglStr);
+          const jList = state.penjualanList.filter(j => j.tanggal === tglStr);
+          const mList = state.statusKeluarList.filter(m => m.tanggal === tglStr);
+          rows.push(hitungBarisRekapTambahan(label, jList, mList));
+        }
+      } else if (periodeAktif === 'mingguan') {
+        judulEl.textContent = `📊 Ringkasan Mingguan (Periode ${rentang.label} & 3 Minggu Sebelumnya)`;
+        const day = acuanDate.getDay();
+        const diffToMon = (day === 0 ? -6 : 1 - day);
+        const seninIni = new Date(acuanDate); seninIni.setDate(acuanDate.getDate() + diffToMon);
+        for (let w = 0; w < 4; w++) {
+          const s = new Date(seninIni); s.setDate(seninIni.getDate() - (w * 7));
+          const e = new Date(s); e.setDate(s.getDate() + 6);
+          const sStr = toYMD(s); const eStr = toYMD(e);
+          const label = `${formatTanggalSingkat(sStr)} - ${formatTanggalSingkat(eStr)}`;
+          const jList = state.penjualanList.filter(j => j.tanggal >= sStr && j.tanggal <= eStr);
+          const mList = state.statusKeluarList.filter(m => m.tanggal >= sStr && m.tanggal <= eStr);
+          rows.push(hitungBarisRekapTambahan(label, jList, mList));
+        }
+      } else if (periodeAktif === 'bulanan') {
+        judulEl.textContent = `📊 Ringkasan Bulanan (Acuan ${rentang.label} & 5 Bulan Sebelumnya)`;
+        for (let i = 0; i < 6; i++) {
+          const d = new Date(acuanDate.getFullYear(), acuanDate.getMonth() - i, 1);
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const label = d.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+          const jList = state.penjualanList.filter(j => j.tanggal.startsWith(ym));
+          const mList = state.statusKeluarList.filter(m => m.tanggal.startsWith(ym));
+          rows.push(hitungBarisRekapTambahan(label, jList, mList));
+        }
+      } else {
+        judulEl.textContent = `📊 Ringkasan Pilihan Tanggal (${rentang.label})`;
+        const jList = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
+        const mList = state.statusKeluarList.filter(m => inPeriode(m.tanggal, rentang));
+        rows.push(hitungBarisRekapTambahan(rentang.label, jList, mList));
+      }
+      tbody.innerHTML = rows.map(r => {
+        const untungClass = r.untung >= 0 ? 'text-emerald-600' : 'text-rose-600';
+        const statusBadge = (r.omzet === 0 && r.modal === 0)
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Kosong</span>'
+          : (r.omzet >= r.modal ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">Balik Modal</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">Belum BEP</span>');
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 font-bold text-slate-700 whitespace-nowrap">${esc(r.label)}</td>
+            <td class="px-3 py-2 text-center font-semibold text-slate-600">${r.porsi} porsi</td>
+            <td class="px-3 py-2 text-right font-semibold text-blue-700 whitespace-nowrap">${formatRupiah(r.omzet)}</td>
+            <td class="px-3 py-2 text-right font-semibold text-amber-600 whitespace-nowrap">${formatRupiah(r.modal)}</td>
+            <td class="px-3 py-2 text-right font-extrabold ${untungClass} whitespace-nowrap">${r.untung >= 0 ? '+' : '-'}${formatRupiah(Math.abs(r.untung))}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">${statusBadge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function hitungBarisRekapTambahan(label, jList, mList) {
+      const porsi = jList.reduce((acc, j) => acc + j.qty, 0);
+      const omzet = jList.reduce((acc, j) => acc + (j.qty * j.harga), 0);
+      // Modal disini mengambil dari nilai modalBahanTerpakai + nilaiModal dari bahan basi/sendiri
+      const modal = jList.reduce((acc, j) => acc + (j.modalBahanTerpakai || 0), 0) + mList.reduce((acc, m) => acc + (m.nilaiModal || 0), 0);
+      return { label, porsi, omzet, modal, untung: omzet - modal };
     }
 
     function renderKPI(rentang) {
