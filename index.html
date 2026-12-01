@@ -132,53 +132,68 @@
     </section>
 
     <!-- KPI -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+    <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+      
+      <!-- 1. Omzet -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
-        <div class="text-xs font-semibold text-slate-500">Total Pemasukan (Omzet)</div>
-        <div class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-1" id="kpiOmzet">Rp 0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Porsi terjual: <span id="kpiPorsiTerjual" class="font-bold text-slate-700">0</span></div>
+        <div class="text-[11px] sm:text-xs font-semibold text-slate-500">Total Pemasukan (Omzet)</div>
+        <div class="text-lg sm:text-2xl font-extrabold text-blue-700 mt-1" id="kpiOmzet">Rp 0</div>
+        <div class="text-[10px] sm:text-[11px] text-slate-400 mt-1">Porsi terjual: <span id="kpiPorsiTerjual" class="font-bold text-slate-700">0</span></div>
       </div>
+
+      <!-- 2. Modal Belanja -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
-        <div class="text-xs font-semibold text-slate-500">Total Modal Belanja</div>
-        <div class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1" id="kpiTotalBelanja">Rp 0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Dari <span id="kpiJumlahBelanja">0</span> catatan belanja</div>
+        <div class="text-[11px] sm:text-xs font-semibold text-slate-500">Total Modal Belanja</div>
+        <div class="text-lg sm:text-2xl font-extrabold text-amber-600 mt-1" id="kpiTotalBelanja">Rp 0</div>
+        <div class="text-[10px] sm:text-[11px] text-slate-400 mt-1">Dari <span id="kpiJumlahBelanja">0</span> catatan belanja</div>
       </div>
+
+      <!-- 3. Modal Keluar Terpakai -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
-        <div class="text-xs font-semibold text-slate-500">Modal Keluar Terpakai</div>
-        <div class="text-xl sm:text-2xl font-extrabold text-orange-600 mt-1" id="kpiModalTerpakai">Rp 0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Terpakai hari/periode ini</div>
+        <div class="text-[11px] sm:text-xs font-semibold text-slate-500">Modal Keluar Terpakai</div>
+        <div class="text-lg sm:text-2xl font-extrabold text-orange-600 mt-1" id="kpiModalTerpakai">Rp 0</div>
+        <div class="text-[10px] sm:text-[11px] text-slate-400 mt-1">Terpakai periode ini</div>
       </div>
+
+      <!-- 4. Keuntungan Bersih -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
         <div>
-          <div class="text-xs font-semibold text-slate-500">Keuntungan Bersih</div>
-          <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiUntungBersih">Rp 0</div>
+          <div class="text-[11px] sm:text-xs font-semibold text-slate-500">Keuntungan Bersih</div>
+          <div class="text-lg sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiUntungBersih">Rp 0</div>
         </div>
-        <div class="text-[10px] font-bold text-slate-400 mt-1" id="kpiUntungBersihDetail">Laba Kotor: Rp 0 | Ops: Rp 0</div>
+        <div class="text-[9px] sm:text-[10px] font-bold text-slate-400 mt-1" id="kpiUntungBersihDetail">Laba Kotor: Rp 0 | Ops: Rp 0</div>
       </div>
+
+      <!-- 5. Investasi Bahan Tersisa -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
         <div>
-          <div class="text-xs font-semibold text-slate-500">Investasi Bahan Tersisa</div>
-          <div class="text-xl sm:text-2xl font-extrabold text-indigo-600 mt-1" id="kpiInvestasiBesok">Rp 0</div>
+          <div class="text-[11px] sm:text-xs font-semibold text-slate-500">Investasi Bahan Tersisa</div>
+          <div class="text-lg sm:text-2xl font-extrabold text-indigo-600 mt-1" id="kpiInvestasiBesok">Rp 0</div>
         </div>
-        <div class="text-[10px] text-indigo-500 font-bold mt-1" id="kpiPotensiOmzetSub">Potensi Omzet: Rp 0</div>
+        <div class="text-[10px] sm:text-[11px] font-bold text-indigo-500 mt-1" id="kpiPotensiOmzetSub">Potensi Omzet: Rp 0</div>
       </div>
+
+      <!-- 6. Status Balik Modal -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        <div class="text-[11px] sm:text-xs font-semibold text-slate-500">Status Balik Modal</div>
+        <div class="mt-1" id="kpiBalikModalBadge">
+          <span class="inline-block px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-extrabold bg-slate-100 text-slate-600">Belum Ada Data</span>
+        </div>
+        <div class="text-[10px] sm:text-[11px] text-slate-500 mt-1" id="kpiBalikModalDetail">Pantau BEP</div>
+      </div>
+
+      <!-- 7. Analisis Potensi (Di HP jadi lebar 2 kolom di paling bawah, di Laptop normal) -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between col-span-2 md:col-span-1">
         <div>
-          <div class="text-xs font-semibold text-slate-500 mb-1">Analisis Potensi</div>
+          <div class="text-[11px] sm:text-xs font-semibold text-slate-500 mb-1">Analisis Potensi</div>
           <select id="filterPotensi" onchange="onUbahFilterPotensi(this.value)" class="w-full text-[10px] bg-slate-100 hover:bg-slate-200 rounded-lg p-1.5 border border-slate-200 outline-none font-bold text-slate-700 cursor-pointer mb-2 truncate">
             <option value="estimasi">Prediksi Omzet</option>
           </select>
-          <div class="text-xl sm:text-2xl font-extrabold text-emerald-600" id="kpiPotensiOmzetMain">Rp 0</div>
+          <div class="text-lg sm:text-2xl font-extrabold text-emerald-600" id="kpiPotensiOmzetMain">Rp 0</div>
         </div>
-        <div class="text-[10px] text-emerald-600 font-bold mt-1">Potensi Omzet (Sisa Bahan)</div>
+        <div class="text-[10px] sm:text-[11px] font-bold text-emerald-600 mt-1">Potensi Omzet (Sisa Bahan)</div>
       </div>
-      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-        <div class="text-xs font-semibold text-slate-500">Status Balik Modal</div>
-        <div class="mt-1" id="kpiBalikModalBadge">
-          <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600">Belum Ada Data</span>
-        </div>
-        <div class="text-[11px] text-slate-500 mt-1" id="kpiBalikModalDetail">Pantau BEP</div>
-      </div>
+
     </section>
 
     <!-- Panel Rekap Tambahan -->
