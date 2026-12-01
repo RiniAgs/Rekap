@@ -156,7 +156,7 @@
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
         <div class="text-xs font-semibold text-slate-500">Investasi Sisa Besok</div>
         <div class="text-xl sm:text-2xl font-extrabold text-indigo-600 mt-1" id="kpiInvestasiBesok">Rp 0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Nilai stok & % tersisa</div>
+        <div class="text-[10px] text-indigo-500 font-bold mt-1" id="kpiPotensiOmzet">Potensi Omzet: Rp 0</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
         <div class="text-xs font-semibold text-slate-500">Status Balik Modal</div>
@@ -368,7 +368,8 @@
                 <th class="sticky left-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold">Nama Menu</th>
                 <th class="px-3.5 py-2.5 font-bold text-right">Harga Jual</th>
                 <th class="px-3.5 py-2.5 font-bold">Resep Bahan / Porsi</th>
-                <th class="px-3.5 py-2.5 font-bold text-center">Kapasitas Max</th>
+                <th class="px-3.5 py-2.5 font-bold text-center">Kapasitas</th>
+                <th class="px-3.5 py-2.5 font-bold text-right">Potensi Laba</th>
                 <th class="px-3.5 py-2.5 font-bold text-center">Hapus</th>
               </tr>
             </thead>
@@ -421,33 +422,29 @@
         </div>
         <hr class="border-slate-200">
         <div>
-          <h2 class="text-sm font-extrabold text-slate-900 mb-1">⚠️ Catat Bahan Basi / Dimakan Sendiri</h2>
-          <p class="text-[11px] text-slate-500 mb-3">Mengurangi stok porsi bahan & masuk ke modal keluar (bukan omzet)</p>
+          <h2 class="text-sm font-extrabold text-slate-900 mb-1">⚠️ Catat Bahan Basi / Dipakai Sendiri</h2>
+          <p class="text-[11px] text-slate-500 mb-3">Pilih bahan yang terbuang. Bisa lebih dari satu sekaligus.</p>
           <form id="formStatusKeluar" onsubmit="simpanStatusKeluar(event)" class="space-y-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
-              <input type="date" id="keluarTanggalInput" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Status Keluar</label>
-              <select id="keluarStatusSelect" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold focus:bg-white focus:border-blue-500 outline-none">
-                <option value="Basi">🥀 Basi (Terbuang / Tidak Layak)</option>
-                <option value="Dimakan Sendiri">🍽️ Dimakan Sendiri (Keluarga / Tim)</option>
-              </select>
-            </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Bahan Berporsi</label>
-                <select id="keluarBahanSelect" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold outline-none">
-                  <option value="">-- Pilih Bahan --</option>
-                </select>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
+                <input type="date" id="keluarTanggalInput" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Porsi</label>
-                <input type="number" id="keluarQtyInput" min="1" value="1" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
+                <label class="block text-xs font-bold text-slate-600 mb-1">Status</label>
+                <select id="keluarStatusSelect" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold focus:bg-white focus:border-blue-500 outline-none">
+                  <option value="Basi">🥀 Basi</option>
+                  <option value="Dipakai Sendiri">👨‍🍳 Dipakai Sendiri</option>
+                </select>
               </div>
             </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">💾 Catat Status Keluar</button>
+            <div class="text-[10px] text-slate-400 italic mb-2">Ubah tanggal jika mencatat kejadian kemarin.</div>
+            
+            <div class="max-h-48 overflow-y-auto border border-slate-200 rounded-xl bg-white divide-y divide-slate-100">
+              <div id="listBahanKeluarBulk" class="p-2 space-y-2"></div>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Semua Bahan Keluar</button>
           </form>
         </div>
       </div>
@@ -1705,40 +1702,77 @@
       e.preventDefault();
       const tanggal = document.getElementById('keluarTanggalInput').value;
       const status = document.getElementById('keluarStatusSelect').value;
-      const bahanId = document.getElementById('keluarBahanSelect').value;
-      const qty = Math.max(1, parseInt(document.getElementById('keluarQtyInput').value, 10) || 1);
-      const bahan = state.bahanStok.find(b => b.id === bahanId && b.mode === 'porsi');
-      if (!bahan) { showToast('Pilih bahan berporsi terlebih dahulu.', 'error'); return; }
-      if (bahan.sisaPorsi < qty) { showToast(`Sisa stok ${bahan.nama} hanya ${bahan.sisaPorsi} porsi.`, 'error'); return; }
-      const totalPorsiAwal = bahan.sisaPorsi + getTotalTerpakaiPorsiBahan(bahan.id);
-      const hargaPerPorsi = totalPorsiAwal > 0 ? (bahan.totalModal / totalPorsiAwal) : 0;
-      const nilaiModal = Math.round(hargaPerPorsi * qty);
+      const inputs = Array.from(document.querySelectorAll('.keluar-qty-input'));
+      
+      let adaYangDihapus = false;
       const nowIso = new Date().toISOString();
-      const consumedBatches = [];
-      if (Array.isArray(bahan.batches) && bahan.batches.length > 0) {
-        const sortedBatches = [...bahan.batches].sort((a, b) =>
-          (a.tanggalBeli || a.updatedAt || '').localeCompare(b.tanggalBeli || b.updatedAt || '')
-        );
-        let sisa = qty;
-        for (const batch of sortedBatches) {
-          if (sisa <= 0) break;
-          const take = Math.min(sisa, Number(batch.sisaPorsi) || 0);
-          if (take > 0) {
-            batch.sisaPorsi -= take;
-            batch.updatedAt = nowIso;
-            consumedBatches.push({ batchId: batch.batchId, qty: take });
-            sisa -= take;
+      let pesanError = '';
+
+      // Loop semua bahan yang diinput
+      for (const inp of inputs) {
+        const qty = parseFloat(inp.value) || 0;
+        if (qty <= 0) continue;
+        
+        const bahanId = inp.getAttribute('data-id');
+        const bahanMode = inp.getAttribute('data-mode');
+        const bahan = state.bahanStok.find(b => b.id === bahanId);
+        if (!bahan) continue;
+
+        // Validasi stok
+        if (bahanMode === 'porsi') {
+          if (bahan.sisaPorsi < qty) { pesanError = `Sisa ${bahan.nama} hanya ${bahan.sisaPorsi} porsi.`; break; }
+        } else {
+          if (Number(bahan.persenSisa) < qty) { pesanError = `Sisa ${bahan.nama} hanya ${bahan.persenSisa}%.`; break; }
+        }
+
+        adaYangDihapus = true;
+
+        // Hitung Nilai Modal
+        let nilaiModal = 0;
+        if (bahanMode === 'porsi') {
+          const totalPorsiAwal = (parseInt(bahan.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
+          const hargaPerPorsi = totalPorsiAwal > 0 ? (bahan.totalModal / totalPorsiAwal) : 0;
+          nilaiModal = Math.round(hargaPerPorsi * qty);
+        } else {
+          nilaiModal = Math.round((bahan.totalModal / 100) * qty);
+        }
+
+        // Potong Stok & Batch
+        const consumedBatches = [];
+        if (Array.isArray(bahan.batches) && bahan.batches.length > 0) {
+          const sortedBatches = [...bahan.batches].sort((a, b) => (a.tanggalBeli || '').localeCompare(b.tanggalBeli || ''));
+          let sisaQty = qty;
+          for (const batch of sortedBatches) {
+            if (sisaQty <= 0) break;
+            const take = Math.min(sisaQty, Number(bahanMode === 'porsi' ? batch.sisaPorsi : batch.persenSisa) || 0);
+            if (take > 0) {
+              if (bahanMode === 'porsi') batch.sisaPorsi -= take;
+              else batch.persenSisa = Math.max(0, Number(batch.persenSisa) - take);
+              batch.updatedAt = nowIso;
+              consumedBatches.push({ batchId: batch.batchId, qty: take });
+              sisaQty -= take;
+            }
           }
         }
+        
+        if (bahanMode === 'porsi') bahan.sisaPorsi -= qty;
+        else bahan.persenSisa = Math.max(0, Number(bahan.persenSisa) - qty);
+        bahan.updatedAt = nowIso;
+
+        // Catat ke list status keluar
+        state.statusKeluarList.unshift({ 
+          id: 'KLR-' + Date.now() + '-' + Math.random().toString(36).slice(2,5), 
+          tanggal, status, bahanId: bahan.id, namaBahan: bahan.nama, qty, nilaiModal, consumedBatches, updatedAt: nowIso 
+        });
       }
-      bahan.sisaPorsi -= qty;
-      bahan.updatedAt = nowIso;
-      state.statusKeluarList.unshift({ id: 'KLR-' + Date.now(), tanggal, status, bahanId: bahan.id, namaBahan: bahan.nama, qty, nilaiModal, consumedBatches, updatedAt: nowIso });
+
+      if (pesanError) { showToast(pesanError, 'error'); renderSemua(); return; }
+      if (!adaYangDihapus) { showToast('Isi minimal 1 qty bahan yang keluar.', 'error'); return; }
+
       simpanState();
-      simpanAntreanSync('statusKeluar', { bahan: bahan.nama, status, qty });
-      document.getElementById('keluarQtyInput').value = 1;
+      simpanAntreanSync('statusKeluarBulk', { status });
       renderSemua();
-      showToast(`Dicatat ${qty} porsi ${bahan.nama} (${status}) ke modal keluar.`);
+      showToast(`Data bahan keluar berhasil disimpan.`);
     }
 
     function hapusStatusKeluar(id) {
@@ -1908,7 +1942,20 @@
           .reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
       }
 
-      const totalModalKeluar = modalTerjual + modalBasi + modalSendiri + modalPersen;
+      // 1. Hitung HPP
+      const totalHPP = modalTerjual + modalBasi + modalSendiri + modalPersen;
+      
+      // 2. Hitung Biaya Operasional (Kategori Kemasan/Operasional)
+      const biayaOps = belanjaPeriode.filter(b => 
+        b.kategori === 'Operasional & Lainnya' || 
+        b.kategori === 'Kemasan & Perlengkapan' ||
+        b.kategori === 'Operasional Lain' || 
+        b.kategori === 'Kemasan & Gas'
+      ).reduce((acc, b) => acc + b.modal, 0);
+      
+      // 3. Laba Kotor & Laba Bersih
+      const labaKotor = omzet - totalHPP;
+      const untungBersih = labaKotor - biayaOps;
 
       let totalInvestasiBesok = 0;
       state.bahanStok.forEach(b => {
@@ -1925,13 +1972,47 @@
       document.getElementById('kpiTotalBelanja').textContent = formatRupiah(totalModalBelanja);
       document.getElementById('kpiJumlahBelanja').textContent = belanjaPeriode.length;
       
-      const untungBersih = omzet - totalModalKeluar;
       const untungEl = document.getElementById('kpiUntungBersih');
       untungEl.textContent = (untungBersih >= 0 ? '' : '-') + formatRupiah(Math.abs(untungBersih));
       untungEl.className = untungBersih >= 0 ? 'text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1' : 'text-xl sm:text-2xl font-extrabold text-rose-600 mt-1';
+      // Tambahkan info kecil di bawah laba bersih
+      document.getElementById('kpiModalTerpakai').parentElement.querySelector('.text-\\[11px\\]').textContent = `Laba Kotor: ${formatRupiah(labaKotor)} | Ops: ${formatRupiah(biayaOps)}`;
       document.getElementById('kpiPorsiTerjual').textContent = porsiTerjual;
-      document.getElementById('kpiModalTerpakai').textContent = formatRupiah(totalModalKeluar);
+      document.getElementById('kpiModalTerpakai').textContent = formatRupiah(totalHPP);
       document.getElementById('kpiInvestasiBesok').textContent = formatRupiah(totalInvestasiBesok);
+      
+      // Hitung Estimasi Omzet berdasarkan Pola Historis
+      let totalPotensiOmzet = 0;
+      const totalHistorySales = state.penjualanList.reduce((acc, j) => acc + (Number(j.qty) || 0), 0);
+      
+      if (state.menuList.length > 0) {
+        if (totalHistorySales > 0) {
+          // Ada riwayat penjualan: Bagi kapasitas berdasarkan proporsi penjualan masa lalu
+          state.menuList.forEach(m => {
+            const cap = hitungKapasitasMenu(m.resep);
+            if (cap === 0) return;
+            
+            const menuSales = state.penjualanList.filter(j => j.menuId === m.id).reduce((acc, j) => acc + (Number(j.qty) || 0), 0);
+            const share = menuSales / totalHistorySales;
+            
+            const projectedQty = cap * share;
+            totalPotensiOmzet += (projectedQty * m.harga);
+          });
+        } else {
+          // Belum ada riwayat: Bagi rata ke menu yang stoknya tersedia
+          const activeMenus = state.menuList.filter(m => hitungKapasitasMenu(m.resep) > 0);
+          if (activeMenus.length > 0) {
+            const share = 1 / activeMenus.length;
+            activeMenus.forEach(m => {
+              const cap = hitungKapasitasMenu(m.resep);
+              totalPotensiOmzet += (cap * share * m.harga);
+            });
+          }
+        }
+      }
+      
+      // Ubah teks menjadi Estimasi Omzet
+      document.getElementById('kpiPotensiOmzet').textContent = `Est. Omzet: ${formatRupiah(Math.round(totalPotensiOmzet))}`;
       document.getElementById('compModalTerjual').textContent = formatRupiah(modalTerjual);
       document.getElementById('compModalBasi').textContent = formatRupiah(modalBasi);
       document.getElementById('compModalSendiri').textContent = formatRupiah(modalSendiri);
@@ -2078,6 +2159,11 @@
       }
       tbody.innerHTML = state.menuList.map(m => {
         const cap = hitungKapasitasMenu(m.resep);
+        const modalPerPorsi = hitungModalPerPorsiMenu(m.resep);
+        // Kalkulasi Potensi
+        const potensiOmzet = cap * m.harga;
+        const potensiLaba = potensiOmzet - (cap * modalPerPorsi);
+
         const resepText = (m.resep || []).map(r => {
           return `${r.bahanNama || 'Bahan'}: ${r.takaran}/porsi`;
         }).join(', ');
@@ -2088,6 +2174,10 @@
             <td class="px-3.5 py-2.5 text-slate-600">${esc(resepText)}</td>
             <td class="px-3.5 py-2.5 text-center">
               <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${cap > 0 ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-700'}">${cap} porsi</span>
+            </td>
+            <td class="px-3.5 py-2.5 text-right">
+              <div class="font-bold text-emerald-600">${formatRupiah(potensiLaba)}</div>
+              <div class="text-[10px] text-slate-400">Omzet: ${formatRupiah(potensiOmzet)}</div>
             </td>
             <td class="px-3.5 py-2.5 text-center">
               <button type="button" onclick="hapusMenuOtomatis('${m.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-[11px]">✕</button>
@@ -2108,16 +2198,43 @@
       if (state.menuList.some(m => m.id === prevMenu)) selMenu.value = prevMenu;
       else document.getElementById('jualHargaInput').value = '';
 
-      const selBahan = document.getElementById('keluarBahanSelect');
-      const prevBahan = selBahan.value;
-      const bahanPorsi = getBahanPorsiList();
-      selBahan.innerHTML = '<option value="">-- Pilih Bahan --</option>' +
-        bahanPorsi.map(b => `<option value="${b.id}">${esc(b.nama)} (Sisa ${b.sisaPorsi})</option>`).join('');
-      if (bahanPorsi.some(b => b.id === prevBahan)) selBahan.value = prevBahan;
+      renderFormBulkKeluar();
 
       hitungRingkasanTransaksi();
     }
+    function renderFormBulkKeluar() {
+      const container = document.getElementById('listBahanKeluarBulk');
+      if (!container) return;
+      
+      const semuaBahan = state.bahanStok;
+      if (semuaBahan.length === 0) {
+        container.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">Belum ada bahan di stok.</div>';
+        return;
+      }
 
+      container.innerHTML = semuaBahan.map(b => {
+        const isPersen = b.mode === 'persen';
+        const sisaText = isPersen ? `${b.persenSisa}%` : `${b.sisaPorsi} porsi`;
+        const inputLabel = isPersen ? 'Qty (%)' : 'Qty (Porsi)';
+        return `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-slate-50">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-slate-800 truncate">${esc(b.nama)}</div>
+              <div class="text-[10px] text-slate-500">Sisa: ${sisaText}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <input type="number" min="0" step="${isPersen ? '0.1' : '1'}" value="0" data-id="${b.id}" data-mode="${b.mode}" oninput="hitungEstimasiKeluar()" class="keluar-qty-input w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs font-bold text-center outline-none focus:border-amber-500">
+              <span class="text-[10px] text-slate-500 w-10">${inputLabel}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function hitungEstimasiKeluar() {
+      // Fungsi ini opsional, bisa dipakai untuk menampilkan total modal yang akan dibuang
+      // sebelum user klik simpan. (Bisa ditambahkan nanti)
+    }
     function renderRiwayatTransaksi(rentang) {
       const tbodyJual = document.getElementById('tbodyRiwayatPenjualan');
       
