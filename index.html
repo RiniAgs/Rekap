@@ -1974,7 +1974,7 @@
       } catch (e) { return ''; }
     }
 
-    function setupModeAplikasiPWA() {
+function setupModeAplikasiPWA() {
       try {
         const icon192 = buatIconDataUrl(192);
         const icon512 = buatIconDataUrl(512);
@@ -1997,17 +1997,6 @@
         const manifestLink = document.getElementById('pwaManifestLink');
         if (manifestLink) manifestLink.setAttribute('href', manifestUrl);
       } catch (e) {}
-
-      // Percobaan registrasi SW inline (Blob URL). Chrome modern mungkin menolak scope,
-      // tapi tidak berbahaya karena dibungkus try/catch.
-      if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-        try {
-          const swCode = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>self.clients.claim());self.addEventListener('fetch',()=>{});";
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl, { scope: './' }).catch(() => {});
-        } catch (e) {}
-      }
     }
 
     window.addEventListener('beforeinstallprompt', function(e) {
