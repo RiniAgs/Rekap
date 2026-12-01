@@ -854,17 +854,33 @@
       tutupModalSync();
       showToast('Mengecek Token...');
 
-      // Validasi token via GET (read-only) — JANGAN kirim state lokal dulu,
-      // supaya perangkat baru tidak menghapus data yang sudah ada di Sheet.
-      const sep = DEFAULT_WEBAPP_URL.indexOf('?') === -1 ? '?' : '&';
-      const urlCek = `${DEFAULT_WEBAPP_URL}${sep}token=${encodeURIComponent(tokenInput)}`;
-
-      fetch(urlCek)
-        .then(resp => resp.json().catch(() => ({})))
-        .then(hasil => {
-          if (!resp_ok_placeholder) {} // (diabaikan — placeholder agar diff jelas)
-        })
-        .catch(() => {});
+      // KIRIM HANYA TOKEN. Karena tidak ada 'state', doPost Anda tidak akan menimpa data.
+      fetch(DEFAULT_WEBAPP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token: tokenInput }) 
+      })
+      .then(resp => {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      })
+      .then(hasil => {
+        if (!hasil.success) {
+          showToast('Token Salah: ' + (hasil.message || 'Periksa kembali'), 'error');
+          return;
+        }
+        // Jika sukses, simpan konfigurasi
+        syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
+        try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
+        
+        updateStatusSyncUI();
+        showToast('Berhasil tersambung ke Spreadsheet!');
+        tarikDataDariSheet(false);
+      })
+      .catch((err) => {
+        console.error("Sync Error:", err);
+        showToast('Gagal terhubung: ' + err.message, 'error');
+      });
     }
 
     function lepasSync() {
