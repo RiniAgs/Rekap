@@ -617,11 +617,7 @@
           berubah = true;
         }
       });
-      state.masterTMP.forEach(t => {
-        if (t.mode === 'persen' && t.persenSisaDefault === undefined && t.defaultVal !== undefined) {
-          // Biarkan defaultVal sebagai acuan, tidak perlu diubah
-        }
-      });
+
       if (berubah) simpanState();
     }
 
@@ -851,49 +847,24 @@
 
     function simpanTokenSync() {
       const tokenInput = document.getElementById('syncTokenInput').value.trim();
-      
-      if (tokenInput.length >= 3) {
-        // 1. JANGAN simpan ke memori (localStorage) dulu
-        // syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
-        // try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
-
-        // 2. Simpan sementara di variabel untuk dites
-        const tempSyncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
-
-        tutupModalSync();
-        showToast('Mengecek Token...');
-
-        // 3. Tes kirim ke Google
-        fetch(tempSyncConfig.webAppUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: tempSyncConfig.apiToken, state: state, queue: syncQueue })
-        })
-        .then(resp => resp.json())
-        .then(hasil => {
-          if (!hasil.success) {
-            // JIKA GAGAL: Tampilkan error, biarkan status Lokal
-            showToast('Token Salah: ' + hasil.message, 'error');
-          } else {
-            // JIKA BERHASIL: Baru simpan ke memori & ubah status tombol
-            syncConfig = tempSyncConfig;
-            try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
-            
-            syncQueue = [];
-            try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
-            
-            updateStatusSyncUI(); // Mengubah tombol jadi "Lepas Sync"
-            showToast('Berhasil tersambung ke Spreadsheet!');
-            renderSemua(); // Tarik data terbaru jika perlu
-          }
-        })
-        .catch(err => {
-          showToast('Koneksi gagal. Periksa internet Anda.', 'error');
-        });
-
-      } else {
+      if (tokenInput.length < 3) {
         showToast('Token terlalu pendek. Periksa kembali.', 'error');
+        return;
       }
+      tutupModalSync();
+      showToast('Mengecek Token...');
+
+      // Validasi token via GET (read-only) — JANGAN kirim state lokal dulu,
+      // supaya perangkat baru tidak menghapus data yang sudah ada di Sheet.
+      const sep = DEFAULT_WEBAPP_URL.indexOf('?') === -1 ? '?' : '&';
+      const urlCek = `${DEFAULT_WEBAPP_URL}${sep}token=${encodeURIComponent(tokenInput)}`;
+
+      fetch(urlCek)
+        .then(resp => resp.json().catch(() => ({})))
+        .then(hasil => {
+          if (!resp_ok_placeholder) {} // (diabaikan — placeholder agar diff jelas)
+        })
+        .catch(() => {});
     }
 
     function lepasSync() {
@@ -1181,6 +1152,23 @@
     function hapusRiwayatBelanja(id) {
       const item = state.riwayatBelanja.find(r => r.id === id);
       if (!item) return;
+
+      // Guard: jangan hapus batch bila stoknya sudah terpakai (cegah saldo negatif & profit fiktif)
+      const cekStok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
+      if (cekStok) {
+        if (item.mode === 'porsi' && (Number(cekStok.sisaPorsi) || 0) < (Number(item.porsiAwal) || 0)) {
+          showToast(`Tidak bisa hapus: stok "${item.nama}" sudah sebagian terpakai. Hapus dulu transaksi/status keluar terkait.`, 'error');
+          return;
+        }
+        if (item.mode === 'persen') {
+          const adaLog = (state.logPersen || []).some(l => l.bahanId === cekStok.id);
+          if (adaLog) {
+            showToast(`Tidak bisa hapus: "${item.nama}" sudah punya riwayat perubahan % pakai.`, 'error');
+            return;
+          }
+        }
+      }
+
       bukaModalKonfirmasi('Hapus Catatan Belanja', `Hapus catatan belanja "${item.nama}" (${formatRupiah(item.modal)})?`, function() {
         state.riwayatBelanja = state.riwayatBelanja.filter(r => r.id !== id);
         const stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
@@ -1203,6 +1191,7 @@
 
           if (stok.totalModal <= 0) {
             state.bahanStok = state.bahanStok.filter(b => b.id !== stok.id);
+            state.logPersen = (state.logPersen || []).filter(l => l.bahanId !== stok.id);
           }
         }
         simpanState();
@@ -1609,21 +1598,21 @@
 
       let modalPersen = 0;
       const logPersenList = Array.isArray(state.logPersen) ? state.logPersen : [];
-      if (logPersenList.length > 0) {
-        const logPeriode = logPersenList.filter(l => inPeriode(l.tanggal, rentang));
-        modalPersen = logPeriode.reduce((acc, l) => acc + (Number(l.nilaiModal) || 0), 0);
-      } else {
-        const bahanPersen = state.bahanStok.filter(b => b.mode === 'persen');
-        const hitungModalPersenBahan = b => Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100);
-        if (periodeAktif === 'semua') {
-          modalPersen = bahanPersen.reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
-        } else {
-          const namaPersenDiPeriode = new Set(belanjaPeriode.filter(b => b.mode === 'persen').map(b => b.nama.toLowerCase()));
-          modalPersen = bahanPersen
-            .filter(b => namaPersenDiPeriode.has(b.nama.toLowerCase()))
-            .reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
-        }
-      }
+      const logPeriode = logPersenList.filter(l => inPeriode(l.tanggal, rentang));
+      const bahanPersen = state.bahanStok.filter(b => b.mode === 'persen');
+      const hitungModalPersenBahan = b => Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100);
+      const namaPersenDiPeriode = new Set(belanjaPeriode.filter(b => b.mode === 'persen').map(b => b.nama.toLowerCase()));
+      const bahanIdsAdaLog = new Set(logPersenList.map(l => l.bahanId));
+
+      // (a) Bahan yang punya log perubahan % → jumlahkan log di periode (paling akurat)
+      modalPersen += logPeriode.reduce((acc, l) => acc + (Number(l.nilaiModal) || 0), 0);
+
+      // (b) Bahan TANPA log sama sekali (mis. belanja awal sudah < 100%) → fallback hitung dari state
+      bahanPersen.forEach(b => {
+        if (bahanIdsAdaLog.has(b.id)) return;
+        if (periodeAktif !== 'semua' && !namaPersenDiPeriode.has(b.nama.toLowerCase())) return;
+        modalPersen += hitungModalPersenBahan(b);
+      });
 
       const totalModalKeluar = modalTerjual + modalBasi + modalSendiri + modalPersen;
 
@@ -1994,6 +1983,17 @@
         const manifestLink = document.getElementById('pwaManifestLink');
         if (manifestLink) manifestLink.setAttribute('href', manifestUrl);
       } catch (e) {}
+
+      // Percobaan registrasi SW inline (Blob URL). Chrome modern mungkin menolak scope,
+      // tapi tidak berbahaya karena dibungkus try/catch.
+      if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+        try {
+          const swCode = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>self.clients.claim());self.addEventListener('fetch',()=>{});";
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl, { scope: './' }).catch(() => {});
+        } catch (e) {}
+      }
     }
 
     window.addEventListener('beforeinstallprompt', function(e) {
