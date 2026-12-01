@@ -76,10 +76,12 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" onclick="bukaModalSync()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold transition">🔗 Atur Sync</button>
         <button type="button" id="btnSyncSekarang" onclick="bukaModalSync()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">☁️ Sync Sekarang</button>
+        
         <button type="button" id="btnInstallApp" onclick="klikInstallAplikasi()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">📲 Install PWA</button>
+        
         <button type="button" onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">📥 Export CSV</button>
+        
         <button type="button" onclick="konfirmasiKosongkanSemua()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">🗑️ Kosongkan Data</button>
       </div>
     </div>
@@ -795,6 +797,7 @@
     function updateStatusSyncUI() {
       const badgeKonek = document.getElementById('badgeKoneksi');
       const badgeAntrean = document.getElementById('badgeAntrean');
+      
       if (badgeKonek) {
         if (!navigator.onLine) {
           badgeKonek.textContent = '🔴 Offline';
@@ -807,6 +810,7 @@
           badgeKonek.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200';
         }
       }
+      
       if (badgeAntrean) {
         if (syncQueue.length > 0) {
           badgeAntrean.textContent = `⏳ ${syncQueue.length} Antrean`;
@@ -815,8 +819,8 @@
           badgeAntrean.classList.add('hidden');
         }
       }
-      
-      // Mengubah Tombol Sync / Lepas Sync secara otomatis
+
+      // LOGIKA TOMBOL GANTI WARNA (SYNC <-> LEPAS)
       const btnSync = document.getElementById('btnSyncSekarang');
       if (btnSync) {
         if (syncConfig.webAppUrl) {
@@ -831,12 +835,8 @@
       }
     }
     // ==========================================
-    // KONFIGURASI PIN & URL (GANTI DENGAN MILIK ANDA)
-    // ==========================================
-    // ==========================================
     // KONFIGURASI URL WEB APP ANDA
     // ==========================================
-    // GANTI DENGAN URL ASLI DARI APPS SCRIPT ANDA
     const DEFAULT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwdSYUWB_elSWsxT12CfSPMaZKltFwGpsIuYZLPnTihQGn8jC1jAgnDinkhBnsT0n0IYQ/exec"; 
 
     function bukaModalSync() {
@@ -851,23 +851,24 @@
     function simpanTokenSync() {
       const tokenInput = document.getElementById('syncTokenInput').value.trim();
       
-      // Minimal token tidak boleh kosong dan panjangnya masuk akal
-      if (tokenInput.length >= 5) {
-        // Simpan URL dan Token ke memori
+      if (tokenInput.length >= 3) {
+        // Simpan token PERSIS seperti yang diketik user
         syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
         
         try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
         
         updateStatusSyncUI();
         tutupModalSync();
-        showToast('Berhasil tersambung ke Spreadsheet!');
         
-        // Tarik data dari Spreadsheet
-        if (navigator.onLine) sinkronAwal();
+        // Langsung tes sinkronisasi ke server
+        if (navigator.onLine) {
+          jalankanSyncOtomatis(false);
+        }
       } else {
-        showToast('Token tidak valid. Periksa kembali.', 'error');
+        showToast('Token terlalu pendek. Periksa kembali.', 'error');
       }
     }
+
     function lepasSync() {
       bukaModalKonfirmasi(
         'Lepas Sync',
@@ -875,16 +876,16 @@
         function() {
           syncConfig = { webAppUrl: '', apiToken: '' };
           try { localStorage.removeItem(SYNC_CONFIG_KEY); } catch (e) {}
-          
-          updateStatusSyncUI(); // Ini akan otomatis mengubah tombol kembali menjadi "Sync Sekarang"
+          updateStatusSyncUI();
           showToast('Koneksi Spreadsheet berhasil dilepas.');
         }
       );
     }
+
     async function jalankanSyncOtomatis(silent = true) {
       updateStatusSyncUI();
       if (!syncConfig.webAppUrl) {
-        if (!silent) showToast('Atur URL Web App dulu di tombol "Atur Sync".', 'error');
+        if (!silent) showToast('Atur Token dulu di tombol "Sync Sekarang".', 'error');
         return;
       }
       if (!navigator.onLine) {
@@ -892,22 +893,32 @@
         return;
       }
       if (isSyncRunning) return;
+      
       isSyncRunning = true;
       const btn = document.getElementById('btnSyncSekarang');
       const teksAsli = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing...'; }
+      
       try {
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          // MENGIRIM TOKEN YANG DIKETIK USER
           body: JSON.stringify({ token: syncConfig.apiToken, state, queue: syncQueue })
         });
+        
         const hasil = await resp.json().catch(() => ({}));
-        if (!resp.ok || hasil.success === false) throw new Error(hasil.message || `HTTP ${resp.status}`);
+        
+        // JIKA TOKEN SALAH, KODE.GS AKAN MENGEMBALIKAN success: false
+        if (!resp.ok || hasil.success === false) {
+          throw new Error(hasil.message || `HTTP ${resp.status}`);
+        }
+        
         syncQueue = [];
         try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
         updateStatusSyncUI();
         if (!silent) showToast('Sync berhasil ke Spreadsheet!');
+        
       } catch (err) {
         if (!silent) showToast('Gagal sync: ' + err.message, 'error');
       } finally {
@@ -943,6 +954,15 @@
         if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
       } finally {
         isSyncRunning = false;
+      }
+    }
+
+    function sinkronAwal() {
+      if (!navigator.onLine || !syncConfig.webAppUrl) return;
+      if (syncQueue.length > 0) {
+        jalankanSyncOtomatis(true);
+      } else {
+        tarikDataDariSheet(true);
       }
     }
 
