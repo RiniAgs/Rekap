@@ -990,12 +990,14 @@
       const teksAsli = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing...'; }
       
+      // Snapshot apa yang akan dikirim
+      const sendingDeleted = JSON.parse(JSON.stringify(pendingDeletedIds));
       try {
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          // MENGIRIM TOKEN YANG DIKETIK USER
-          body: JSON.stringify({ token: syncConfig.apiToken, state, queue: syncQueue })
+          // MENGIRIM TOKEN & DAFTAR ID YANG DIHAPUS
+          body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue })
         });
         
         const hasil = await resp.json().catch(() => ({}));
@@ -1007,6 +1009,12 @@
         
         syncQueue = [];
         try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
+        
+        // Buang dari pendingDeletedIds hanya yang sudah sukses terkirim
+        Object.keys(pendingDeletedIds).forEach(k => {
+          pendingDeletedIds[k] = pendingDeletedIds[k].filter(id => !(sendingDeleted[k] || []).includes(id));
+        });
+        try { localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(pendingDeletedIds)); } catch (e) {}
         updateStatusSyncUI();
         if (!silent) showToast('Sync berhasil ke Spreadsheet!');
         
@@ -1279,7 +1287,7 @@
           // Hapus riwayat belanja terkait? Tidak — biarkan user putuskan via tabel riwayat
           state.bahanStok = state.bahanStok.filter(b => b.id !== bahanId);
           simpanState();
-          simpanAntreanSync('hapusStokBahan', { bahanId });
+          catatHapus('bahanStok', bahanId);
           renderSemua();
           showToast(`Bahan "${bahan.nama}" dihapus dari stok.`);
         }
@@ -1310,6 +1318,7 @@
             stok.updatedAt = nowIso;
             if (stok.batches.length === 0) {
               state.bahanStok = state.bahanStok.filter(b => b.id !== stok.id);
+              catatHapus('bahanStok', stok.id);
             }
           }
           catatHapus('riwayatBelanja', id);
@@ -1346,10 +1355,18 @@
     function getTotalTerpakaiPorsiBahan(bahanId) {
       let terpakai = 0;
       state.penjualanList.forEach(j => {
-        const menu = state.menuList.find(m => m.id === j.menuId || m.nama === j.namaMenu);
-        if (menu && Array.isArray(menu.resep)) {
-          const itemResep = menu.resep.find(r => r.bahanId === bahanId);
-          if (itemResep) terpakai += (parseInt(itemResep.takaran, 10) || 0) * (parseInt(j.qty, 10) || 0);
+        // Gunakan consumedBatches jika ada (lebih akurat, tidak terpengaruh hapus menu)
+        if (Array.isArray(j.consumedBatches) && j.consumedBatches.length > 0) {
+          j.consumedBatches.forEach(cb => {
+            if (cb.bahanId === bahanId) terpakai += (parseInt(cb.qty, 10) || 0);
+          });
+        } else {
+          // Fallback untuk data penjualan lama sebelum ada fitur consumedBatches
+          const menu = state.menuList.find(m => m.id === j.menuId || m.nama === j.namaMenu);
+          if (menu && Array.isArray(menu.resep)) {
+            const itemResep = menu.resep.find(r => r.bahanId === bahanId);
+            if (itemResep) terpakai += (parseInt(itemResep.takaran, 10) || 0) * (parseInt(j.qty, 10) || 0);
+          }
         }
       });
       state.statusKeluarList.forEach(k => {
