@@ -153,10 +153,24 @@
         <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiUntungBersih">Rp 0</div>
         <div class="text-[11px] text-slate-400 mt-1">Omzet dikurangi modal keluar</div>
       </div>
-      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
-        <div class="text-xs font-semibold text-slate-500">Investasi Sisa Besok</div>
-        <div class="text-xl sm:text-2xl font-extrabold text-indigo-600 mt-1" id="kpiInvestasiBesok">Rp 0</div>
-        <div class="text-[10px] text-indigo-500 font-bold mt-1" id="kpiPotensiOmzet">Potensi Omzet: Rp 0</div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        <div>
+          <div class="text-xs font-semibold text-slate-500">Investasi Bahan Tersisa</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-indigo-600 mt-1" id="kpiInvestasiBesok">Rp 0</div>
+        </div>
+        <div class="text-[10px] text-indigo-500 font-bold mt-1" id="kpiPotensiOmzetSub">Potensi Omzet: Rp 0</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        <div>
+          <div class="flex justify-between items-start gap-1">
+            <div class="text-xs font-semibold text-slate-500">Analisis Potensi</div>
+            <select id="filterPotensi" onchange="onUbahFilterPotensi(this.value)" class="text-[10px] bg-slate-100 hover:bg-slate-200 rounded-lg p-1 border border-slate-200 outline-none font-bold text-slate-700 cursor-pointer max-w-[100px] truncate">
+              <option value="estimasi">Prediksi Omzet</option>
+            </select>
+          </div>
+          <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiPotensiOmzetMain">Rp 0</div>
+        </div>
+        <div class="text-[10px] text-emerald-600 font-bold mt-1">Potensi Omzet (Sisa Bahan)</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
         <div class="text-xs font-semibold text-slate-500">Status Balik Modal</div>
@@ -440,8 +454,10 @@
             </div>
             <div class="text-[10px] text-slate-400 italic mb-2">Ubah tanggal jika mencatat kejadian kemarin.</div>
             
-            <div class="max-h-48 overflow-y-auto border border-slate-200 rounded-xl bg-white divide-y divide-slate-100">
-              <div id="listBahanKeluarBulk" class="p-2 space-y-2"></div>
+            <div class="border border-slate-200 rounded-xl bg-slate-50 overflow-hidden mt-2">
+              <div class="max-h-56 overflow-y-auto divide-y divide-slate-200">
+                <div id="listBahanKeluarBulk"></div>
+              </div>
             </div>
 
             <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Semua Bahan Keluar</button>
@@ -560,6 +576,7 @@
     let toastTimer = null;
     let deferredInstallPrompt = null;
     let localResetAt = 0;
+    let filterPotensiAktif = 'estimasi';
     let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
     let trashBin = [];
 
@@ -1819,6 +1836,7 @@
       renderDropdownTransaksi();
       renderRiwayatTransaksi(rentang);
       renderMasterTMP();
+      renderFormBulkKeluar();
     }
     function renderRekapTambahan(rentang) {
       // 1. Render Rekap Porsi Per Menu
@@ -1920,6 +1938,11 @@
       return { label, porsi, omzet, modal, untung: omzet - modal };
     }
 
+    function onUbahFilterPotensi(val) {
+      filterPotensiAktif = val;
+      renderKPI(getRentangPeriode()); // Render ulang khusus KPI
+    }
+
     function renderKPI(rentang) {
       const jualPeriode = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
       const keluarPeriode = state.statusKeluarList.filter(k => inPeriode(k.tanggal, rentang));
@@ -1981,38 +2004,75 @@
       document.getElementById('kpiModalTerpakai').textContent = formatRupiah(totalHPP);
       document.getElementById('kpiInvestasiBesok').textContent = formatRupiah(totalInvestasiBesok);
       
-      // Hitung Estimasi Omzet berdasarkan Pola Historis
-      let totalPotensiOmzet = 0;
-      const totalHistorySales = state.penjualanList.reduce((acc, j) => acc + (Number(j.qty) || 0), 0);
-      
-      if (state.menuList.length > 0) {
-        if (totalHistorySales > 0) {
-          // Ada riwayat penjualan: Bagi kapasitas berdasarkan proporsi penjualan masa lalu
-          state.menuList.forEach(m => {
-            const cap = hitungKapasitasMenu(m.resep);
-            if (cap === 0) return;
-            
-            const menuSales = state.penjualanList.filter(j => j.menuId === m.id).reduce((acc, j) => acc + (Number(j.qty) || 0), 0);
-            const share = menuSales / totalHistorySales;
-            
-            const projectedQty = cap * share;
-            totalPotensiOmzet += (projectedQty * m.harga);
-          });
+      // 1. ISI DROPDOWN MENU SECARA OTOMATIS
+      const selPotensi = document.getElementById('filterPotensi');
+      if (selPotensi) {
+        const prevVal = filterPotensiAktif;
+        let opts = `<option value="estimasi">Prediksi Omzet</option>`;
+        state.menuList.forEach(m => {
+          opts += `<option value="${m.id}">${esc(m.nama)}</option>`;
+        });
+        selPotensi.innerHTML = opts;
+        // Kembalikan pilihan jika menu masih ada, jika tidak balik ke estimasi
+        if (state.menuList.some(m => m.id === prevVal) || prevVal === 'estimasi') {
+          selPotensi.value = prevVal;
         } else {
-          // Belum ada riwayat: Bagi rata ke menu yang stoknya tersedia
-          const activeMenus = state.menuList.filter(m => hitungKapasitasMenu(m.resep) > 0);
-          if (activeMenus.length > 0) {
-            const share = 1 / activeMenus.length;
-            activeMenus.forEach(m => {
+          filterPotensiAktif = 'estimasi';
+          selPotensi.value = 'estimasi';
+        }
+      }
+
+      // 2. HITUNG POTENSI BERDASARKAN FILTER
+      let totalPotensiOmzet = 0;
+      
+      if (filterPotensiAktif === 'estimasi') {
+        // Gunakan data penjualan pada periode yang sedang aktif (Harian/Mingguan/Bulanan)
+        let basisJual = jualPeriode; 
+        let totalHistorySales = basisJual.reduce((acc, j) => acc + (Number(j.qty) || 0), 0);
+        
+        // Jika di periode ini belum ada penjualan, fallback ke SEMUA riwayat
+        if (totalHistorySales === 0) {
+          basisJual = state.penjualanList; 
+          totalHistorySales = basisJual.reduce((acc, j) => acc + (Number(j.qty) || 0), 0);
+        }
+
+        if (state.menuList.length > 0) {
+          if (totalHistorySales > 0) {
+            // Hitung proporsi berdasarkan tren periode terpilih
+            state.menuList.forEach(m => {
               const cap = hitungKapasitasMenu(m.resep);
+              if (cap === 0) return;
+              const menuSales = basisJual.filter(j => j.menuId === m.id || j.namaMenu === m.nama).reduce((acc, j) => acc + (Number(j.qty) || 0), 0);
+              const share = menuSales / totalHistorySales;
               totalPotensiOmzet += (cap * share * m.harga);
             });
+          } else {
+            // Jika benar-benar belum ada riwayat sama sekali, bagi rata
+            const activeMenus = state.menuList.filter(m => hitungKapasitasMenu(m.resep) > 0);
+            if (activeMenus.length > 0) {
+              const share = 1 / activeMenus.length;
+              activeMenus.forEach(m => {
+                totalPotensiOmzet += (hitungKapasitasMenu(m.resep) * share * m.harga);
+              });
+            }
           }
+        }
+      } else {
+        // Logika Spesifik 1 Menu (What-If Analysis)
+        const menuTerpilih = state.menuList.find(m => m.id === filterPotensiAktif);
+        if (menuTerpilih) {
+          const cap = hitungKapasitasMenu(menuTerpilih.resep);
+          totalPotensiOmzet = cap * menuTerpilih.harga;
         }
       }
       
-      // Ubah teks menjadi Estimasi Omzet
-      document.getElementById('kpiPotensiOmzet').textContent = `Est. Omzet: ${formatRupiah(Math.round(totalPotensiOmzet))}`;
+      // 3. TAMPILKAN (Ke dua tempat)
+      const potensiMain = document.getElementById('kpiPotensiOmzetMain');
+      const potensiSub = document.getElementById('kpiPotensiOmzetSub');
+      const teksPotensi = formatRupiah(Math.round(totalPotensiOmzet));
+
+      if (potensiMain) potensiMain.textContent = teksPotensi;
+      if (potensiSub) potensiSub.textContent = `Potensi Omzet: ${teksPotensi}`;
       document.getElementById('compModalTerjual').textContent = formatRupiah(modalTerjual);
       document.getElementById('compModalBasi').textContent = formatRupiah(modalBasi);
       document.getElementById('compModalSendiri').textContent = formatRupiah(modalSendiri);
@@ -2208,23 +2268,22 @@
       
       const semuaBahan = state.bahanStok;
       if (semuaBahan.length === 0) {
-        container.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">Belum ada bahan di stok.</div>';
+        container.innerHTML = '<div class="text-xs text-slate-400 py-4 text-center">Belum ada bahan di stok.<br>Silakan belanja dulu di Tab 1.</div>';
         return;
       }
 
       container.innerHTML = semuaBahan.map(b => {
         const isPersen = b.mode === 'persen';
         const sisaText = isPersen ? `${b.persenSisa}%` : `${b.sisaPorsi} porsi`;
-        const inputLabel = isPersen ? 'Qty (%)' : 'Qty (Porsi)';
         return `
-          <div class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-slate-50">
+          <div class="flex items-center justify-between gap-2 p-3 bg-white hover:bg-amber-50 transition">
             <div class="min-w-0 flex-1">
               <div class="text-xs font-bold text-slate-800 truncate">${esc(b.nama)}</div>
-              <div class="text-[10px] text-slate-500">Sisa: ${sisaText}</div>
+              <div class="text-[10px] font-semibold text-slate-500 mt-0.5">Sisa stok: <span class="${isPersen ? 'text-amber-700' : 'text-emerald-700'}">${sisaText}</span></div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <input type="number" min="0" step="${isPersen ? '0.1' : '1'}" value="0" data-id="${b.id}" data-mode="${b.mode}" oninput="hitungEstimasiKeluar()" class="keluar-qty-input w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs font-bold text-center outline-none focus:border-amber-500">
-              <span class="text-[10px] text-slate-500 w-10">${inputLabel}</span>
+            <div class="flex items-center gap-1 shrink-0 bg-slate-50 rounded-lg p-1 border border-slate-200">
+              <input type="number" min="0" step="${isPersen ? '0.1' : '1'}" value="0" data-id="${b.id}" data-mode="${b.mode}" class="keluar-qty-input w-14 px-1 py-1 bg-transparent text-xs font-bold text-center outline-none focus:text-amber-600">
+              <span class="text-[10px] font-bold text-slate-400 pr-1">${isPersen ? '%' : 'Porsi'}</span>
             </div>
           </div>
         `;
