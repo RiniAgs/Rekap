@@ -22,7 +22,6 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
-  </div>
   <!-- Toast -->
   <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden transition-all duration-300">
     <div id="toastContent" class="px-4 py-3 rounded-xl shadow-lg text-sm font-semibold text-white bg-slate-900 flex items-center gap-2 max-w-sm">
@@ -282,6 +281,7 @@
                   <th class="px-3.5 py-2.5 font-bold text-right">Total Modal</th>
                   <th class="px-3.5 py-2.5 font-bold text-center">Sisa Stok / % Sisa</th>
                   <th class="px-3.5 py-2.5 font-bold text-right">Terpakai vs Investasi</th>
+                  <th class="px-3.5 py-2.5 font-bold text-center">Hapus</th>
                 </tr>
               </thead>
               <tbody id="tbodyStokBahan" class="divide-y divide-slate-100"></tbody>
@@ -532,6 +532,7 @@
     const STORAGE_KEY = 'REKAP_KULINER_KOSONG_V2';
     const SYNC_CONFIG_KEY = 'REKAP_KULINER_SYNC_CFG_V1';
     const SYNC_QUEUE_KEY = 'REKAP_KULINER_SYNC_QUEUE_V1';
+    const DELETED_IDS_KEY = 'REKAP_KULINER_DELETED_IDS_V1';
 
     let state = getStateKosong();
     let syncConfig = { webAppUrl: '', apiToken: '' };
@@ -542,6 +543,7 @@
     let toastTimer = null;
     let deferredInstallPrompt = null;
     let localResetAt = 0;
+    let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
 
     function getStateKosong() {
       return {
@@ -811,11 +813,35 @@
         }
         const rawQ = localStorage.getItem(SYNC_QUEUE_KEY);
         syncQueue = rawQ ? JSON.parse(rawQ) : [];
+        const rawD = localStorage.getItem(DELETED_IDS_KEY);
+        if (rawD) {
+          const parsed = JSON.parse(rawD);
+          pendingDeletedIds = {
+            bahanStok: Array.isArray(parsed.bahanStok) ? parsed.bahanStok : [],
+            riwayatBelanja: Array.isArray(parsed.riwayatBelanja) ? parsed.riwayatBelanja : [],
+            menuList: Array.isArray(parsed.menuList) ? parsed.menuList : [],
+            penjualanList: Array.isArray(parsed.penjualanList) ? parsed.penjualanList : [],
+            statusKeluarList: Array.isArray(parsed.statusKeluarList) ? parsed.statusKeluarList : [],
+            masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : []
+          };
+        }
       } catch (e) {
         syncConfig = { webAppUrl: '', apiToken: '' };
         syncQueue = [];
+        pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
       }
       updateStatusSyncUI();
+    }
+
+    function catatHapus(sheetKey, id) {
+      if (!pendingDeletedIds[sheetKey]) pendingDeletedIds[sheetKey] = [];
+      if (!pendingDeletedIds[sheetKey].includes(id)) pendingDeletedIds[sheetKey].push(id);
+      try { localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(pendingDeletedIds)); } catch (e) {}
+      // Tetap masuk ke syncQueue untuk badge counter
+      syncQueue.push({ id: 'DEL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), aksi: 'hapus-' + sheetKey, detail: { id }, waktu: new Date().toISOString() });
+      try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
+      updateStatusSyncUI();
+      if (navigator.onLine && syncConfig.webAppUrl) jalankanSyncOtomatis(true);
     }
 
     function simpanAntreanSync(aksi, detail) {
@@ -898,7 +924,7 @@
         fetch(tempSyncConfig.webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: tempSyncConfig.apiToken, state: state, queue: syncQueue })
+          body: JSON.stringify({ token: tempSyncConfig.apiToken, state: state, deletedIds: pendingDeletedIds, queue: syncQueue })
         })
         .then(resp => resp.json())
         .then(hasil => {
@@ -912,6 +938,8 @@
             
             syncQueue = [];
             try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
+            pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
+            try { localStorage.setItem(DELETED_IDS_KEY, '{}'); } catch (e) {}
             
             updateStatusSyncUI();
             showToast('Berhasil tersambung! Menarik data dari Spreadsheet...');
@@ -1102,11 +1130,19 @@
     }
 
     function hapusMasterTMP(id) {
-      state.masterTMP = state.masterTMP.filter(x => x.id !== id);
-      simpanState();
-      simpanAntreanSync('hapusMasterTMP', { id });
-      renderSemua();
-      showToast('Referensi TMP dihapus.');
+      const item = state.masterTMP.find(x => x.id === id);
+      if (!item) return;
+      bukaModalKonfirmasi(
+        'Hapus Referensi TMP',
+        `Referensi "${item.nama}" akan dihapus dari HP ini dan dari Google Spreadsheet (permanen).\n\nLanjutkan?`,
+        function() {
+          state.masterTMP = state.masterTMP.filter(x => x.id !== id);
+          catatHapus('masterTMP', id);
+          simpanState();
+          renderSemua();
+          showToast(`Referensi "${item.nama}" dihapus permanen.`);
+        }
+      );
     }
 
     // =========================================================
@@ -1213,35 +1249,75 @@
       renderSemua();
     }
 
+    function hapusStokBahan(bahanId) {
+      const bahan = state.bahanStok.find(b => b.id === bahanId);
+      if (!bahan) return;
+
+      // Safety check: bahan masih dipakai menu?
+      const menuPakai = state.menuList.filter(m =>
+        Array.isArray(m.resep) && m.resep.some(r => r.bahanId === bahanId)
+      );
+      if (menuPakai.length > 0) {
+        showToast(`Tidak bisa hapus: bahan masih dipakai di menu "${menuPakai.map(m => m.nama).join(', ')}". Hapus dari resep menu dulu.`, 'error');
+        return;
+      }
+
+      // Safety check: masih ada sisa stok?
+      const sisa = bahan.mode === 'porsi'
+        ? (parseInt(bahan.sisaPorsi, 10) || 0)
+        : (Number(bahan.persenSisa) || 0);
+      const masihAdaSisa = bahan.mode === 'porsi' ? sisa > 0 : sisa > 0;
+
+      const pesanTambah = masihAdaSisa
+        ? ` Bahan masih memiliki sisa ${bahan.mode === 'porsi' ? sisa + ' porsi' : sisa + '%'}.`
+        : '';
+
+      bukaModalKonfirmasi(
+        'Hapus Stok Bahan',
+        `Hapus bahan "${bahan.nama}" dari tabel stok?${pesanTambah} Catatan riwayat belanja TIDAK ikut terhapus.`,
+        function() {
+          // Hapus riwayat belanja terkait? Tidak — biarkan user putuskan via tabel riwayat
+          state.bahanStok = state.bahanStok.filter(b => b.id !== bahanId);
+          simpanState();
+          simpanAntreanSync('hapusStokBahan', { bahanId });
+          renderSemua();
+          showToast(`Bahan "${bahan.nama}" dihapus dari stok.`);
+        }
+      );
+    }
+
     function hapusRiwayatBelanja(id) {
       const item = state.riwayatBelanja.find(r => r.id === id);
       if (!item) return;
-      bukaModalKonfirmasi('Hapus Catatan Belanja', `Hapus catatan belanja "${item.nama}" (${formatRupiah(item.modal)})?`, function() {
-        state.riwayatBelanja = state.riwayatBelanja.filter(r => r.id !== id);
-        const stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
-        if (stok && Array.isArray(stok.batches)) {
-          // Cari batch dengan modal + porsiAwal + persenSisaAwal cocok
-          const idx = stok.batches.findIndex(b =>
-            Number(b.modal) === Number(item.modal) &&
-            Number(b.porsiAwal) === Number(item.porsiAwal) &&
-            Number(b.persenSisaAwal) === Number(item.persenSisaAwal)
-          );
-          if (idx >= 0) stok.batches.splice(idx, 1);
-          const nowIso = new Date().toISOString();
-          stok.totalModal = stok.batches.reduce((s, b) => s + (Number(b.modal) || 0), 0);
-          stok.sisaPorsi = stok.batches.reduce((s, b) => s + (Number(b.sisaPorsi) || 0), 0);
-          const nilaiSisa = stok.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
-          stok.persenSisa = stok.totalModal > 0 ? Math.round(nilaiSisa / stok.totalModal * 10000) / 100 : 100;
-          stok.updatedAt = nowIso;
-          if (stok.batches.length === 0) {
-            state.bahanStok = state.bahanStok.filter(b => b.id !== stok.id);
+      bukaModalKonfirmasi(
+        'Hapus Catatan Belanja',
+        `Hapus catatan belanja:\n\n• Bahan: ${item.nama}${item.kemasan ? ' (' + item.kemasan + ')' : ''}\n• Modal: ${formatRupiah(item.modal)}\n• Tanggal: ${item.tanggal}\n\nCatatan ini akan dihapus dari HP ini DAN dari Google Spreadsheet (sheet Riwayat_Belanja). Stok bahan terkait juga akan dikurangi.`,
+        function() {
+          state.riwayatBelanja = state.riwayatBelanja.filter(r => r.id !== id);
+          const stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
+          if (stok && Array.isArray(stok.batches)) {
+            const idx = stok.batches.findIndex(b =>
+              Number(b.modal) === Number(item.modal) &&
+              Number(b.porsiAwal) === Number(item.porsiAwal) &&
+              Number(b.persenSisaAwal) === Number(item.persenSisaAwal)
+            );
+            if (idx >= 0) stok.batches.splice(idx, 1);
+            const nowIso = new Date().toISOString();
+            stok.totalModal = stok.batches.reduce((s, b) => s + (Number(b.modal) || 0), 0);
+            stok.sisaPorsi = stok.batches.reduce((s, b) => s + (Number(b.sisaPorsi) || 0), 0);
+            const nilaiSisa = stok.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
+            stok.persenSisa = stok.totalModal > 0 ? Math.round(nilaiSisa / stok.totalModal * 10000) / 100 : 100;
+            stok.updatedAt = nowIso;
+            if (stok.batches.length === 0) {
+              state.bahanStok = state.bahanStok.filter(b => b.id !== stok.id);
+            }
           }
+          catatHapus('riwayatBelanja', id);
+          simpanState();
+          renderSemua();
+          showToast(`Catatan belanja "${item.nama}" dihapus permanen.`);
         }
-        simpanState();
-        simpanAntreanSync('hapusBelanja', { id });
-        renderSemua();
-        showToast('Catatan belanja dihapus.');
-      });
+      );
     }
 
     // =========================================================
@@ -1349,11 +1425,24 @@
     }
 
     function hapusMenuOtomatis(id) {
-      state.menuList = state.menuList.filter(m => m.id !== id);
-      simpanState();
-      simpanAntreanSync('hapusMenu', { id });
-      renderSemua();
-      showToast('Menu dihapus.');
+      const item = state.menuList.find(m => m.id === id);
+      if (!item) return;
+      // Safety: cek apakah sudah pernah terjual
+      const pernahTerjual = state.penjualanList.some(j => j.menuId === id);
+      const pesanTambahan = pernahTerjual
+        ? '\n\n⚠️ Menu ini pernah terjual. Riwayat penjualan TIDAK akan terhapus, tapi menu tidak akan bisa dijual lagi.'
+        : '';
+      bukaModalKonfirmasi(
+        'Hapus Menu Permanen',
+        `Menu "${item.nama}" (${formatRupiah(item.harga)}) akan dihapus dari HP ini DAN dari Google Spreadsheet (sheet Daftar_Menu).${pesanTambahan}\n\nLanjutkan?`,
+        function() {
+          state.menuList = state.menuList.filter(m => m.id !== id);
+          catatHapus('menuList', id);
+          simpanState();
+          renderSemua();
+          showToast(`Menu "${item.nama}" dihapus permanen.`);
+        }
+      );
     }
 
     // =========================================================
@@ -1445,7 +1534,10 @@
     function hapusPenjualanMenu(id) {
       const item = state.penjualanList.find(j => j.id === id);
       if (!item) return;
-      bukaModalKonfirmasi('Hapus Transaksi Penjualan', `Hapus penjualan ${item.qty} porsi ${item.namaMenu} dan kembalikan stok bahannya?`, function() {
+      bukaModalKonfirmasi(
+        'Hapus Transaksi Penjualan',
+        `Transaksi:\n\n• Menu: ${item.namaMenu}\n• Porsi: ${item.qty}\n• Omzet: ${formatRupiah(item.qty * item.harga)}\n• Tanggal: ${item.tanggal}\n\nTransaksi akan dihapus dari HP ini DAN dari Google Spreadsheet (sheet Penjualan_Menu). Stok bahan akan dikembalikan.`,
+        function() {
         const nowIso = new Date().toISOString();
         if (Array.isArray(item.consumedBatches) && item.consumedBatches.length > 0) {
           // Restore presisi per batch
@@ -1471,11 +1563,12 @@
           }
         }
         state.penjualanList = state.penjualanList.filter(j => j.id !== id);
+        catatHapus('penjualanList', id);
         simpanState();
-        simpanAntreanSync('hapusPenjualan', { id });
         renderSemua();
-        showToast('Transaksi penjualan dihapus & stok dikembalikan.');
-      });
+        showToast(`Transaksi "${item.namaMenu}" dihapus permanen & stok dikembalikan.`);
+      }
+      );
     }
 
     function simpanStatusKeluar(e) {
@@ -1521,7 +1614,10 @@
     function hapusStatusKeluar(id) {
       const item = state.statusKeluarList.find(k => k.id === id);
       if (!item) return;
-      bukaModalKonfirmasi('Hapus Catatan Status Keluar', `Hapus catatan ${item.status} (${item.qty} porsi ${item.namaBahan}) dan kembalikan stoknya?`, function() {
+      bukaModalKonfirmasi(
+        'Hapus Catatan Status Keluar',
+        `Catatan:\n\n• Bahan: ${item.namaBahan}\n• Status: ${item.status}\n• Porsi: ${item.qty}\n• Nilai Modal: ${formatRupiah(item.nilaiModal)}\n• Tanggal: ${item.tanggal}\n\nCatatan akan dihapus dari HP ini DAN dari Google Spreadsheet (sheet Status_Keluar). Stok bahan akan dikembalikan.`,
+        function() {
         const bahan = state.bahanStok.find(b => b.id === item.bahanId);
         const nowIso = new Date().toISOString();
         if (bahan) {
@@ -1535,11 +1631,12 @@
           bahan.updatedAt = nowIso;
         }
         state.statusKeluarList = state.statusKeluarList.filter(k => k.id !== id);
+        catatHapus('statusKeluarList', id);
         simpanState();
-        simpanAntreanSync('hapusStatusKeluar', { id });
         renderSemua();
-        showToast('Catatan status keluar dihapus & stok dikembalikan.');
-      });
+        showToast(`Catatan "${item.status} ${item.namaBahan}" dihapus permanen & stok dikembalikan.`);
+      }
+      );
     }
 
     // =========================================================
@@ -1727,7 +1824,7 @@
     function renderStokDanRiwayatBelanja(rentang) {
       const tbodyStok = document.getElementById('tbodyStokBahan');
       if (state.bahanStok.length === 0) {
-        tbodyStok.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada stok bahan. Tambahkan di form sebelah kiri.</td></tr>';
+        tbodyStok.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada stok bahan. Tambahkan di form sebelah kiri.</td></tr>';
       } else {
         tbodyStok.innerHTML = state.bahanStok.flatMap(b => {
           const isPersen = b.mode === 'persen';
@@ -1774,6 +1871,9 @@
                     <div class="font-bold text-amber-700">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
                     <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiSisa)}</div>
                   </td>
+                  <td class="px-3.5 py-2.5 text-center">
+                    ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-[11px]">✕</button>` : `<span class="text-[10px] text-slate-400">per batch</span>`}
+                  </td>
                 </tr>
               `;
             } else {
@@ -1799,6 +1899,9 @@
                   <td class="px-3.5 py-2.5 text-right">
                     <div class="font-bold text-amber-700">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
                     <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiSisa)}</div>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-center">
+                    ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-[11px]">✕</button>` : `<span class="text-[10px] text-slate-400">per batch</span>`}
                   </td>
                 </tr>
               `;
