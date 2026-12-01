@@ -852,18 +852,44 @@
       const tokenInput = document.getElementById('syncTokenInput').value.trim();
       
       if (tokenInput.length >= 3) {
-        // Simpan token PERSIS seperti yang diketik user
-        syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
-        
-        try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
-        
-        updateStatusSyncUI();
+        // 1. JANGAN simpan ke memori (localStorage) dulu
+        // syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
+        // try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
+
+        // 2. Simpan sementara di variabel untuk dites
+        const tempSyncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
+
         tutupModalSync();
-        
-        // Langsung tes sinkronisasi ke server
-        if (navigator.onLine) {
-          jalankanSyncOtomatis(false);
-        }
+        showToast('Mengecek Token...');
+
+        // 3. Tes kirim ke Google
+        fetch(tempSyncConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ token: tempSyncConfig.apiToken, state: state, queue: syncQueue })
+        })
+        .then(resp => resp.json())
+        .then(hasil => {
+          if (!hasil.success) {
+            // JIKA GAGAL: Tampilkan error, biarkan status Lokal
+            showToast('Token Salah: ' + hasil.message, 'error');
+          } else {
+            // JIKA BERHASIL: Baru simpan ke memori & ubah status tombol
+            syncConfig = tempSyncConfig;
+            try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
+            
+            syncQueue = [];
+            try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
+            
+            updateStatusSyncUI(); // Mengubah tombol jadi "Lepas Sync"
+            showToast('Berhasil tersambung ke Spreadsheet!');
+            renderSemua(); // Tarik data terbaru jika perlu
+          }
+        })
+        .catch(err => {
+          showToast('Koneksi gagal. Periksa internet Anda.', 'error');
+        });
+
       } else {
         showToast('Token terlalu pendek. Periksa kembali.', 'error');
       }
