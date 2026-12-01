@@ -815,7 +815,7 @@
           badgeAntrean.classList.add('hidden');
         }
       }
-    }
+      
       // Mengubah Tombol Sync / Lepas Sync secara otomatis
       const btnSync = document.getElementById('btnSyncSekarang');
       if (btnSync) {
@@ -829,6 +829,7 @@
           btnSync.setAttribute('onclick', 'bukaModalSync()');
         }
       }
+    }
     // ==========================================
     // KONFIGURASI PIN & URL (GANTI DENGAN MILIK ANDA)
     // ==========================================
@@ -1796,9 +1797,9 @@
     }
 
     // =========================================================
-    // PWA
+    // PWA & INIT
     // =========================================================
-    function buatIconDataUrl(ukuran) {
+    function buatIconDataUrl(ukuran) 
       try {
         const canvas = document.createElement('canvas');
         canvas.width = ukuran;
@@ -1876,7 +1877,7 @@
       muatState();
       muatKonfigurasiSync();
       setupModeAplikasiPWA();
-
+      
       const today = getTodayYMD();
       ['tanggalAcuan', 'tglDariInput', 'tglSampaiInput', 'belTanggal', 'jualTanggalInput', 'keluarTanggalInput'].forEach(id => {
         const el = document.getElementById(id);
