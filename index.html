@@ -76,7 +76,7 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="btnSyncSekarang" onclick="bukaModalSync()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">☁️ Sync Sekarang</button>
+        <button type="button" id="btnSyncSekarang" onclick="handleSyncButton()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">☁️ Sync Sekarang</button>
         
         <button type="button" id="btnInstallApp" onclick="klikInstallAplikasi()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">📲 Install PWA</button>
         
@@ -604,10 +604,31 @@
             masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : []
           };
           migrasiPersenSisa();
+          migrasiBatches();
         }
       } catch (e) {
         state = getStateKosong();
       }
+    }
+
+    function migrasiBatches() {
+      let berubah = false;
+      state.bahanStok.forEach(b => {
+        if (!Array.isArray(b.batches) || b.batches.length === 0) {
+          b.batches = [{
+            batchId: 'BAT-MIG-' + (b.id || Date.now()) + '-' + Math.random().toString(36).slice(2, 6),
+            tanggalBeli: '',
+            modal: Number(b.totalModal || 0),
+            porsiAwal: Number(b.sisaPorsi || 0),
+            sisaPorsi: Number(b.sisaPorsi || 0),
+            persenSisaAwal: Number(b.persenSisa !== undefined ? b.persenSisa : 100),
+            persenSisa: Number(b.persenSisa !== undefined ? b.persenSisa : 100),
+            updatedAt: b.updatedAt || new Date().toISOString()
+          }];
+          berubah = true;
+        }
+      });
+      if (berubah) simpanState();
     }
 
     function migrasiPersenSisa() {
@@ -833,12 +854,13 @@
       // LOGIKA TOMBOL GANTI WARNA (SYNC <-> LEPAS)
       const btnSync = document.getElementById('btnSyncSekarang');
       if (btnSync) {
-        if (syncConfig.webAppUrl) {
-          btnSync.innerHTML = '🚫 Lepas Sync';
+        const isConnected = !!(syncConfig && syncConfig.webAppUrl && syncConfig.apiToken);
+        if (isConnected) {
+          btnSync.textContent = '🚫 Lepas Sync';
           btnSync.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition shadow-xs';
           btnSync.setAttribute('onclick', 'lepasSync()');
         } else {
-          btnSync.innerHTML = '☁️ Sync Sekarang';
+          btnSync.textContent = '☁️ Sync Sekarang';
           btnSync.className = 'px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs';
           btnSync.setAttribute('onclick', 'bukaModalSync()');
         }
@@ -891,9 +913,14 @@
             syncQueue = [];
             try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
             
-            updateStatusSyncUI(); // Mengubah tombol jadi "Lepas Sync"
-            showToast('Berhasil tersambung ke Spreadsheet!');
-            renderSemua(); // Tarik data terbaru jika perlu
+            updateStatusSyncUI();
+            showToast('Berhasil tersambung! Menarik data dari Spreadsheet...');
+            renderSemua();
+
+            // ⬇️ PENTING: pull data terbaru dari sheet setelah push sukses
+            setTimeout(function() {
+              tarikDataDariSheet(false);
+            }, 400);
           }
         })
         .catch(err => {
@@ -1112,15 +1139,40 @@
       const nowIso = new Date().toISOString();
       state.riwayatBelanja.unshift({ id: 'BEL-' + Date.now(), tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori, updatedAt: nowIso });
 
+      const newBatch = {
+        batchId: 'BAT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        tanggalBeli: tanggal,
+        modal: modal,
+        porsiAwal: mode === 'porsi' ? porsiAwal : 0,
+        sisaPorsi: mode === 'porsi' ? porsiAwal : 0,
+        persenSisaAwal: mode === 'persen' ? persenSisaAwal : 100,
+        persenSisa: mode === 'persen' ? persenSisaAwal : 100,
+        updatedAt: nowIso
+      };
+
       let stok = state.bahanStok.find(b => b.nama.toLowerCase() === nama.toLowerCase() && b.mode === mode);
       if (stok) {
+        if (!Array.isArray(stok.batches)) stok.batches = [];
+        stok.batches.push(newBatch);
         stok.totalModal += modal;
+        if (mode === 'porsi') {
+          stok.sisaPorsi += porsiAwal;
+        } else {
+          // Recompute weighted persenSisa (info agregat untuk dashboard)
+          const nilaiSisa = stok.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
+          stok.persenSisa = stok.totalModal > 0 ? Math.round(nilaiSisa / stok.totalModal * 10000) / 100 : 100;
+        }
         if (kemasan) stok.kemasan = kemasan;
-        if (mode === 'porsi') stok.sisaPorsi += porsiAwal;
-        else stok.persenSisa = Math.min(Number(stok.persenSisa ?? 100), persenSisaAwal);
         stok.updatedAt = nowIso;
       } else {
-        stok = { id: 'BHN-' + Date.now(), nama, kemasan, mode, totalModal: modal, sisaPorsi: mode === 'porsi' ? porsiAwal : 0, persenSisa: mode === 'persen' ? persenSisaAwal : 100, updatedAt: nowIso };
+        stok = {
+          id: 'BHN-' + Date.now(), nama, kemasan, mode,
+          totalModal: modal,
+          sisaPorsi: mode === 'porsi' ? porsiAwal : 0,
+          persenSisa: mode === 'persen' ? persenSisaAwal : 100,
+          updatedAt: nowIso,
+          batches: [newBatch]
+        };
         state.bahanStok.push(stok);
       }
 
@@ -1143,14 +1195,21 @@
       showToast(`Belanja "${nama}" tersimpan & stok terbarui!`);
     }
 
-    function updatePersenSisa(bahanId, nilaiBaru) {
+    function updatePersenSisa(bahanId, batchId, nilaiBaru) {
       const bahan = state.bahanStok.find(b => b.id === bahanId);
       if (!bahan || bahan.mode !== 'persen') return;
+      const batch = (bahan.batches || []).find(x => x.batchId === batchId);
+      if (!batch) return;
       const n = Math.min(100, Math.max(0, parseFloat(nilaiBaru) || 0));
-      bahan.persenSisa = n;
-      bahan.updatedAt = new Date().toISOString();
+      const nowIso = new Date().toISOString();
+      batch.persenSisa = n;
+      batch.updatedAt = nowIso;
+      // Recompute agregat
+      const nilaiSisa = bahan.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
+      bahan.persenSisa = bahan.totalModal > 0 ? Math.round(nilaiSisa / bahan.totalModal * 10000) / 100 : 100;
+      bahan.updatedAt = nowIso;
       simpanState();
-      simpanAntreanSync('updatePersenSisa', { bahanId, persenSisa: n });
+      simpanAntreanSync('updatePersenSisa', { bahanId, batchId, persenSisa: n });
       renderSemua();
     }
 
@@ -1160,10 +1219,23 @@
       bukaModalKonfirmasi('Hapus Catatan Belanja', `Hapus catatan belanja "${item.nama}" (${formatRupiah(item.modal)})?`, function() {
         state.riwayatBelanja = state.riwayatBelanja.filter(r => r.id !== id);
         const stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
-        if (stok) {
-          stok.totalModal = Math.max(0, stok.totalModal - item.modal);
-          if (item.mode === 'porsi') stok.sisaPorsi = Math.max(0, stok.sisaPorsi - item.porsiAwal);
-          stok.updatedAt = new Date().toISOString();
+        if (stok && Array.isArray(stok.batches)) {
+          // Cari batch dengan modal + porsiAwal + persenSisaAwal cocok
+          const idx = stok.batches.findIndex(b =>
+            Number(b.modal) === Number(item.modal) &&
+            Number(b.porsiAwal) === Number(item.porsiAwal) &&
+            Number(b.persenSisaAwal) === Number(item.persenSisaAwal)
+          );
+          if (idx >= 0) stok.batches.splice(idx, 1);
+          const nowIso = new Date().toISOString();
+          stok.totalModal = stok.batches.reduce((s, b) => s + (Number(b.modal) || 0), 0);
+          stok.sisaPorsi = stok.batches.reduce((s, b) => s + (Number(b.sisaPorsi) || 0), 0);
+          const nilaiSisa = stok.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
+          stok.persenSisa = stok.totalModal > 0 ? Math.round(nilaiSisa / stok.totalModal * 10000) / 100 : 100;
+          stok.updatedAt = nowIso;
+          if (stok.batches.length === 0) {
+            state.bahanStok = state.bahanStok.filter(b => b.id !== stok.id);
+          }
         }
         simpanState();
         simpanAntreanSync('hapusBelanja', { id });
@@ -1330,13 +1402,37 @@
         }
       }
       const nowIso = new Date().toISOString();
+      const consumedBatches = [];
       menu.resep.forEach(r => {
-        const butuh = (parseInt(r.takaran, 10) || 0) * qty;
-        const bahan = state.bahanStok.find(b => b.id === r.bahanId);
-        if (bahan && butuh > 0) { bahan.sisaPorsi -= butuh; bahan.updatedAt = nowIso; }
+        const butuhTotal = (parseInt(r.takaran, 10) || 0) * qty;
+        if (butuhTotal <= 0) return;
+        const bahan = state.bahanStok.find(b => b.id === r.bahanId && b.mode === 'porsi');
+        if (!bahan) return;
+        if (!Array.isArray(bahan.batches) || bahan.batches.length === 0) {
+          bahan.sisaPorsi -= butuhTotal;
+          bahan.updatedAt = nowIso;
+          return;
+        }
+        // FIFO: batch dengan tanggalBeli paling lama dikonsumsi dulu
+        const sortedBatches = [...bahan.batches].sort((a, b) =>
+          (a.tanggalBeli || a.updatedAt || '').localeCompare(b.tanggalBeli || b.updatedAt || '')
+        );
+        let sisa = butuhTotal;
+        for (const batch of sortedBatches) {
+          if (sisa <= 0) break;
+          const take = Math.min(sisa, Number(batch.sisaPorsi) || 0);
+          if (take > 0) {
+            batch.sisaPorsi -= take;
+            batch.updatedAt = nowIso;
+            consumedBatches.push({ bahanId: bahan.id, batchId: batch.batchId, qty: take });
+            sisa -= take;
+          }
+        }
+        bahan.sisaPorsi -= butuhTotal;
+        bahan.updatedAt = nowIso;
       });
       const modalBahanTerpakai = hitungModalPerPorsiMenu(menu.resep) * qty;
-      state.penjualanList.unshift({ id: 'JUAL-' + Date.now(), tanggal, menuId: menu.id, namaMenu: menu.nama, qty, harga, modalBahanTerpakai, catatan, updatedAt: nowIso });
+      state.penjualanList.unshift({ id: 'JUAL-' + Date.now(), tanggal, menuId: menu.id, namaMenu: menu.nama, qty, harga, modalBahanTerpakai, catatan, consumedBatches, updatedAt: nowIso });
       simpanState();
       simpanAntreanSync('penjualan', { menu: menu.nama, qty });
       document.getElementById('jualQtyInput').value = 1;
@@ -1350,13 +1446,29 @@
       const item = state.penjualanList.find(j => j.id === id);
       if (!item) return;
       bukaModalKonfirmasi('Hapus Transaksi Penjualan', `Hapus penjualan ${item.qty} porsi ${item.namaMenu} dan kembalikan stok bahannya?`, function() {
-        const menu = state.menuList.find(m => m.id === item.menuId || m.nama === item.namaMenu);
-        if (menu && Array.isArray(menu.resep)) {
-          menu.resep.forEach(r => {
-            const kembali = (parseInt(r.takaran, 10) || 0) * item.qty;
-            const bahan = state.bahanStok.find(b => b.id === r.bahanId);
-            if (bahan && kembali > 0) { bahan.sisaPorsi += kembali; bahan.updatedAt = new Date().toISOString(); }
+        const nowIso = new Date().toISOString();
+        if (Array.isArray(item.consumedBatches) && item.consumedBatches.length > 0) {
+          // Restore presisi per batch
+          item.consumedBatches.forEach(cb => {
+            const bahan = state.bahanStok.find(b => b.id === cb.bahanId);
+            if (!bahan) return;
+            if (Array.isArray(bahan.batches)) {
+              const batch = bahan.batches.find(x => x.batchId === cb.batchId);
+              if (batch) { batch.sisaPorsi += cb.qty; batch.updatedAt = nowIso; }
+            }
+            bahan.sisaPorsi += cb.qty;
+            bahan.updatedAt = nowIso;
           });
+        } else {
+          // Fallback: sale lama tanpa consumedBatches
+          const menu = state.menuList.find(m => m.id === item.menuId || m.nama === item.namaMenu);
+          if (menu && Array.isArray(menu.resep)) {
+            menu.resep.forEach(r => {
+              const kembali = (parseInt(r.takaran, 10) || 0) * item.qty;
+              const bahan = state.bahanStok.find(b => b.id === r.bahanId);
+              if (bahan && kembali > 0) { bahan.sisaPorsi += kembali; bahan.updatedAt = nowIso; }
+            });
+          }
         }
         state.penjualanList = state.penjualanList.filter(j => j.id !== id);
         simpanState();
@@ -1379,9 +1491,26 @@
       const hargaPerPorsi = totalPorsiAwal > 0 ? (bahan.totalModal / totalPorsiAwal) : 0;
       const nilaiModal = Math.round(hargaPerPorsi * qty);
       const nowIso = new Date().toISOString();
+      const consumedBatches = [];
+      if (Array.isArray(bahan.batches) && bahan.batches.length > 0) {
+        const sortedBatches = [...bahan.batches].sort((a, b) =>
+          (a.tanggalBeli || a.updatedAt || '').localeCompare(b.tanggalBeli || b.updatedAt || '')
+        );
+        let sisa = qty;
+        for (const batch of sortedBatches) {
+          if (sisa <= 0) break;
+          const take = Math.min(sisa, Number(batch.sisaPorsi) || 0);
+          if (take > 0) {
+            batch.sisaPorsi -= take;
+            batch.updatedAt = nowIso;
+            consumedBatches.push({ batchId: batch.batchId, qty: take });
+            sisa -= take;
+          }
+        }
+      }
       bahan.sisaPorsi -= qty;
       bahan.updatedAt = nowIso;
-      state.statusKeluarList.unshift({ id: 'KLR-' + Date.now(), tanggal, status, bahanId: bahan.id, namaBahan: bahan.nama, qty, nilaiModal, updatedAt: nowIso });
+      state.statusKeluarList.unshift({ id: 'KLR-' + Date.now(), tanggal, status, bahanId: bahan.id, namaBahan: bahan.nama, qty, nilaiModal, consumedBatches, updatedAt: nowIso });
       simpanState();
       simpanAntreanSync('statusKeluar', { bahan: bahan.nama, status, qty });
       document.getElementById('keluarQtyInput').value = 1;
@@ -1394,7 +1523,17 @@
       if (!item) return;
       bukaModalKonfirmasi('Hapus Catatan Status Keluar', `Hapus catatan ${item.status} (${item.qty} porsi ${item.namaBahan}) dan kembalikan stoknya?`, function() {
         const bahan = state.bahanStok.find(b => b.id === item.bahanId);
-        if (bahan) { bahan.sisaPorsi += item.qty; bahan.updatedAt = new Date().toISOString(); }
+        const nowIso = new Date().toISOString();
+        if (bahan) {
+          if (Array.isArray(item.consumedBatches) && Array.isArray(bahan.batches)) {
+            item.consumedBatches.forEach(cb => {
+              const batch = bahan.batches.find(x => x.batchId === cb.batchId);
+              if (batch) { batch.sisaPorsi += cb.qty; batch.updatedAt = nowIso; }
+            });
+          }
+          bahan.sisaPorsi += item.qty;
+          bahan.updatedAt = nowIso;
+        }
         state.statusKeluarList = state.statusKeluarList.filter(k => k.id !== id);
         simpanState();
         simpanAntreanSync('hapusStatusKeluar', { id });
@@ -1590,50 +1729,81 @@
       if (state.bahanStok.length === 0) {
         tbodyStok.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada stok bahan. Tambahkan di form sebelah kiri.</td></tr>';
       } else {
-        tbodyStok.innerHTML = state.bahanStok.map(b => {
+        tbodyStok.innerHTML = state.bahanStok.flatMap(b => {
           const isPersen = b.mode === 'persen';
-          const persenSisa = Math.min(100, Math.max(0, Number(b.persenSisa ?? 100)));
-          const persenTerpakai = 100 - persenSisa;
-          const nilaiTerpakaiPersen = Math.round((b.totalModal * persenTerpakai) / 100);
-          const nilaiSisaPersen = Math.max(0, b.totalModal - nilaiTerpakaiPersen);
-          const terpakaiPorsi = getTotalTerpakaiPorsiBahan(b.id);
-          const totalPorsiAwal = (parseInt(b.sisaPorsi, 10) || 0) + terpakaiPorsi;
-          const modalPerPorsi = totalPorsiAwal > 0 ? (b.totalModal / totalPorsiAwal) : 0;
-          const nilaiTerpakaiPorsi = Math.round(modalPerPorsi * terpakaiPorsi);
-          const nilaiInvestasiPorsi = Math.round(modalPerPorsi * (parseInt(b.sisaPorsi, 10) || 0));
-          return `
-            <tr class="hover:bg-slate-50">
-              <td class="px-3.5 py-2.5">
-                <div class="font-bold text-slate-800">${esc(b.nama)}</div>
-                ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
-              </td>
-              <td class="px-3.5 py-2.5 text-center">
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isPersen ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">${isPersen ? 'Persen (%)' : 'Porsi'}</span>
-              </td>
-              <td class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(b.totalModal)}</td>
-              <td class="px-3.5 py-2.5 text-center">
-                ${isPersen
-                  ? `<div class="flex flex-col items-center gap-0.5">
+          const batches = (Array.isArray(b.batches) && b.batches.length > 0)
+            ? b.batches
+            : [{ batchId: 'BAT-FALLBACK-' + b.id, tanggalBeli: '', modal: b.totalModal, porsiAwal: b.sisaPorsi, sisaPorsi: b.sisaPorsi, persenSisaAwal: b.persenSisa ?? 100, persenSisa: b.persenSisa ?? 100 }];
+          const sorted = [...batches].sort((x, y) => (x.tanggalBeli || '').localeCompare(y.tanggalBeli || ''));
+          const total = sorted.length;
+          return sorted.map((batch, idx) => {
+            const labelBatch = total > 1
+              ? ` <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800">Batch ${idx + 1}/${total}</span>`
+              : '';
+            const tglLabel = batch.tanggalBeli
+              ? `<div class="text-[10px] text-slate-400 mt-0.5">Beli: ${esc(batch.tanggalBeli)}</div>`
+              : '';
+            if (isPersen) {
+              const ps = Math.min(100, Math.max(0, Number(batch.persenSisa ?? 100)));
+              const psa = Number(batch.persenSisaAwal ?? 100);
+              const nilaiTerpakai = Math.round(batch.modal * (psa - ps) / 100);
+              const nilaiSisa = Math.max(0, batch.modal - nilaiTerpakai);
+              const psLabel = Number(ps).toFixed(ps % 1 === 0 ? 0 : 1);
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-3.5 py-2.5">
+                    <div class="font-bold text-slate-800">${esc(b.nama)}${labelBatch}</div>
+                    ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
+                    ${tglLabel}
+                  </td>
+                  <td class="px-3.5 py-2.5 text-center">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800">Persen (%)</span>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(batch.modal)}</td>
+                  <td class="px-3.5 py-2.5 text-center">
+                    <div class="flex flex-col items-center gap-0.5">
                       <div class="flex items-center gap-1.5 w-full">
                         <span class="text-[10px] font-bold text-slate-500 w-8 text-right">0%</span>
-                        <input type="range" min="0" max="100" step="1" value="${persenSisa}" oninput="updatePersenSisa('${b.id}', this.value)" onchange="updatePersenSisa('${b.id}', this.value)" class="w-20">
+                        <input type="range" min="0" max="100" step="0.01" value="${ps}" oninput="updatePersenSisa('${b.id}', '${batch.batchId}', this.value)" onchange="updatePersenSisa('${b.id}', '${batch.batchId}', this.value)" class="w-20">
                         <span class="text-[10px] font-bold text-slate-500 w-8">100%</span>
                       </div>
-                      <span class="text-xs font-extrabold text-amber-800">Sisa: ${persenSisa}%</span>
-                    </div>`
-                  : `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold">${b.sisaPorsi} / ${totalPorsiAwal} porsi</span>`
-                }
-              </td>
-              <td class="px-3.5 py-2.5 text-right">
-                ${isPersen
-                  ? `<div class="font-bold text-amber-700">Terpakai: ${formatRupiah(nilaiTerpakaiPersen)}</div>
-                     <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiSisaPersen)}</div>`
-                  : `<div class="font-bold text-amber-700">Terpakai: ${formatRupiah(nilaiTerpakaiPorsi)}</div>
-                     <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiInvestasiPorsi)}</div>`
-                }
-              </td>
-            </tr>
-          `;
+                      <span class="text-xs font-extrabold text-amber-800">Sisa: ${psLabel}%</span>
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right">
+                    <div class="font-bold text-amber-700">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
+                    <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiSisa)}</div>
+                  </td>
+                </tr>
+              `;
+            } else {
+              const pAwal = parseInt(batch.porsiAwal, 10) || 0;
+              const sisa = parseInt(batch.sisaPorsi, 10) || 0;
+              const modalPerPorsi = pAwal > 0 ? batch.modal / pAwal : 0;
+              const nilaiTerpakai = Math.round(modalPerPorsi * (pAwal - sisa));
+              const nilaiSisa = Math.round(modalPerPorsi * sisa);
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-3.5 py-2.5">
+                    <div class="font-bold text-slate-800">${esc(b.nama)}${labelBatch}</div>
+                    ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
+                    ${tglLabel}
+                  </td>
+                  <td class="px-3.5 py-2.5 text-center">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-100 text-blue-800">Porsi</span>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(batch.modal)}</td>
+                  <td class="px-3.5 py-2.5 text-center">
+                    <span class="px-2.5 py-1 rounded-lg ${sisa > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'} font-extrabold">${sisa} / ${pAwal} porsi</span>
+                  </td>
+                  <td class="px-3.5 py-2.5 text-right">
+                    <div class="font-bold text-amber-700">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
+                    <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiSisa)}</div>
+                  </td>
+                </tr>
+              `;
+            }
+          });
         }).join('');
       }
 
