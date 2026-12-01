@@ -87,6 +87,7 @@
             <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Rekap Kuliner Otomatis Bahan & Menu</h1>
             <span id="badgeKoneksi" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">🟢 Online</span>
             <span id="badgeAntrean" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">⏳ 0 Antrean</span>
+<span id="badgeKonflik" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200 cursor-pointer hover:bg-rose-200 transition" onclick="bukaModalKonflik()">⚠️ Konflik Data</span>
           </div>
           <p class="text-xs text-slate-500">Deteksi otomatis bahan ke menu, persen sisa pemakaian, status Basi / Dimakan Sendiri & saran mengambang TMP</p>
         </div>
@@ -592,8 +593,10 @@
     let deferredInstallPrompt = null;
     let localResetAt = 0;
     let filterPotensiAktif = 'estimasi';
+    let autoSyncTimer = null;
     let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
     let trashBin = [];
+    let daftarKonflik = []; // Menyimpan history konflik terakhir
 
     function getStateKosong() {
       return {
@@ -954,6 +957,29 @@
       document.getElementById('syncConfigModal').classList.remove('hidden');
     }
 
+    function bukaModalKonflik() {
+      if (daftarKonflik.length === 0) return;
+      
+      let pesan = "Data berikut gagal disimpan di Device ini karena ada perubahan yang lebih baru dari Device lain:\n\n";
+      // Ambil 5 konflik terakhir agar tidak kepanjangan
+      const recent = daftarKonflik.slice(-5).reverse(); 
+      recent.forEach(k => {
+        pesan += `• ${k.sheet} (ID: ${k.id.slice(0,8)}...)\n`;
+      });
+      if (daftarKonflik.length > 5) {
+         pesan += `\n...dan ${daftarKonflik.length - 5} data lainnya.`;
+      }
+      pesan += "\n\nData di aplikasi Anda sudah otomatis diperbarui mengikuti data terbaru di Spreadsheet.";
+      
+      bukaModalKonfirmasi('⚠️ Konflik Data (Data Ditimpa)', pesan, function() {
+        daftarKonflik = [];
+        document.getElementById('badgeKonflik').classList.add('hidden');
+      });
+      // Ubah tombol OK pada modal konfirmasi agar tulisannya "Mengerti"
+      document.getElementById('confirmYesBtn').textContent = 'Mengerti';
+      document.getElementById('confirmYesBtn').className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white transition';
+    }
+
     function tutupModalSync() {
       document.getElementById('syncConfigModal').classList.add('hidden');
     }
@@ -1058,6 +1084,33 @@
         if (!resp.ok || hasil.success === false) {
           throw new Error(hasil.message || `HTTP ${resp.status}`);
         }
+
+        // Cek apakah ada data yang ditolak (konflik)
+        if (hasil.rejected) {
+          let adaKonflik = false;
+          const namaSheet = {
+            bahanStok: 'Bahan', riwayatBelanja: 'Riwayat Belanja', menuList: 'Menu',
+            penjualanList: 'Penjualan', statusKeluarList: 'Basi/Sendiri', masterTMP: 'TMP'
+          };
+          
+          Object.keys(hasil.rejected).forEach(key => {
+            if (hasil.rejected[key].length > 0) {
+              adaKonflik = true;
+              hasil.rejected[key].forEach(id => {
+                daftarKonflik.push({
+                  sheet: namaSheet[key] || key,
+                  id: id,
+                  waktu: new Date().toISOString()
+                });
+              });
+            }
+          });
+
+          if (adaKonflik) {
+            document.getElementById('badgeKonflik').classList.remove('hidden');
+            showToast('Beberapa data bentrok & ditimpa data terbaru dari device lain.', 'error');
+          }
+        }
         
         syncQueue = [];
         try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
@@ -1106,6 +1159,16 @@
       } finally {
         isSyncRunning = false;
       }
+    }
+
+    function mulaiAutoSyncBerkala() {
+      if (autoSyncTimer) clearInterval(autoSyncTimer);
+      autoSyncTimer = setInterval(function() {
+        // Hanya tarik data jika: Online, sudah punya token, tidak sedang sync, DAN tidak ada antrean data lokal yang belum terkirim
+        if (navigator.onLine && syncConfig.webAppUrl && !isSyncRunning && syncQueue.length === 0) {
+          tarikDataDariSheet(true); // Tarik secara diam-diam (silent = true)
+        }
+      }, 60000); // 60000 ms = 1 Menit
     }
 
     function sinkronAwal() {
@@ -2612,6 +2675,7 @@
       renderSemua();
       updateStatusSyncUI();
       sinkronAwal();
+      mulaiAutoSyncBerkala();
     };
   </script>
 </body>
