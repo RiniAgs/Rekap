@@ -132,7 +132,7 @@
     </section>
 
     <!-- KPI -->
-    <section class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
         <div class="text-xs font-semibold text-slate-500">Total Pemasukan (Omzet)</div>
         <div class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-1" id="kpiOmzet">Rp 0</div>
@@ -148,10 +148,12 @@
         <div class="text-xl sm:text-2xl font-extrabold text-orange-600 mt-1" id="kpiModalTerpakai">Rp 0</div>
         <div class="text-[11px] text-slate-400 mt-1">Terpakai hari/periode ini</div>
       </div>
-      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
-        <div class="text-xs font-semibold text-slate-500">Keuntungan Bersih</div>
-        <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiUntungBersih">Rp 0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Omzet dikurangi modal keluar</div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        <div>
+          <div class="text-xs font-semibold text-slate-500">Keuntungan Bersih</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiUntungBersih">Rp 0</div>
+        </div>
+        <div class="text-[10px] font-bold text-slate-400 mt-1" id="kpiUntungBersihDetail">Laba Kotor: Rp 0 | Ops: Rp 0</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
         <div>
@@ -162,13 +164,11 @@
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
         <div>
-          <div class="flex justify-between items-start gap-1">
-            <div class="text-xs font-semibold text-slate-500">Analisis Potensi</div>
-            <select id="filterPotensi" onchange="onUbahFilterPotensi(this.value)" class="text-[10px] bg-slate-100 hover:bg-slate-200 rounded-lg p-1 border border-slate-200 outline-none font-bold text-slate-700 cursor-pointer max-w-[100px] truncate">
-              <option value="estimasi">Prediksi Omzet</option>
-            </select>
-          </div>
-          <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiPotensiOmzetMain">Rp 0</div>
+          <div class="text-xs font-semibold text-slate-500 mb-1">Analisis Potensi</div>
+          <select id="filterPotensi" onchange="onUbahFilterPotensi(this.value)" class="w-full text-[10px] bg-slate-100 hover:bg-slate-200 rounded-lg p-1.5 border border-slate-200 outline-none font-bold text-slate-700 cursor-pointer mb-2 truncate">
+            <option value="estimasi">Prediksi Omzet</option>
+          </select>
+          <div class="text-xl sm:text-2xl font-extrabold text-emerald-600" id="kpiPotensiOmzetMain">Rp 0</div>
         </div>
         <div class="text-[10px] text-emerald-600 font-bold mt-1">Potensi Omzet (Sisa Bahan)</div>
       </div>
@@ -1999,7 +1999,10 @@
       untungEl.textContent = (untungBersih >= 0 ? '' : '-') + formatRupiah(Math.abs(untungBersih));
       untungEl.className = untungBersih >= 0 ? 'text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1' : 'text-xl sm:text-2xl font-extrabold text-rose-600 mt-1';
       // Tambahkan info kecil di bawah laba bersih
-      document.getElementById('kpiModalTerpakai').parentElement.querySelector('.text-\\[11px\\]').textContent = `Laba Kotor: ${formatRupiah(labaKotor)} | Ops: ${formatRupiah(biayaOps)}`;
+      const detailUntungEl = document.getElementById('kpiUntungBersihDetail');
+      if (detailUntungEl) {
+        detailUntungEl.textContent = `Laba Kotor: ${formatRupiah(labaKotor)} | Ops: ${formatRupiah(biayaOps)}`;
+      }
       document.getElementById('kpiPorsiTerjual').textContent = porsiTerjual;
       document.getElementById('kpiModalTerpakai').textContent = formatRupiah(totalHPP);
       document.getElementById('kpiInvestasiBesok').textContent = formatRupiah(totalInvestasiBesok);
