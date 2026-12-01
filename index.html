@@ -834,7 +834,7 @@
     // ==========================================
     // KONFIGURASI URL WEB APP ANDA
     // ==========================================
-    const DEFAULT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwdSYUWB_elSWsxT12CfSPMaZKltFwGpsIuYZLPnTihQGn8jC1jAgnDinkhBnsT0n0IYQ/exec"; 
+    const DEFAULT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwdSYUWB_elSWsxT12CfSPMaZKltFwGpsIuYZLPnTihQGn8jC1jAgnDinkhBnsT0n0IYQ/exec";
 
     function bukaModalSync() {
       document.getElementById('syncTokenInput').value = '';
@@ -854,8 +854,6 @@
       tutupModalSync();
       showToast('Mengecek Token...');
 
-      // MENGGUNAKAN DEFAULT_WEBAPP_URL (Variabel asli di kode Anda)
-      // Hanya mengirim token (tanpa state) agar data di Sheet tidak terhapus.
       fetch(DEFAULT_WEBAPP_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -870,14 +868,11 @@
           showToast('Token Salah: ' + (hasil.message || 'Periksa kembali'), 'error');
           return;
         }
-        // Jika sukses, simpan konfigurasi
         syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
         try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
         
         updateStatusSyncUI();
         showToast('Berhasil tersambung ke Spreadsheet!');
-        
-        // Tarik data terbaru dari Spreadsheet ke HP
         tarikDataDariSheet(false); 
       })
       .catch((err) => {
