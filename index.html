@@ -132,7 +132,7 @@
         <div class="text-[11px] text-slate-400 mt-1">Terpakai hari/periode ini</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
-        <div class="text-xs font-semibold text-slate-500">Keuntungan Bersih</div>
+        <div class="text-xs font-semibold text-slate-500">Laba Bersih (Setelah Operasional)</div>
         <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1" id="kpiUntungBersih">Rp 0</div>
         <div class="text-[11px] text-slate-400 mt-1">Omzet dikurangi modal keluar</div>
       </div>
@@ -953,35 +953,43 @@
       }
     }
 
-    async function tarikDataDariSheet(silent = true) {
-      if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
-      isSyncRunning = true;
-      try {
-        const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
-        const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}`;
-        const resp = await fetch(endpoint);
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || data.success === false) throw new Error(data.message || `HTTP ${resp.status}`);
-        if (data.state && typeof data.state === 'object') {
-          state = {
-            bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
-            riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
-            menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
-            penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
-            statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
-            masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : []
-          };
-          migrasiPersenSisa();
-          simpanState();
-          renderSemua();
-        }
-        if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
-      } catch (err) {
-        if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
-      } finally {
-        isSyncRunning = false;
-      }
+async function tarikDataDariSheet(silent = true) {
+  if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
+  isSyncRunning = true;
+  try {
+    // Dapatkan rentang tanggal dari filter di UI
+    const rentang = getRentangPeriode();
+    const start = rentang.start || '';
+    const end = rentang.end || '';
+    
+    const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
+    // Kirim token, tanggal mulai, dan tanggal selesai ke Google Apps Script
+    const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}&start=${start}&end=${end}`;
+    
+    const resp = await fetch(endpoint);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || data.success === false) throw new Error(data.message || `HTTP ${resp.status}`);
+    
+    if (data.state && typeof data.state === 'object') {
+      state = {
+        bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
+        riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
+        menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
+        penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
+        statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
+        masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : []
+      };
+      migrasiPersenSisa();
+      simpanState();
+      renderSemua(); // Render ulang UI dengan data dari Spreadsheet
     }
+    if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
+  } catch (err) {
+    if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
+  } finally {
+    isSyncRunning = false;
+  }
+}
 
     function sinkronAwal() {
       if (!navigator.onLine || !syncConfig.webAppUrl) return;
@@ -1544,10 +1552,18 @@
       document.getElementById('kpiTotalBelanja').textContent = formatRupiah(totalModalBelanja);
       document.getElementById('kpiJumlahBelanja').textContent = belanjaPeriode.length;
       
-      const untungBersih = omzet - totalModalKeluar;
+      // Sesuai SRS: Laba Kotor = Omzet - Modal Terpakai
+      const labaKotor = omzet - totalModalKeluar;
+
+      // Sesuai SRS: Laba Bersih = Laba Kotor - Biaya Operasional (Belanja kategori selain Bahan Baku)
+      const biayaOperasional = belanjaPeriode.filter(b => b.kategori === 'Operasional Lain' || b.kategori === 'Kemasan & Gas').reduce((acc, b) => acc + b.modal, 0);
+      const labaBersih = labaKotor - biayaOperasional;
+      
       const untungEl = document.getElementById('kpiUntungBersih');
-      untungEl.textContent = (untungBersih >= 0 ? '' : '-') + formatRupiah(Math.abs(untungBersih));
-      untungEl.className = untungBersih >= 0 ? 'text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1' : 'text-xl sm:text-2xl font-extrabold text-rose-600 mt-1';
+      // GANTI untungBersih MENJADI labaBersih di 2 baris bawah ini:
+      untungEl.textContent = (labaBersih >= 0 ? '' : '-') + formatRupiah(Math.abs(labaBersih));
+      untungEl.className = labaBersih >= 0 ? 'text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1' : 'text-xl sm:text-2xl font-extrabold text-rose-600 mt-1';
+      
       document.getElementById('kpiPorsiTerjual').textContent = porsiTerjual;
       document.getElementById('kpiModalTerpakai').textContent = formatRupiah(totalModalKeluar);
       document.getElementById('kpiInvestasiBesok').textContent = formatRupiah(totalInvestasiBesok);
@@ -1570,7 +1586,6 @@
         badgeEl.innerHTML = `<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-100 text-rose-700">⏳ BELUM BALIK MODAL (${pct}%)</span>`;
         detailEl.textContent = `Kurang ${formatRupiah(kurang)} lagi`;
       }
-    }
 
     function renderStokDanRiwayatBelanja(rentang) {
       const tbodyStok = document.getElementById('tbodyStokBahan');
