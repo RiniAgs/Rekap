@@ -22,7 +22,6 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
-  </div>
   <!-- Toast -->
   <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden transition-all duration-300">
     <div id="toastContent" class="px-4 py-3 rounded-xl shadow-lg text-sm font-semibold text-white bg-slate-900 flex items-center gap-2 max-w-sm">
@@ -549,7 +548,8 @@
         menuList: [],
         penjualanList: [],
         statusKeluarList: [],
-        masterTMP: []
+        masterTMP: [],
+        logPersen: []
       };
     }
 
@@ -591,7 +591,8 @@
             menuList: Array.isArray(parsed.menuList) ? parsed.menuList : [],
             penjualanList: Array.isArray(parsed.penjualanList) ? parsed.penjualanList : [],
             statusKeluarList: Array.isArray(parsed.statusKeluarList) ? parsed.statusKeluarList : [],
-            masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : []
+            masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : [],
+            logPersen: Array.isArray(parsed.logPersen) ? parsed.logPersen : []
           };
           migrasiPersenSisa();
         }
@@ -926,21 +927,23 @@
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing...'; }
       
       try {
+        const batch = syncQueue.slice();
+
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          // MENGIRIM TOKEN YANG DIKETIK USER
-          body: JSON.stringify({ token: syncConfig.apiToken, state, queue: syncQueue })
+          body: JSON.stringify({ token: syncConfig.apiToken, state, queue: batch })
         });
         
         const hasil = await resp.json().catch(() => ({}));
         
-        // JIKA TOKEN SALAH, KODE.GS AKAN MENGEMBALIKAN success: false
         if (!resp.ok || hasil.success === false) {
           throw new Error(hasil.message || `HTTP ${resp.status}`);
         }
         
-        syncQueue = [];
+        // Hanya hapus item yang benar-benar terkirim (bug #3)
+        const sentIds = new Set(batch.map(q => q.id));
+        syncQueue = syncQueue.filter(q => !sentIds.has(q.id));
         try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
         updateStatusSyncUI();
         if (!silent) showToast('Sync berhasil ke Spreadsheet!');
@@ -969,7 +972,8 @@
             menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
             penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
             statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
-            masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : []
+            masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : [],
+            logPersen: Array.isArray(data.state.logPersen) ? data.state.logPersen : []
           };
           migrasiPersenSisa();
           simpanState();
@@ -980,15 +984,6 @@
         if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
       } finally {
         isSyncRunning = false;
-      }
-    }
-
-    function sinkronAwal() {
-      if (!navigator.onLine || !syncConfig.webAppUrl) return;
-      if (syncQueue.length > 0) {
-        jalankanSyncOtomatis(true);
-      } else {
-        tarikDataDariSheet(true);
       }
     }
 
@@ -1104,14 +1099,32 @@
 
       if (!nama || modal <= 0) { showToast('Isi nama bahan dan modal belanja dengan benar.', 'error'); return; }
 
+      const bedaMode = state.bahanStok.find(b =>
+        b.nama.toLowerCase() === nama.toLowerCase() && b.mode !== mode
+      );
+      if (bedaMode) {
+        showToast(`Bahan "${nama}" sudah ada dengan mode ${bedaMode.mode}. Gunakan mode yang sama.`, 'error');
+        return;
+      }
+
       state.riwayatBelanja.unshift({ id: 'BEL-' + Date.now(), tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori });
 
       let stok = state.bahanStok.find(b => b.nama.toLowerCase() === nama.toLowerCase() && b.mode === mode);
       if (stok) {
-        stok.totalModal += modal;
+        const oldModal = Number(stok.totalModal) || 0;
+        const oldSisa = Number(stok.persenSisa ?? 100);
+        const totalBaru = oldModal + modal;
+
+        stok.totalModal = totalBaru;
         if (kemasan) stok.kemasan = kemasan;
-        if (mode === 'porsi') stok.sisaPorsi += porsiAwal;
-        else stok.persenSisa = Math.min(Number(stok.persenSisa ?? 100), persenSisaAwal);
+
+        if (mode === 'porsi') {
+          stok.sisaPorsi = (Number(stok.sisaPorsi) || 0) + porsiAwal;
+        } else {
+          stok.persenSisa = totalBaru > 0
+            ? Math.min(100, Math.max(0, ((oldModal * oldSisa) + (modal * persenSisaAwal)) / totalBaru))
+            : persenSisaAwal;
+        }
       } else {
         stok = { id: 'BHN-' + Date.now(), nama, kemasan, mode, totalModal: modal, sisaPorsi: mode === 'porsi' ? porsiAwal : 0, persenSisa: mode === 'persen' ? persenSisaAwal : 100 };
         state.bahanStok.push(stok);
@@ -1139,7 +1152,27 @@
       const bahan = state.bahanStok.find(b => b.id === bahanId);
       if (!bahan || bahan.mode !== 'persen') return;
       const n = Math.min(100, Math.max(0, parseFloat(nilaiBaru) || 0));
+      const lama = Number(bahan.persenSisa ?? 100);
+      if (Math.abs(n - lama) < 0.01) return;
+
+      const persenTerpakai = Math.max(0, lama - n);
+      const nilaiModal = Math.round((Number(bahan.totalModal) || 0) * persenTerpakai / 100);
+
       bahan.persenSisa = n;
+
+      if (persenTerpakai > 0) {
+        if (!Array.isArray(state.logPersen)) state.logPersen = [];
+        state.logPersen.unshift({
+          id: 'LOG-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          tanggal: getTodayYMD(),
+          bahanId: bahan.id,
+          namaBahan: bahan.nama,
+          persenSebelum: lama,
+          persenSesudah: n,
+          nilaiModal: nilaiModal
+        });
+      }
+
       simpanState();
       simpanAntreanSync('updatePersenSisa', { bahanId, persenSisa: n });
       renderSemua();
@@ -1152,8 +1185,25 @@
         state.riwayatBelanja = state.riwayatBelanja.filter(r => r.id !== id);
         const stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
         if (stok) {
-          stok.totalModal = Math.max(0, stok.totalModal - item.modal);
-          if (item.mode === 'porsi') stok.sisaPorsi = Math.max(0, stok.sisaPorsi - item.porsiAwal);
+          const sisaBelanja = state.riwayatBelanja.filter(r =>
+            r.nama.toLowerCase() === item.nama.toLowerCase() && r.mode === item.mode
+          );
+
+          if (item.mode === 'porsi') {
+            stok.totalModal = Math.max(0, stok.totalModal - item.modal);
+            stok.sisaPorsi = Math.max(0, stok.sisaPorsi - item.porsiAwal);
+          } else {
+            const totalBaru = sisaBelanja.reduce((a, r) => a + (Number(r.modal) || 0), 0);
+            const persenBaru = totalBaru > 0
+              ? Math.min(100, Math.max(0, sisaBelanja.reduce((a, r) => a + ((Number(r.modal) || 0) * (r.persenSisaAwal ?? 100)), 0) / totalBaru))
+              : 100;
+            stok.totalModal = totalBaru;
+            stok.persenSisa = persenBaru;
+          }
+
+          if (stok.totalModal <= 0) {
+            state.bahanStok = state.bahanStok.filter(b => b.id !== stok.id);
+          }
         }
         simpanState();
         simpanAntreanSync('hapusBelanja', { id });
@@ -1188,6 +1238,11 @@
     function getTotalTerpakaiPorsiBahan(bahanId) {
       let terpakai = 0;
       state.penjualanList.forEach(j => {
+        if (Array.isArray(j.bahanTerpakai)) {
+          const item = j.bahanTerpakai.find(b => b.bahanId === bahanId);
+          if (item) terpakai += (parseInt(item.qty, 10) || 0);
+          return;
+        }
         const menu = state.menuList.find(m => m.id === j.menuId || m.nama === j.namaMenu);
         if (menu && Array.isArray(menu.resep)) {
           const itemResep = menu.resep.find(r => r.bahanId === bahanId);
@@ -1310,22 +1365,45 @@
       const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       const menu = state.menuList.find(m => m.id === menuId);
       if (!menu) { showToast('Tambahkan & pilih menu terlebih dahulu.', 'error'); return; }
-      for (const r of menu.resep) {
-        const butuh = (parseInt(r.takaran, 10) || 0) * qty;
-        if (butuh <= 0) continue;
-        const bahan = state.bahanStok.find(b => b.id === r.bahanId);
+
+      // Agregasi kebutuhan per bahan (tangani duplikat bahanId di resep — bug #13)
+      const kebutuhan = {};
+      (menu.resep || []).forEach(r => {
+        const t = parseInt(r.takaran, 10) || 0;
+        if (t > 0) kebutuhan[r.bahanId] = (kebutuhan[r.bahanId] || 0) + t * qty;
+      });
+
+      for (const bahanId of Object.keys(kebutuhan)) {
+        const butuh = kebutuhan[bahanId];
+        const bahan = state.bahanStok.find(b => b.id === bahanId && b.mode === 'porsi');
         if (!bahan || bahan.sisaPorsi < butuh) {
           showToast(`Stok ${bahan ? bahan.nama : 'bahan'} tidak cukup untuk ${qty} porsi ${menu.nama}.`, 'error');
           return;
         }
       }
-      menu.resep.forEach(r => {
-        const butuh = (parseInt(r.takaran, 10) || 0) * qty;
-        const bahan = state.bahanStok.find(b => b.id === r.bahanId);
-        if (bahan && butuh > 0) bahan.sisaPorsi -= butuh;
+
+      // ⚠️ Hitung modal SEBELUM stok dikurangi (bug #1)
+      const modalPerPorsi = hitungModalPerPorsiMenu(menu.resep);
+      const modalBahanTerpakai = modalPerPorsi * qty;
+      const bahanTerpakaiSnapshot = menu.resep.map(r => ({
+        bahanId: r.bahanId,
+        takaran: parseInt(r.takaran, 10) || 0,
+        qty: (parseInt(r.takaran, 10) || 0) * qty
+      }));
+
+      // Baru kurangi stok
+      Object.keys(kebutuhan).forEach(bahanId => {
+        const bahan = state.bahanStok.find(b => b.id === bahanId);
+        if (bahan) bahan.sisaPorsi -= kebutuhan[bahanId];
       });
-      const modalBahanTerpakai = hitungModalPerPorsiMenu(menu.resep) * qty;
-      state.penjualanList.unshift({ id: 'JUAL-' + Date.now(), tanggal, menuId: menu.id, namaMenu: menu.nama, qty, harga, modalBahanTerpakai, catatan });
+
+      state.penjualanList.unshift({
+        id: 'JUAL-' + Date.now(),
+        tanggal, menuId: menu.id, namaMenu: menu.nama,
+        qty, harga, modalBahanTerpakai, catatan,
+        bahanTerpakai: bahanTerpakaiSnapshot,
+        resepSnapshot: menu.resep.map(r => ({ ...r }))
+      });
       simpanState();
       simpanAntreanSync('penjualan', { menu: menu.nama, qty });
       document.getElementById('jualQtyInput').value = 1;
@@ -1339,13 +1417,20 @@
       const item = state.penjualanList.find(j => j.id === id);
       if (!item) return;
       bukaModalKonfirmasi('Hapus Transaksi Penjualan', `Hapus penjualan ${item.qty} porsi ${item.namaMenu} dan kembalikan stok bahannya?`, function() {
-        const menu = state.menuList.find(m => m.id === item.menuId || m.nama === item.namaMenu);
-        if (menu && Array.isArray(menu.resep)) {
-          menu.resep.forEach(r => {
-            const kembali = (parseInt(r.takaran, 10) || 0) * item.qty;
-            const bahan = state.bahanStok.find(b => b.id === r.bahanId);
-            if (bahan && kembali > 0) bahan.sisaPorsi += kembali;
+        if (Array.isArray(item.bahanTerpakai)) {
+          item.bahanTerpakai.forEach(b => {
+            const bahan = state.bahanStok.find(x => x.id === b.bahanId);
+            if (bahan) bahan.sisaPorsi += (parseInt(b.qty, 10) || 0);
           });
+        } else {
+          const menu = state.menuList.find(m => m.id === item.menuId || m.nama === item.namaMenu);
+          if (menu && Array.isArray(menu.resep)) {
+            menu.resep.forEach(r => {
+              const kembali = (parseInt(r.takaran, 10) || 0) * item.qty;
+              const bahan = state.bahanStok.find(b => b.id === r.bahanId);
+              if (bahan && kembali > 0) bahan.sisaPorsi += kembali;
+            });
+          }
         }
         state.penjualanList = state.penjualanList.filter(j => j.id !== id);
         simpanState();
@@ -1410,9 +1495,10 @@
       const jualPeriode = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
       const rekapMap = {};
       jualPeriode.forEach(j => {
-        if (!rekapMap[j.namaMenu]) rekapMap[j.namaMenu] = { nama: j.namaMenu, porsi: 0, omzet: 0 };
+        if (!rekapMap[j.namaMenu]) rekapMap[j.namaMenu] = { nama: j.namaMenu, porsi: 0, omzet: 0, harga: j.harga };
         rekapMap[j.namaMenu].porsi += j.qty;
         rekapMap[j.namaMenu].omzet += (j.qty * j.harga);
+        if (j.harga) rekapMap[j.namaMenu].harga = j.harga;
       });
       const listMenu = Object.values(rekapMap).sort((a, b) => b.porsi - a.porsi);
       const container = document.getElementById('rekapPerMenuList');
@@ -1424,7 +1510,7 @@
           <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
             <div>
               <div class="text-xs font-bold text-slate-800">${esc(item.nama)}</div>
-              <div class="text-[11px] text-slate-400">Omzet: ${formatRupiah(item.omzet)}</div>
+              <div class="text-[11px] text-slate-400">Harga: ${formatRupiah(item.harga)} &middot; Omzet: ${formatRupiah(item.omzet)}</div>
             </div>
             <div class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-extrabold">${item.porsi} porsi</div>
           </div>
@@ -1481,9 +1567,13 @@
       }
       tbody.innerHTML = rows.map(r => {
         const untungClass = r.untung >= 0 ? 'text-emerald-600' : 'text-rose-600';
-        const statusBadge = (r.omzet === 0 && r.modal === 0)
+        const statusBadge = (r.porsi === 0 && r.omzet === 0)
           ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Kosong</span>'
-          : (r.omzet >= r.modal ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">Balik Modal</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">Belum BEP</span>');
+          : (r.omzet > r.modal
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">Untung</span>'
+              : (r.omzet < r.modal
+                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">Rugi</span>'
+                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600">Impas</span>'));
         return `
           <tr class="hover:bg-slate-50">
             <td class="px-3 py-2 font-bold text-slate-700 whitespace-nowrap">${esc(r.label)}</td>
@@ -1500,8 +1590,9 @@
     function hitungBarisRekapTambahan(label, jList, mList) {
       const porsi = jList.reduce((acc, j) => acc + j.qty, 0);
       const omzet = jList.reduce((acc, j) => acc + (j.qty * j.harga), 0);
-      // Modal disini mengambil dari nilai modalBahanTerpakai + nilaiModal dari bahan basi/sendiri
-      const modal = jList.reduce((acc, j) => acc + (j.modalBahanTerpakai || 0), 0) + mList.reduce((acc, m) => acc + (m.nilaiModal || 0), 0);
+      // Spec §6: kolom Modal tabel harian HANYA modal bahan terjual.
+      // Basi, konsumsi sendiri, dan persen masuk ke KPI "Modal Keluar Terpakai", bukan tabel ini.
+      const modal = jList.reduce((acc, j) => acc + (j.modalBahanTerpakai || 0), 0);
       return { label, porsi, omzet, modal, untung: omzet - modal };
     }
 
@@ -1517,14 +1608,21 @@
       const modalSendiri = keluarPeriode.filter(k => k.status === 'Dimakan Sendiri').reduce((acc, k) => acc + k.nilaiModal, 0);
 
       let modalPersen = 0;
-      const bahanPersen = state.bahanStok.filter(b => b.mode === 'persen');
-      const hitungModalPersenBahan = b => Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100);
-      if (periodeAktif === 'semua') {
-        modalPersen = bahanPersen.reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
+      const logPersenList = Array.isArray(state.logPersen) ? state.logPersen : [];
+      if (logPersenList.length > 0) {
+        const logPeriode = logPersenList.filter(l => inPeriode(l.tanggal, rentang));
+        modalPersen = logPeriode.reduce((acc, l) => acc + (Number(l.nilaiModal) || 0), 0);
       } else {
-        const namaPersenDiPeriode = new Set(belanjaPeriode.filter(b => b.mode === 'persen').map(b => b.nama.toLowerCase()));
-        modalPersen = bahanPersen.filter(b => namaPersenDiPeriode.has(b.nama.toLowerCase()) || (100 - (Number(b.persenSisa) || 0)) > 0)
-          .reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
+        const bahanPersen = state.bahanStok.filter(b => b.mode === 'persen');
+        const hitungModalPersenBahan = b => Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100);
+        if (periodeAktif === 'semua') {
+          modalPersen = bahanPersen.reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
+        } else {
+          const namaPersenDiPeriode = new Set(belanjaPeriode.filter(b => b.mode === 'persen').map(b => b.nama.toLowerCase()));
+          modalPersen = bahanPersen
+            .filter(b => namaPersenDiPeriode.has(b.nama.toLowerCase()))
+            .reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
+        }
       }
 
       const totalModalKeluar = modalTerjual + modalBasi + modalSendiri + modalPersen;
@@ -1603,7 +1701,7 @@
                   ? `<div class="flex flex-col items-center gap-0.5">
                       <div class="flex items-center gap-1.5 w-full">
                         <span class="text-[10px] font-bold text-slate-500 w-8 text-right">0%</span>
-                        <input type="range" min="0" max="100" step="1" value="${persenSisa}" oninput="updatePersenSisa('${b.id}', this.value)" onchange="updatePersenSisa('${b.id}', this.value)" class="w-20">
+                        <input type="range" min="0" max="100" step="1" value="${persenSisa}" onchange="updatePersenSisa('${b.id}', this.value)" class="w-20">
                         <span class="text-[10px] font-bold text-slate-500 w-8">100%</span>
                       </div>
                       <span class="text-xs font-extrabold text-amber-800">Sisa: ${persenSisa}%</span>
@@ -1790,8 +1888,8 @@
       const modalTerjual = jualPeriode.reduce((acc, j) => acc + (j.modalBahanTerpakai || 0), 0);
       const modalBasi = keluarPeriode.filter(k => k.status === 'Basi').reduce((acc, k) => acc + k.nilaiModal, 0);
       const modalSendiri = keluarPeriode.filter(k => k.status === 'Dimakan Sendiri').reduce((acc, k) => acc + k.nilaiModal, 0);
-      const modalPersen = state.bahanStok.filter(b => b.mode === 'persen')
-        .reduce((acc, b) => acc + Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100), 0);
+      const logPersenPeriode = (state.logPersen || []).filter(l => inPeriode(l.tanggal, rentang));
+      const modalPersen = logPersenPeriode.reduce((acc, l) => acc + (Number(l.nilaiModal) || 0), 0);
       const totalModalKeluar = modalTerjual + modalBasi + modalSendiri + modalPersen;
 
       const lines = [
@@ -1805,11 +1903,11 @@
         ['Keuntungan Bersih', omzet - totalModalKeluar],
         [],
         ['RIWAYAT BELANJA BAHAN'],
-        ['Tanggal', 'Nama Bahan', 'Kemasan', 'Mode', 'Porsi / % Sisa Awal', 'Modal'],
+        ['Tanggal', 'Nama Bahan', 'Kemasan', 'Kategori', 'Mode', 'Porsi / % Sisa Awal', 'Modal'],
         ...belanjaPeriode.map(b => [b.tanggal, `"${(b.nama || '').replace(/"/g, '""')}"`, `"${(b.kemasan || '').replace(/"/g, '""')}"`, `"${(b.kategori || '').replace(/"/g, '""')}"`, b.mode, b.mode === 'persen' ? `${b.persenSisaAwal ?? 100}% sisa` : b.porsiAwal, b.modal]),
         [],
         ['RIWAYAT PENJUALAN'],
-        ['Tanggal', 'Menu', 'Porsi', 'Harga', 'Omzet', 'Modal Bahan'],
+        ['Tanggal', 'Menu', 'Porsi', 'Harga', 'Omzet', 'Modal Bahan', 'Catatan'],
         ...jualPeriode.map(j => [j.tanggal, `"${(j.namaMenu || '').replace(/"/g, '""')}"`, j.qty, j.harga, j.qty * j.harga, j.modalBahanTerpakai || 0, `"${(j.catatan || '-').replace(/"/g, '""')}"`]),
         [],
         ['RIWAYAT BASI / DIMAKAN SENDIRI'],
@@ -1831,14 +1929,19 @@
     }
 
     function konfirmasiKosongkanSemua() {
-      bukaModalKonfirmasi('Kosongkan Semua Data', 'Hapus seluruh stok bahan, menu, transaksi, dan referensi TMP?', function() {
+      bukaModalKonfirmasi('Kosongkan Semua Data', 'Hapus seluruh stok bahan, menu, transaksi, dan referensi TMP? Jika sync aktif, Spreadsheet juga akan dikosongkan.', function() {
         state = getStateKosong();
         simpanState();
         syncQueue = [];
         try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
         updateStatusSyncUI();
         renderSemua();
-        showToast('Semua data dikosongkan.');
+        if (syncConfig.webAppUrl && navigator.onLine) {
+          showToast('Data lokal dikosongkan, sync ke Spreadsheet...');
+          jalankanSyncOtomatis(false);
+        } else {
+          showToast('Semua data lokal dikosongkan.');
+        }
       });
     }
 
