@@ -855,10 +855,10 @@
       showToast('Mengecek Token...');
 
       // KIRIM HANYA TOKEN. Karena tidak ada 'state', doPost Anda tidak akan menimpa data.
-      fetch(DEFAULT_WEBAPP_URL, {
+      fetch(GAS_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ token: tokenInput }) 
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // <-- Kunci perbaikannya di sini
+        body: JSON.stringify({ token: tokenInput })
       })
       .then(resp => {
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
