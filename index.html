@@ -854,10 +854,11 @@
       tutupModalSync();
       showToast('Mengecek Token...');
 
-      // KIRIM HANYA TOKEN. Karena tidak ada 'state', doPost Anda tidak akan menimpa data.
-      fetch(GAS_URL, {
+      // MENGGUNAKAN DEFAULT_WEBAPP_URL (Variabel asli di kode Anda)
+      // Hanya mengirim token (tanpa state) agar data di Sheet tidak terhapus.
+      fetch(DEFAULT_WEBAPP_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // <-- Kunci perbaikannya di sini
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ token: tokenInput })
       })
       .then(resp => {
@@ -875,7 +876,9 @@
         
         updateStatusSyncUI();
         showToast('Berhasil tersambung ke Spreadsheet!');
-        tarikDataDariSheet(false);
+        
+        // Tarik data terbaru dari Spreadsheet ke HP
+        tarikDataDariSheet(false); 
       })
       .catch((err) => {
         console.error("Sync Error:", err);
