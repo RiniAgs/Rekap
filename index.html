@@ -1314,10 +1314,12 @@
       if (!nama || modal <= 0) { showToast('Isi nama bahan dan modal belanja dengan benar.', 'error'); return; }
 
       const nowIso = new Date().toISOString();
-      state.riwayatBelanja.unshift({ id: 'BEL-' + Date.now(), tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori, updatedAt: nowIso });
+      const newBatchId = 'BAT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      
+      state.riwayatBelanja.unshift({ id: 'BEL-' + Date.now(), batchId: newBatchId, tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori, updatedAt: nowIso });
 
       const newBatch = {
-        batchId: 'BAT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        batchId: newBatchId,
         tanggalBeli: tanggal,
         modal: modal,
         porsiAwal: mode === 'porsi' ? porsiAwal : 0,
@@ -1394,14 +1396,13 @@
       const bahan = state.bahanStok.find(b => b.id === bahanId);
       if (!bahan) return;
 
-      // Safety check: bahan masih dipakai menu?
+      // Cek apakah bahan dipakai menu (hanya untuk peringatan)
       const menuPakai = state.menuList.filter(m =>
         Array.isArray(m.resep) && m.resep.some(r => r.bahanId === bahanId)
       );
-      if (menuPakai.length > 0) {
-        showToast(`Tidak bisa hapus: bahan masih dipakai di menu "${menuPakai.map(m => m.nama).join(', ')}". Hapus dari resep menu dulu.`, 'error');
-        return;
-      }
+      const pesanMenu = menuPakai.length > 0
+        ? `\n\n⚠️ Perhatian: Bahan ini saat ini terdaftar di dalam resep menu "${menuPakai.map(m => m.nama).join(', ')}". Jika dihapus, menu tersebut akan kehilangan bahan ini sampai Anda belanja bahan dengan nama yang sama lagi.`
+        : '';
 
       // Safety check: masih ada sisa stok?
       const sisa = bahan.mode === 'porsi'
@@ -1409,15 +1410,14 @@
         : (Number(bahan.persenSisa) || 0);
       const masihAdaSisa = bahan.mode === 'porsi' ? sisa > 0 : sisa > 0;
 
-      const pesanTambah = masihAdaSisa
+      const pesanSisa = masihAdaSisa
         ? ` Bahan masih memiliki sisa ${bahan.mode === 'porsi' ? sisa + ' porsi' : sisa + '%'}.`
         : '';
 
       bukaModalKonfirmasi(
         'Hapus Stok Bahan',
-        `Hapus bahan "${bahan.nama}" dari tabel stok?${pesanTambah} Catatan riwayat belanja TIDAK ikut terhapus.`,
+        `Hapus bahan "${bahan.nama}" dari tabel stok?${pesanSisa} Catatan riwayat belanja TIDAK ikut terhapus.${pesanMenu}`,
         function() {
-          // Hapus riwayat belanja terkait? Tidak — biarkan user putuskan via tabel riwayat
           trashBin.push({ sheetKey: 'bahanStok', data: bahan, deletedAt: new Date().toISOString() });
           simpanTrash();
           state.bahanStok = state.bahanStok.filter(b => b.id !== bahanId);
@@ -1427,6 +1427,70 @@
           showToast(`Bahan "${bahan.nama}" dihapus dari stok.`);
         }
       );
+    }
+
+    function editPorsiBelanja(id) {
+      const item = state.riwayatBelanja.find(r => r.id === id);
+      if (!item) return;
+
+      const labelPorsi = item.mode === 'persen' ? 'Sisa Awal (%)' : 'Jumlah Porsi';
+      const nilaiSekarang = item.mode === 'persen' ? (item.persenSisaAwal ?? 100) : item.porsiAwal;
+      
+      const inputBaru = prompt(`Edit ${labelPorsi} untuk "${item.nama}":\n(Ketik angka saja)`, nilaiSekarang);
+      
+      if (inputBaru === null) return; // User klik Batal
+      const nilaiBaru = parseFloat(inputBaru);
+      if (isNaN(nilaiBaru) || nilaiBaru <= 0) {
+        showToast('Masukkan angka yang valid dan lebih dari 0.', 'error');
+        return;
+      }
+
+      // Cari stok dan batch terkait
+      const stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
+      if (!stok) return;
+
+      let batch = null;
+      if (item.batchId && Array.isArray(stok.batches)) {
+        batch = stok.batches.find(b => b.batchId === item.batchId);
+      }
+      // Fallback untuk data lama yang belum punya batchId
+      if (!batch && Array.isArray(stok.batches)) {
+        batch = stok.batches.find(b =>
+          Number(b.modal) === Number(item.modal) &&
+          Number(b.porsiAwal) === Number(item.porsiAwal) &&
+          Number(b.persenSisaAwal) === Number(item.persenSisaAwal)
+        );
+      }
+
+      if (batch) {
+        if (item.mode === 'porsi') {
+          const selisih = nilaiBaru - batch.porsiAwal;
+          batch.porsiAwal = nilaiBaru;
+          batch.sisaPorsi = Math.max(0, batch.sisaPorsi + selisih);
+          item.porsiAwal = nilaiBaru;
+        } else {
+          batch.persenSisaAwal = nilaiBaru;
+          batch.persenSisa = Math.min(nilaiBaru, batch.persenSisa);
+          item.persenSisaAwal = nilaiBaru;
+        }
+        batch.updatedAt = new Date().toISOString();
+
+        // Hitung ulang total agregat di stok bahan
+        stok.sisaPorsi = stok.batches.reduce((s, b) => s + (Number(b.sisaPorsi) || 0), 0);
+        if (stok.mode === 'persen') {
+          const nilaiSisa = stok.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
+          stok.persenSisa = stok.totalModal > 0 ? Math.round(nilaiSisa / stok.totalModal * 10000) / 100 : 100;
+        }
+        stok.updatedAt = new Date().toISOString();
+        item.updatedAt = new Date().toISOString();
+
+        simpanState();
+        simpanAntreanSync('editPorsiBelanja', { id, nilaiBaru });
+        renderSemua();
+        showToast(`Porsi "${item.nama}" berhasil diubah menjadi ${nilaiBaru}${item.mode === 'persen' ? '%' : ' porsi'}.`);
+      } else {
+        showToast('Gagal mengedit: Batch data tidak ditemukan.', 'error');
+      }
     }
 
     function hapusRiwayatBelanja(id) {
@@ -2299,7 +2363,8 @@
             <td data-label="Mode" class="px-3.5 py-2 text-center">${r.mode === 'persen' ? 'Persen' : 'Porsi'}</td>
             <td data-label="Porsi Awal" class="px-3.5 py-2 text-center font-bold">${r.mode === 'persen' ? ((r.persenSisaAwal ?? 100) + '% sisa') : (r.porsiAwal + ' porsi')}</td>
             <td data-label="Harga Beli" class="px-3.5 py-2 text-right font-extrabold text-amber-700">${formatRupiah(r.modal)}</td>
-            <td data-label="Hapus" class="px-3.5 py-2 text-center">
+            <td data-label="Aksi" class="px-3.5 py-2 text-center flex items-center justify-center gap-1">
+              <button type="button" onclick="editPorsiBelanja('${r.id}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
               <button type="button" onclick="hapusRiwayatBelanja('${r.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
             </td>
           </tr>
