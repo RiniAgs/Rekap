@@ -145,7 +145,20 @@
   <main class="max-w-7xl mx-auto px-4 py-5">
 
     <!-- ================= HALAMAN BERANDA ================= -->
-    <section id="page-beranda" class="page-section active">
+          <!-- Filter Periode Beranda -->
+      <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm mb-4">
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">Periode:</span>
+          <button type="button" id="periodeBtn_beranda_harian" onclick="setPeriode('harian')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition whitespace-nowrap">📅 Harian</button>
+          <button type="button" id="periodeBtn_beranda_mingguan" onclick="setPeriode('mingguan')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">📆 Mingguan</button>
+          <button type="button" id="periodeBtn_beranda_bulanan" onclick="setPeriode('bulanan')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">🗓️ Bulanan</button>
+          <button type="button" id="periodeBtn_beranda_semua" onclick="setPeriode('semua')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">📊 Semua</button>
+        </div>
+        <div id="wrapTanggalAcuanBeranda" class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
+           <span class="text-[11px] font-bold text-slate-600">Tgl Acuan:</span>
+           <input type="date" id="tanggalAcuanBeranda" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+        </div>
+      </div>
       
       <!-- KPI Grid (LENGKAP DENGAN ID JS LAMA) -->
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 mb-4">
@@ -649,6 +662,23 @@
       </div>
     </div>
 
+    <!-- Modal Edit Porsi -->
+    <div id="modalEditPorsi" class="modal-sheet hidden">
+      <div class="modal-sheet-content">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900" id="judulEditPorsi">Edit Porsi</h2>
+          <button type="button" onclick="tutupModalSheet('modalEditPorsi')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-2" id="labelEditPorsi">Jumlah Porsi / Persen</label>
+            <input type="number" id="inputEditPorsi" step="0.1" class="w-full px-3 py-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <button type="button" onclick="simpanEditPorsi()" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Perubahan</button>
+        </div>
+      </div>
+    </div>
+
   </main>
 
   <!-- BOTTOM NAVIGATION -->
@@ -993,27 +1023,54 @@
 
     function setPeriode(periode) {
       periodeAktif = periode;
+      
       ['harian', 'mingguan', 'bulanan', 'rentang', 'semua'].forEach(p => {
-        const btn = document.getElementById('periodeBtn_' + p);
-        if (!btn) return;
-        btn.className = (p === periode)
-          ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition'
-          : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+        // Update tombol di Beranda
+        const btnBeranda = document.getElementById('periodeBtn_beranda_' + p);
+        if (btnBeranda) {
+          btnBeranda.className = (p === periode)
+            ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition whitespace-nowrap'
+            : 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap';
+        }
+        // Update tombol di Laporan
+        const btnLaporan = document.getElementById('periodeBtn_' + p);
+        if (btnLaporan) {
+          btnLaporan.className = (p === periode)
+            ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition'
+            : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+        }
       });
+
       const wrapAcuan = document.getElementById('wrapTanggalAcuan');
       const wrapRentang = document.getElementById('wrapRentangTanggal');
+      const wrapAcuanBeranda = document.getElementById('wrapTanggalAcuanBeranda');
+
       if (periode === 'rentang') {
         if (wrapAcuan) wrapAcuan.classList.add('hidden');
+        if (wrapAcuanBeranda) wrapAcuanBeranda.classList.add('hidden');
         if (wrapRentang) { wrapRentang.classList.remove('hidden'); wrapRentang.classList.add('flex'); }
       } else {
         if (wrapAcuan) wrapAcuan.classList.remove('hidden');
+        if (wrapAcuanBeranda) wrapAcuanBeranda.classList.remove('hidden');
         if (wrapRentang) { wrapRentang.classList.add('hidden'); wrapRentang.classList.remove('flex'); }
       }
       renderSemua();
     }
 
     function onUbahTanggalAcuan() {
-      const tgl = document.getElementById('tanggalAcuan').value;
+      const tglBeranda = document.getElementById('tanggalAcuanBeranda');
+      const tglLaporan = document.getElementById('tanggalAcuan');
+      
+      let tgl = '';
+      // Cek dari mana user mengubah tanggalnya (Beranda atau Laporan)
+      if (document.activeElement && document.activeElement.id === 'tanggalAcuanBeranda') {
+        tgl = tglBeranda.value;
+        if (tglLaporan) tglLaporan.value = tgl;
+      } else {
+        tgl = tglLaporan ? tglLaporan.value : '';
+        if (tglBeranda) tglBeranda.value = tgl;
+      }
+
       if (tgl) {
         document.getElementById('belTanggal').value = tgl;
         document.getElementById('jualTanggalInput').value = tgl;
@@ -1641,35 +1698,41 @@
       );
     }
 
+    let editingRiwayatId = null;
+    
     function editPorsiBelanja(id) {
       const item = state.riwayatBelanja.find(r => r.id === id);
       if (!item) return;
 
+      editingRiwayatId = id;
       const labelPorsi = item.mode === 'persen' ? 'Sisa Awal (%)' : 'Jumlah Porsi';
       const nilaiSekarang = item.mode === 'persen' ? (item.persenSisaAwal ?? 100) : item.porsiAwal;
+
+      document.getElementById('judulEditPorsi').textContent = `Edit ${labelPorsi}`;
+      document.getElementById('labelEditPorsi').textContent = `Nilai untuk "${item.nama}"`;
+      document.getElementById('inputEditPorsi').value = nilaiSekarang;
       
-      const inputBaru = prompt(`Edit ${labelPorsi} untuk "${item.nama}":\n(Ketik angka saja)`, nilaiSekarang);
-      
-      if (inputBaru === null) return; // User klik Batal
-      const nilaiBaru = parseFloat(inputBaru);
+      bukaModalSheet('modalEditPorsi');
+    }
+
+    function simpanEditPorsi() {
+      if (!editingRiwayatId) return;
+      const nilaiBaru = parseFloat(document.getElementById('inputEditPorsi').value);
       if (isNaN(nilaiBaru) || nilaiBaru <= 0) {
         showToast('Masukkan angka yang valid dan lebih dari 0.', 'error');
         return;
       }
 
-      // Cari stok dan batch terkait
+      const item = state.riwayatBelanja.find(r => r.id === editingRiwayatId);
+      if (!item) return;
+
       const stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
       if (!stok) return;
 
       let batch = null;
       if (Array.isArray(stok.batches)) {
-        // 1. Cari berdasarkan ID Riwayat (Sangat Akurat)
         batch = stok.batches.find(b => b.riwayatId === item.id);
-        
-        // 2. Fallback jika data lama belum punya riwayatId
-        if (!batch) {
-          batch = stok.batches.find(b => Number(b.modal) === Number(item.modal) && String(b.tanggalBeli) === String(item.tanggal));
-        }
+        if (!batch) batch = stok.batches.find(b => Number(b.modal) === Number(item.modal) && String(b.tanggalBeli) === String(item.tanggal));
       }
 
       if (batch) {
@@ -1685,7 +1748,6 @@
         }
         batch.updatedAt = new Date().toISOString();
 
-        // Hitung ulang total agregat di stok bahan
         stok.sisaPorsi = stok.batches.reduce((s, b) => s + (Number(b.sisaPorsi) || 0), 0);
         if (stok.mode === 'persen') {
           const nilaiSisa = stok.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
@@ -1695,9 +1757,10 @@
         item.updatedAt = new Date().toISOString();
 
         simpanState();
-        simpanAntreanSync('editPorsiBelanja', { id, nilaiBaru });
+        simpanAntreanSync('editPorsiBelanja', { id: item.id, nilaiBaru: nilaiBaru });
         renderSemua();
-        showToast(`Porsi "${item.nama}" berhasil diubah menjadi ${nilaiBaru}${item.mode === 'persen' ? '%' : ' porsi'}.`);
+        tutupModalSheet('modalEditPorsi');
+        showToast(`Data "${item.nama}" diubah menjadi ${nilaiBaru}${item.mode === 'persen' ? '%' : ' porsi'}.`);
       } else {
         showToast('Gagal mengedit: Batch data tidak ditemukan.', 'error');
       }
@@ -3113,7 +3176,7 @@
       setupModeAplikasiPWA();
       
       const today = getTodayYMD();
-      ['tanggalAcuan', 'tglDariInput', 'tglSampaiInput', 'belTanggal', 'jualTanggalInput', 'keluarTanggalInput'].forEach(id => {
+      ['tanggalAcuan', 'tanggalAcuanBeranda', 'tglDariInput', 'tglSampaiInput', 'belTanggal', 'jualTanggalInput', 'keluarTanggalInput'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = today;
       });
