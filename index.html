@@ -1318,12 +1318,13 @@
       if (!nama || modal <= 0) { showToast('Isi nama bahan dan modal belanja dengan benar.', 'error'); return; }
 
       const nowIso = new Date().toISOString();
-      const newBatchId = 'BAT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const newRiwayatId = 'BEL-' + Date.now();
       
-      state.riwayatBelanja.unshift({ id: 'BEL-' + Date.now(), batchId: newBatchId, tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori, updatedAt: nowIso });
+      state.riwayatBelanja.unshift({ id: newRiwayatId, tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori, updatedAt: nowIso });
 
       const newBatch = {
-        batchId: newBatchId,
+        batchId: 'BAT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        riwayatId: newRiwayatId, // MENGHUBUNGKAN DENGAN ID RIWAYAT
         tanggalBeli: tanggal,
         modal: modal,
         porsiAwal: mode === 'porsi' ? porsiAwal : 0,
@@ -1454,15 +1455,14 @@
       if (!stok) return;
 
       let batch = null;
-      if (item.batchId && Array.isArray(stok.batches)) {
-        batch = stok.batches.find(b => b.batchId === item.batchId);
-      }
-      // Fallback yang lebih kuat: Cari berdasarkan Modal & Tanggal Beli
-      if (!batch && Array.isArray(stok.batches)) {
-        batch = stok.batches.find(b =>
-          Number(b.modal) === Number(item.modal) &&
-          String(b.tanggalBeli) === String(item.tanggal)
-        );
+      if (Array.isArray(stok.batches)) {
+        // 1. Cari berdasarkan ID Riwayat (Sangat Akurat)
+        batch = stok.batches.find(b => b.riwayatId === item.id);
+        
+        // 2. Fallback jika data lama belum punya riwayatId
+        if (!batch) {
+          batch = stok.batches.find(b => Number(b.modal) === Number(item.modal) && String(b.tanggalBeli) === String(item.tanggal));
+        }
       }
 
       if (batch) {
@@ -1508,10 +1508,9 @@
           state.riwayatBelanja = state.riwayatBelanja.filter(r => r.id !== id);
           const stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === item.mode);
           if (stok && Array.isArray(stok.batches)) {
-            const idx = stok.batches.findIndex(b =>
-              Number(b.modal) === Number(item.modal) &&
-              Number(b.porsiAwal) === Number(item.porsiAwal) &&
-              Number(b.persenSisaAwal) === Number(item.persenSisaAwal)
+            const idx = stok.batches.findIndex(b => 
+              b.riwayatId === item.id || 
+              (Number(b.modal) === Number(item.modal) && Number(b.porsiAwal) === Number(item.porsiAwal) && Number(b.persenSisaAwal) === Number(item.persenSisaAwal))
             );
             if (idx >= 0) stok.batches.splice(idx, 1);
             const nowIso = new Date().toISOString();
@@ -1692,11 +1691,18 @@
       updateEstimasiKapasitasForm();
       document.getElementById('btnSimpanMenu').textContent = '🔄 Update Menu';
       document.getElementById('btnBatalEditMenu').classList.remove('hidden');
-      document.getElementById('menuNamaInput').focus();
       
-      // Scroll ke atas tanpa animasi yang berlebihan
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast(`Mode Edit aktif. Silakan ubah form di atas, lalu klik "Update Menu".`);
+      // Scroll tepat ke form (tidak perlu ke paling atas halaman)
+      const formMenu = document.getElementById('formMenuOtomatis');
+      if (formMenu) {
+        formMenu.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      setTimeout(() => {
+        document.getElementById('menuNamaInput').focus();
+      }, 300);
+      
+      showToast(`Mode Edit aktif. Silakan ubah form, lalu klik "Update Menu".`);
     }
 
     function batalEditMenu() {
