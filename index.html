@@ -397,7 +397,10 @@
             <span class="text-xs font-bold text-blue-900">Estimasi Kapasitas Menu:</span>
             <span class="text-sm font-extrabold text-blue-700" id="estimasiKapasitasForm">0 porsi</span>
           </div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Menu</button>
+          <div class="flex gap-2">
+            <button type="submit" id="btnSimpanMenu" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Menu</button>
+            <button type="button" id="btnBatalEditMenu" onclick="batalEditMenu()" class="hidden px-4 py-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-sm font-extrabold transition">Batal</button>
+          </div>
         </form>
       </div>
       <div class="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
@@ -609,6 +612,7 @@
     let deferredInstallPrompt = null;
     let localResetAt = 0;
     let filterPotensiAktif = 'estimasi';
+    let editMenuId = null; // Menyimpan ID menu yang sedang diedit
     let autoSyncTimer = null;
     let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
     let trashBin = [];
@@ -1662,6 +1666,46 @@
       document.getElementById('estimasiKapasitasForm').textContent = `${hitungKapasitasMenu(resep)} porsi`;
     }
 
+    function editMenu(id) {
+      const menu = state.menuList.find(m => m.id === id);
+      if (!menu) return;
+      
+      editMenuId = id;
+      document.getElementById('menuNamaInput').value = menu.nama;
+      document.getElementById('menuHargaInput').value = formatRibuanInput(menu.harga);
+      
+      renderFormResepMenu(); // Render ulang form kosong
+      
+      // Isi takaran yang sudah ada di resep
+      menu.resep.forEach(r => {
+        const inp = document.querySelector(`.resep-takaran-input[data-bahan-id="${r.bahanId}"]`);
+        if (inp) {
+          inp.value = r.takaran;
+        } else {
+          // Jika ID bahan berubah (misal karena dari TMP), cari lewat nama
+          const inputs = document.querySelectorAll('.resep-takaran-input');
+          for (let i of inputs) {
+            if (i.getAttribute('data-bahan-nama') === r.bahanNama) i.value = r.takaran;
+          }
+        }
+      });
+      
+      updateEstimasiKapasitasForm();
+      document.getElementById('btnSimpanMenu').textContent = '🔄 Update Menu';
+      document.getElementById('btnBatalEditMenu').classList.remove('hidden');
+      document.getElementById('menuNamaInput').focus();
+      window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll ke atas
+    }
+
+    function batalEditMenu() {
+      editMenuId = null;
+      document.getElementById('menuNamaInput').value = '';
+      document.getElementById('menuHargaInput').value = '';
+      renderFormResepMenu();
+      document.getElementById('btnSimpanMenu').textContent = '💾 Simpan Menu';
+      document.getElementById('btnBatalEditMenu').classList.add('hidden');
+    }
+
     function simpanMenuOtomatis(e) {
       e.preventDefault();
       const nama = document.getElementById('menuNamaInput').value.trim();
@@ -1669,14 +1713,31 @@
       const resep = ambilResepDariForm();
       if (!nama) return;
       if (resep.length === 0) { showToast('Atur minimal 1 bahan berporsi dengan takaran > 0.', 'error'); return; }
-      // Simpan menu (bahanId bisa berupa TMP-xxx jika belum ada stok)
-      state.menuList.push({ id: 'MN-' + Date.now(), nama, harga, resep, updatedAt: new Date().toISOString() });
+      
+      if (editMenuId) {
+        // Mode Edit
+        const menu = state.menuList.find(m => m.id === editMenuId);
+        if (menu) {
+          menu.nama = nama;
+          menu.harga = harga;
+          menu.resep = resep;
+          menu.updatedAt = new Date().toISOString();
+        }
+        editMenuId = null;
+        document.getElementById('btnSimpanMenu').textContent = '💾 Simpan Menu';
+        document.getElementById('btnBatalEditMenu').classList.add('hidden');
+        showToast(`Menu "${nama}" berhasil diupdate!`);
+      } else {
+        // Mode Tambah Baru
+        state.menuList.push({ id: 'MN-' + Date.now(), nama, harga, resep, updatedAt: new Date().toISOString() });
+        showToast(`Menu "${nama}" tersimpan & kapasitas otomatis dihitung!`);
+      }
+      
       simpanState();
       simpanAntreanSync('menu', { nama, harga });
       document.getElementById('menuNamaInput').value = '';
       document.getElementById('menuHargaInput').value = '';
       renderSemua();
-      showToast(`Menu "${nama}" tersimpan & kapasitas otomatis dihitung!`);
     }
 
     function hapusMenuOtomatis(id) {
@@ -2400,8 +2461,9 @@
               <div class="font-bold text-emerald-600">${formatRupiah(potensiLaba)}</div>
               <div class="text-[10px] text-slate-400">Omzet: ${formatRupiah(potensiOmzet)}</div>
             </td>
-            <td data-label="Hapus" class="px-3.5 py-2.5 text-center">
-              <button type="button" onclick="hapusMenuOtomatis('${m.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-[11px]">✕</button>
+            <td data-label="Hapus" class="px-3.5 py-2.5 text-center flex items-center justify-center gap-1">
+              <button type="button" onclick="editMenu('${m.id}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
+              <button type="button" onclick="hapusMenuOtomatis('${m.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
             </td>
           </tr>
         `;
