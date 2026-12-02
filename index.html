@@ -3220,38 +3220,37 @@
         const inp = document.getElementById('belNamaBahan');
         if (drop && inp && !drop.contains(e.target) && e.target !== inp) drop.classList.add('hidden');
       });
-      // Trik Deteksi Keyboard Muncul/Tertutup
-      document.addEventListener('focusin', function(e) {
-        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
-          const modal = e.target.closest('.modal-sheet');
-          if (modal && window.innerWidth <= 768) {
-            // Daftar modal panjang yang harus naik ke ATAS saat keyboard muncul
-            const modalPanjang = ['modalMenu', 'modalBelanja', 'modalBasi', 'modalJual'];
-            
-            if (modalPanjang.includes(modal.id)) {
-              modal.classList.add('keyboard-open'); // Naik ke atas
-            } else {
-              // Untuk modal pendek (seperti Edit Porsi), cukup scroll pelan ke tengah
-              setTimeout(() => {
-                e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }, 300);
-            }
-          }
-        }
-      });
+      // Trik Deteksi Keyboard dengan Visual Viewport (Paling Akurat di HP)
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function() {
+          // Hitung tinggi keyboard
+          const keyboardHeight = window.innerHeight - window.visualViewport.height;
+          const activeModal = document.querySelector('.modal-sheet:not(.hidden)');
+          
+          if (!activeModal) return;
 
-      document.addEventListener('focusout', function(e) {
-        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
-          const modal = e.target.closest('.modal-sheet');
-          if (modal) {
-            setTimeout(() => {
-              if (!modal.contains(document.activeElement)) {
-                modal.classList.remove('keyboard-open'); // Kembalikan ke bawah
-              }
-            }, 50);
+          // Daftar modal panjang yang harus melar ke atas layar
+          const modalPanjang = ['modalMenu', 'modalBelanja', 'modalBasi', 'modalJual'];
+
+          if (keyboardHeight > 100) { // Jika selisih layar > 100px, berarti keyboard terbuka
+            if (modalPanjang.includes(activeModal.id)) {
+              // Modal panjang: Naik ke atas layar
+              activeModal.classList.add('keyboard-open');
+              activeModal.style.paddingBottom = '0px'; // Reset
+            } else {
+              // Modal pendek (seperti Edit Porsi): Tetap di bawah, tapi didorong naik setinggi keyboard
+              activeModal.classList.remove('keyboard-open');
+              activeModal.style.alignItems = 'flex-end';
+              activeModal.style.paddingBottom = keyboardHeight + 'px'; 
+            }
+          } else {
+            // Jika keyboard tertutup, kembalikan posisi awal
+            activeModal.classList.remove('keyboard-open');
+            activeModal.style.alignItems = '';
+            activeModal.style.paddingBottom = '0px';
           }
-        }
-      });
+        });
+      }
       onUbahModeBelanja();
       updateLabelPersenSisaAwal();
       renderSemua();
