@@ -26,7 +26,7 @@
       .table-responsive thead { display: none; }
       .table-responsive tbody { display: block; }
       .table-responsive tr { display: block; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 12px; padding: 12px; background: #fff; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
-      .table-responsive td { display: flex; justify-content: space-between; align-items: center; border: none; padding: 6px 0 !important; border-bottom: 1px dashed #f1f5f9; text-align: right; }
+      .table-responsive td { display: flex; justify-content: space-between; align-items: center; border: none; padding: 4px 0 !important; border-bottom: 1px dashed #f1f5f9; text-align: right; font-size: 11px; }
       .table-responsive td:last-child { border-bottom: none; padding-top: 12px !important; justify-content: flex-end; }
       .table-responsive td::before { content: attr(data-label); font-weight: 800; color: #64748b; text-align: left; font-size: 10px; text-transform: uppercase; }
       /* Mematikan efek sticky di HP karena sudah jadi kartu */
@@ -1457,12 +1457,11 @@
       if (item.batchId && Array.isArray(stok.batches)) {
         batch = stok.batches.find(b => b.batchId === item.batchId);
       }
-      // Fallback untuk data lama yang belum punya batchId
+      // Fallback yang lebih kuat: Cari berdasarkan Modal & Tanggal Beli
       if (!batch && Array.isArray(stok.batches)) {
         batch = stok.batches.find(b =>
           Number(b.modal) === Number(item.modal) &&
-          Number(b.porsiAwal) === Number(item.porsiAwal) &&
-          Number(b.persenSisaAwal) === Number(item.persenSisaAwal)
+          String(b.tanggalBeli) === String(item.tanggal)
         );
       }
 
@@ -1694,7 +1693,10 @@
       document.getElementById('btnSimpanMenu').textContent = '🔄 Update Menu';
       document.getElementById('btnBatalEditMenu').classList.remove('hidden');
       document.getElementById('menuNamaInput').focus();
-      window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll ke atas
+      
+      // Scroll ke atas tanpa animasi yang berlebihan
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`Mode Edit aktif. Silakan ubah form di atas, lalu klik "Update Menu".`);
     }
 
     function batalEditMenu() {
