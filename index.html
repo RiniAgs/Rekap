@@ -228,7 +228,7 @@
       <div class="mb-6">
         <div class="flex items-center justify-between mb-3 px-1">
           <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">Aktivitas Terbaru</h2>
-          <button onclick="bukaHalaman('laporan')" class="text-[10px] font-bold text-blue-600 hover:underline">Lihat Semua ></button>
+          <button onclick="bukaModalSheet('modalSemuaAktivitas')" class="text-[10px] font-bold text-blue-600 hover:underline">Lihat Semua ></button>
         </div>
         <div id="listAktivitas" class="space-y-2">
           <!-- Akan diisi oleh JS -->
@@ -318,8 +318,16 @@
         <div class="lg:col-span-8 space-y-4">
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
             <div class="mb-3">
-              <h2 class="text-sm font-extrabold text-slate-900">📦 Stok Bahan Aktif</h2>
-              <p class="text-xs text-slate-500">Belanja ulang nama sama otomatis menambah stok; mode persen bisa digeser langsung di barisnya</p>
+              <h2 class="text-sm font-extrabold text-slate-900 mb-2">📦 Stok Bahan Aktif</h2>
+              <div class="flex gap-2">
+                <input type="text" id="cariStokInput" oninput="renderSemua()" placeholder="Cari nama bahan..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-500">
+                <select id="filterStokSelect" onchange="renderSemua()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50">
+                  <option value="semua">Semua Stok</option>
+                  <option value="kritis">Sisa < 10</option>
+                  <option value="menipis">Sisa < 20</option>
+                  <option value="habis">Habis (0)</option>
+                </select>
+              </div>
             </div>
             <div id="tbodyStokBahan" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
           </div>
@@ -377,8 +385,8 @@
       </div>
         <div class="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="mb-4">
-            <h2 class="text-sm font-extrabold text-slate-900">📋 Daftar Menu & Kapasitas Maksimal Otomatis</h2>
-            <p class="text-xs text-slate-500">Kapasitas dihitung otomatis dari sisa stok bahan berporsi pembentuk menu</p>
+            <h2 class="text-sm font-extrabold text-slate-900 mb-2">📋 Daftar Menu & Kapasitas Maksimal Otomatis</h2>
+            <input type="text" id="cariMenuInput" oninput="renderSemua()" placeholder="Cari nama menu atau bahan..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-500">
           </div>
           <div id="tbodyMenuOtomatis" class="space-y-3 max-h-[600px] overflow-y-auto pr-1"></div>
         </div>
@@ -630,6 +638,17 @@
       </div>
     </section>
 
+    <!-- Modal Semua Aktivitas -->
+    <div id="modalSemuaAktivitas" class="modal-sheet hidden">
+      <div class="modal-sheet-content">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">📋 Semua Aktivitas</h2>
+          <button type="button" onclick="tutupModalSheet('modalSemuaAktivitas')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div id="listSemuaAktivitas" class="space-y-3 pb-10"></div>
+      </div>
+    </div>
+
   </main>
 
   <!-- BOTTOM NAVIGATION -->
@@ -741,50 +760,71 @@
     // Fungsi untuk Render Aktivitas di Beranda
     function renderAktivitasTerbaru() {
       const container = document.getElementById('listAktivitas');
-      if (!container) return;
-
-      // Ambil data dari array yang sudah ada (penjualan, belanja, keluar)
+      const containerAll = document.getElementById('listSemuaAktivitas');
+      
       let activities = [];
       
-      state.penjualanList.slice(0, 5).forEach(j => {
+      state.penjualanList.slice(0, 20).forEach(j => {
         activities.push({ tipe: 'jual', tanggal: j.tanggal, waktu: j.id.split('-')[1] || '', icon: '🛒', color: 'bg-emerald-100 text-emerald-600', text: `Penjualan: ${j.namaMenu}`, sub: `${j.qty} porsi • ${formatRupiah(j.qty * j.harga)}` });
       });
       
-      state.riwayatBelanja.slice(0, 5).forEach(b => {
+      state.riwayatBelanja.slice(0, 20).forEach(b => {
         activities.push({ tipe: 'beli', tanggal: b.tanggal, waktu: b.id.split('-')[1] || '', icon: '📦', color: 'bg-blue-100 text-blue-600', text: `Belanja: ${b.nama}`, sub: `${formatRupiah(b.modal)}` });
       });
       
-      state.statusKeluarList.slice(0, 5).forEach(k => {
+      state.statusKeluarList.slice(0, 20).forEach(k => {
         activities.push({ tipe: 'keluar', tanggal: k.tanggal, waktu: k.id.split('-')[1] || '', icon: '⚠️', color: 'bg-amber-100 text-amber-600', text: `${k.status}: ${k.namaBahan}`, sub: `${k.qty} porsi` });
       });
 
-      // Urutkan berdasarkan tanggal & waktu (ID timestamp) terbaru
+      // Urutkan berdasarkan tanggal & waktu terbaru
       activities.sort((a, b) => {
         const timeA = a.tanggal + (a.waktu || '');
         const timeB = b.tanggal + (b.waktu || '');
         return timeB.localeCompare(timeA);
       });
 
-      // Ambil 5 teratas
-      const topActivities = activities.slice(0, 5);
+      const top5 = activities.slice(0, 5);
+      const top50 = activities.slice(0, 50);
 
-      if (topActivities.length === 0) {
-        container.innerHTML = '<div class="text-xs text-slate-400 text-center py-4">Belum ada aktivitas.</div>';
-        return;
+      // Render ke Beranda (5 teratas)
+      if (container) {
+        if (top5.length === 0) {
+          container.innerHTML = '<div class="text-xs text-slate-400 text-center py-4">Belum ada aktivitas.</div>';
+        } else {
+          container.innerHTML = top5.map(act => `
+            <div class="card-ui flex items-center gap-3 p-3">
+              <div class="w-10 h-10 rounded-full ${act.color} flex items-center justify-center text-lg shrink-0">
+                ${act.icon}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-bold text-slate-800 truncate">${esc(act.text)}</div>
+                <div class="text-[10px] text-slate-500">${esc(act.tanggal)} • ${esc(act.sub)}</div>
+              </div>
+            </div>
+          `).join('');
+        }
       }
 
-      container.innerHTML = topActivities.map(act => `
-        <div class="card-ui flex items-center gap-3 p-3">
-          <div class="w-10 h-10 rounded-full ${act.color} flex items-center justify-center text-lg shrink-0">
-            ${act.icon}
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="text-xs font-bold text-slate-800 truncate">${esc(act.text)}</div>
-            <div class="text-[10px] text-slate-500">${esc(act.tanggal)} • ${esc(act.sub)}</div>
-          </div>
-        </div>
-      `).join('');
+      // Render ke Modal "Lihat Semua" (50 teratas)
+      if (containerAll) {
+        if (top50.length === 0) {
+          containerAll.innerHTML = '<div class="text-xs text-slate-400 text-center py-4">Belum ada aktivitas.</div>';
+        } else {
+          containerAll.innerHTML = top50.map(act => `
+            <div class="bg-white border border-slate-100 rounded-xl p-3 flex items-center gap-3 shadow-sm">
+              <div class="w-10 h-10 rounded-full ${act.color} flex items-center justify-center text-lg shrink-0">
+                ${act.icon}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-bold text-slate-800">${esc(act.text)}</div>
+                <div class="text-[10px] text-slate-500">${esc(act.tanggal)} • ${esc(act.sub)}</div>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
     }
+
     function getStateKosong() {
       return {
         bahanStok: [],
@@ -2495,107 +2535,128 @@
 
     function renderStokDanRiwayatBelanja(rentang) {
       const containerStok = document.getElementById('tbodyStokBahan');
+      const kwStok = (document.getElementById('cariStokInput')?.value || '').toLowerCase();
+      const filterStok = document.getElementById('filterStokSelect')?.value || 'semua';
+
       if (containerStok) {
         if (state.bahanStok.length === 0) {
           containerStok.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada stok bahan. Tambahkan di form atas.</div>';
         } else {
-          containerStok.innerHTML = state.bahanStok.flatMap(b => {
-            const isPersen = b.mode === 'persen';
-            const batches = (Array.isArray(b.batches) && b.batches.length > 0)
-              ? b.batches
-              : [{ batchId: 'BAT-FALLBACK-' + b.id, tanggalBeli: '', modal: b.totalModal, porsiAwal: b.sisaPorsi, sisaPorsi: b.sisaPorsi, persenSisaAwal: b.persenSisa ?? 100, persenSisa: b.persenSisa ?? 100 }];
-            const sorted = [...batches].sort((x, y) => (x.tanggalBeli || '').localeCompare(y.tanggalBeli || ''));
-            const total = sorted.length;
+          const filteredStok = state.bahanStok.filter(b => {
+            // 1. Filter Pencarian
+            if (kwStok && !b.nama.toLowerCase().includes(kwStok) && !(b.kemasan || '').toLowerCase().includes(kwStok)) return false;
             
-            return sorted.map((batch, idx) => {
-              const labelBatch = total > 1
-                ? ` <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 ml-1">Batch ${idx + 1}/${total}</span>`
-                : '';
-              const tglLabel = batch.tanggalBeli ? `<div class="text-[10px] text-slate-400 mt-0.5">Beli: ${esc(batch.tanggalBeli)}</div>` : '';
+            // 2. Filter Status Stok
+            if (filterStok !== 'semua') {
+              let sisaVal = b.mode === 'persen' ? Number(b.persenSisa) : Number(b.sisaPorsi);
+              if (filterStok === 'kritis' && sisaVal >= 10) return false;
+              if (filterStok === 'menipis' && sisaVal >= 20) return false;
+              if (filterStok === 'habis' && sisaVal > 0) return false;
+            }
+            return true;
+          });
+
+          if (filteredStok.length === 0) {
+            containerStok.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Tidak ada bahan yang cocok dengan pencarian/filter.</div>';
+          } else {
+            containerStok.innerHTML = filteredStok.flatMap(b => {
+              const isPersen = b.mode === 'persen';
+              const batches = (Array.isArray(b.batches) && b.batches.length > 0)
+                ? b.batches
+                : [{ batchId: 'BAT-FALLBACK-' + b.id, tanggalBeli: '', modal: b.totalModal, porsiAwal: b.sisaPorsi, sisaPorsi: b.sisaPorsi, persenSisaAwal: b.persenSisa ?? 100, persenSisa: b.persenSisa ?? 100 }];
+              const sorted = [...batches].sort((x, y) => (x.tanggalBeli || '').localeCompare(y.tanggalBeli || ''));
+              const total = sorted.length;
               
-              if (isPersen) {
-                const ps = Math.min(100, Math.max(0, Number(batch.persenSisa ?? 100)));
-                const psa = Number(batch.persenSisaAwal ?? 100);
-                const nilaiTerpakai = Math.round(batch.modal * (psa - ps) / 100);
-                const nilaiSisa = Math.max(0, batch.modal - nilaiTerpakai);
-                const psLabel = Number(ps).toFixed(ps % 1 === 0 ? 0 : 1);
+              return sorted.map((batch, idx) => {
+                const labelBatch = total > 1
+                  ? ` <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 ml-1">Batch ${idx + 1}/${total}</span>`
+                  : '';
+                const tglLabel = batch.tanggalBeli ? `<div class="text-[10px] text-slate-400 mt-0.5">Beli: ${esc(batch.tanggalBeli)}</div>` : '';
                 
-                return `
-                  <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3">
-                    <div class="flex justify-between items-start mb-2">
-                      <div>
-                        <div class="font-bold text-slate-800 text-sm">${esc(b.nama)}${labelBatch}</div>
-                        ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
-                        ${tglLabel}
+                if (isPersen) {
+                  const ps = Math.min(100, Math.max(0, Number(batch.persenSisa ?? 100)));
+                  const psa = Number(batch.persenSisaAwal ?? 100);
+                  const nilaiTerpakai = Math.round(batch.modal * (psa - ps) / 100);
+                  const nilaiSisa = Math.max(0, batch.modal - nilaiTerpakai);
+                  const psLabel = Number(ps).toFixed(ps % 1 === 0 ? 0 : 1);
+                  
+                  return `
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3">
+                      <div class="flex justify-between items-start mb-2">
+                        <div>
+                          <div class="font-bold text-slate-800 text-sm">${esc(b.nama)}${labelBatch}</div>
+                          ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
+                          ${tglLabel}
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800">Persen (%)</span>
                       </div>
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800">Persen (%)</span>
-                    </div>
-                    
-                    <div class="flex justify-between items-center text-xs mb-2">
-                      <span class="text-slate-500">Modal Batch:</span>
-                      <span class="font-bold text-slate-800">${formatRupiah(batch.modal)}</span>
-                    </div>
-
-                    <div class="bg-slate-50 p-2 rounded-lg mb-2 border border-slate-100">
-                      <div class="flex items-center gap-2 mb-1">
-                        <span class="text-[10px] font-bold text-slate-500">0%</span>
-                        <input type="range" min="0" max="100" step="0.01" value="${ps}" oninput="updatePersenSisa('${b.id}', '${batch.batchId}', this.value)" onchange="updatePersenSisa('${b.id}', '${batch.batchId}', this.value)" class="w-full">
-                        <span class="text-[10px] font-bold text-slate-500">100%</span>
+                      
+                      <div class="flex justify-between items-center text-xs mb-2">
+                        <span class="text-slate-500">Modal Batch:</span>
+                        <span class="font-bold text-slate-800">${formatRupiah(batch.modal)}</span>
                       </div>
-                      <div class="text-center text-xs font-extrabold text-amber-800">Sisa: ${psLabel}%</div>
-                    </div>
-                    
-                    <div class="flex justify-between items-center text-[11px] border-t border-slate-100 pt-2">
-                      <div class="text-amber-700 font-bold">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
-                      <div class="text-indigo-600 font-semibold">Sisa Nilai: ${formatRupiah(nilaiSisa)}</div>
-                    </div>
 
-                    <div class="mt-2 text-right">
-                      ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>` : ''}
-                    </div>
-                  </div>
-                `;
-              } else {
-                const pAwal = parseInt(batch.porsiAwal, 10) || 0;
-                const sisa = parseInt(batch.sisaPorsi, 10) || 0;
-                const modalPerPorsi = pAwal > 0 ? batch.modal / pAwal : 0;
-                const nilaiTerpakai = Math.round(modalPerPorsi * (pAwal - sisa));
-                const nilaiSisa = Math.round(modalPerPorsi * sisa);
-                
-                return `
-                  <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3">
-                    <div class="flex justify-between items-start mb-2">
-                      <div>
-                        <div class="font-bold text-slate-800 text-sm">${esc(b.nama)}${labelBatch}</div>
-                        ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
-                        ${tglLabel}
+                      <div class="bg-slate-50 p-2 rounded-lg mb-2 border border-slate-100">
+                        <div class="flex items-center gap-2 mb-1">
+                          <span class="text-[10px] font-bold text-slate-500">0%</span>
+                          <input type="range" min="0" max="100" step="0.01" value="${ps}" oninput="updatePersenSisa('${b.id}', '${batch.batchId}', this.value)" onchange="updatePersenSisa('${b.id}', '${batch.batchId}', this.value)" class="w-full">
+                          <span class="text-[10px] font-bold text-slate-500">100%</span>
+                        </div>
+                        <div class="text-center text-xs font-extrabold text-amber-800">Sisa: ${psLabel}%</div>
                       </div>
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-100 text-blue-800">Porsi</span>
-                    </div>
+                      
+                      <div class="flex justify-between items-center text-[11px] border-t border-slate-100 pt-2">
+                        <div class="text-amber-700 font-bold">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
+                        <div class="text-indigo-600 font-semibold">Sisa Nilai: ${formatRupiah(nilaiSisa)}</div>
+                      </div>
 
-                    <div class="flex justify-between items-center text-xs mb-2">
-                      <span class="text-slate-500">Modal Batch:</span>
-                      <span class="font-bold text-slate-800">${formatRupiah(batch.modal)}</span>
+                      <div class="mt-2 text-right">
+                        ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>` : ''}
+                      </div>
                     </div>
+                  `;
+                } else {
+                  const pAwal = parseInt(batch.porsiAwal, 10) || 0;
+                  const sisa = parseInt(batch.sisaPorsi, 10) || 0;
+                  const modalPerPorsi = pAwal > 0 ? batch.modal / pAwal : 0;
+                  const nilaiTerpakai = Math.round(modalPerPorsi * (pAwal - sisa));
+                  const nilaiSisa = Math.round(modalPerPorsi * sisa);
+                  
+                  return `
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3">
+                      <div class="flex justify-between items-start mb-2">
+                        <div>
+                          <div class="font-bold text-slate-800 text-sm">${esc(b.nama)}${labelBatch}</div>
+                          ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
+                          ${tglLabel}
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-100 text-blue-800">Porsi</span>
+                      </div>
 
-                    <div class="bg-slate-50 p-2 rounded-lg mb-2 border border-slate-100 flex justify-between items-center">
-                      <span class="text-[11px] font-bold text-slate-600">Sisa Stok:</span>
-                      <span class="px-2.5 py-1 rounded-lg ${sisa > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'} font-extrabold text-xs">${sisa} / ${pAwal} porsi</span>
-                    </div>
-                    
-                    <div class="flex justify-between items-center text-[11px] border-t border-slate-100 pt-2">
-                      <div class="text-amber-700 font-bold">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
-                      <div class="text-indigo-600 font-semibold">Sisa Nilai: ${formatRupiah(nilaiSisa)}</div>
-                    </div>
+                      <div class="flex justify-between items-center text-xs mb-2">
+                        <span class="text-slate-500">Modal Batch:</span>
+                        <span class="font-bold text-slate-800">${formatRupiah(batch.modal)}</span>
+                      </div>
 
-                    <div class="mt-2 text-right">
-                      ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>` : ''}
+                      <div class="bg-slate-50 p-2 rounded-lg mb-2 border border-slate-100 flex justify-between items-center">
+                        <span class="text-[11px] font-bold text-slate-600">Sisa Stok:</span>
+                        <span class="px-2.5 py-1 rounded-lg ${sisa > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'} font-extrabold text-xs">${sisa} / ${pAwal} porsi</span>
+                      </div>
+                      
+                      <div class="flex justify-between items-center text-[11px] border-t border-slate-100 pt-2">
+                        <div class="text-amber-700 font-bold">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
+                        <div class="text-indigo-600 font-semibold">Sisa Nilai: ${formatRupiah(nilaiSisa)}</div>
+                      </div>
+
+                      <div class="mt-2 text-right">
+                        ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>` : ''}
+                      </div>
                     </div>
-                  </div>
-                `;
-              }
-            });
-          }).join('');
+                  `;
+                }
+              });
+            }).join('');
+          }
         }
       }
 
@@ -2644,13 +2705,26 @@
         return;
       }
 
-      container.innerHTML = state.menuList.map(m => {
+      const kwMenu = (document.getElementById('cariMenuInput')?.value || '').toLowerCase();
+
+      const filteredMenu = state.menuList.filter(m => {
+        if (!kwMenu) return true;
+        if (m.nama.toLowerCase().includes(kwMenu)) return true;
+        if (Array.isArray(m.resep) && m.resep.some(r => (r.bahanNama || '').toLowerCase().includes(kwMenu))) return true;
+        return false;
+      });
+
+      if (filteredMenu.length === 0) {
+        container.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">Menu tidak ditemukan.</div>';
+        return;
+      }
+
+      container.innerHTML = filteredMenu.map(m => {
         const cap = hitungKapasitasMenu(m.resep);
         const modalPerPorsi = hitungModalPerPorsiMenu(m.resep);
         const potensiOmzet = cap * m.harga;
         const potensiLaba = potensiOmzet - (cap * modalPerPorsi);
         
-        // Status Aktif otomatis
         const isAktif = cap > 0;
         const badgeStatus = isAktif 
           ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-700">Aktif</span>'
