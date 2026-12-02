@@ -319,19 +319,7 @@
               <input type="text" id="cariBelanjaInput" oninput="renderSemua()" placeholder="Cari bahan / kategori..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
             </div>
             <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[220px]">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead class="bg-slate-800 text-white sticky top-0">
-                  <tr>
-                    <th class="sticky left-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold">Tanggal</th>
-                    <th class="sticky left-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold">Nama Bahan & Kemasan</th>
-                    <th class="px-3.5 py-2.5 font-bold text-center">Mode</th>
-                    <th class="px-3.5 py-2.5 font-bold text-center">Porsi / % Sisa Awal</th>
-                    <th class="px-3.5 py-2.5 font-bold text-right">Harga Beli</th>
-                    <th class="px-3.5 py-2.5 font-bold text-center">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="tbodyRiwayatBelanja" class="divide-y divide-slate-100"></tbody>
-              </table>
+            <div id="tbodyRiwayatBelanja" class="space-y-3 max-h-[400px] overflow-y-auto pr-1"></div>
             </div>
           </div>
         </div>
@@ -459,40 +447,14 @@
               <input type="text" id="cariJualInput" oninput="renderSemua()" placeholder="Cari menu / catatan..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
             </div>
             <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[240px]">
-              <table class="w-full text-left border-collapse text-xs min-w-[800px]">
-                <thead class="bg-slate-800 text-white sticky top-0 z-20">
-                  <tr>
-                    <th class="sticky top-0 left-0 z-30 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Tanggal</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Menu</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Porsi</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Harga Satuan</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Total Omzet</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Modal Bahan</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Catatan</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="tbodyRiwayatPenjualan" class="divide-y divide-slate-100"></tbody>
-              </table>
+            <div id="tbodyRiwayatPenjualan" class="space-y-3 max-h-[400px] overflow-y-auto pr-1"></div>
             </div>
           </div>
           <!-- Tabel Riwayat Basi/Sendiri -->
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
             <h2 class="text-sm font-extrabold text-slate-900 mb-3">🥀🍽️ Riwayat Bahan Basi & Dimakan Sendiri</h2>
             <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[220px]">
-              <table class="w-full text-left border-collapse text-xs min-w-[600px]">
-                <thead class="bg-slate-800 text-white sticky top-0 z-20">
-                  <tr>
-                    <th class="sticky top-0 left-0 z-30 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Tanggal</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Status</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Nama Bahan</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Porsi</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Nilai Modal Keluar</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="tbodyRiwayatKeluar" class="divide-y divide-slate-100"></tbody>
-              </table>
+            <div id="tbodyRiwayatKeluar" class="space-y-3 max-h-[300px] overflow-y-auto pr-1"></div>
             </div>
           </div>
         </div>
@@ -626,19 +588,7 @@
         <div class="lg:col-span-8 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <h2 class="text-sm font-extrabold text-slate-900 mb-3">📚 Daftar Referensi Saran Mengambang (TMP)</h2>
           <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[420px]">
-              <table class="w-full text-left border-collapse text-xs min-w-[600px]">
-                <thead class="bg-slate-800 text-white sticky top-0 z-20">
-                  <tr>
-                    <th class="sticky top-0 left-0 z-30 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Tanggal</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Nama Bahan & Kemasan</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Mode</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Porsi / % Sisa Awal</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Harga Beli</th>
-                    <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Aksi</th>
-                  </tr>
-                </thead>
-              <tbody id="tbodyMasterTMP" class="divide-y divide-slate-100"></tbody>
-            </table>
+          <div id="tbodyMasterTMP" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
           </div>
         </div>
       </div>
@@ -2593,31 +2543,39 @@
         }
       }
 
-      const tbodyBel = document.getElementById('tbodyRiwayatBelanja');
+      const containerBel = document.getElementById('tbodyRiwayatBelanja');
       const kwBel = (document.getElementById('cariBelanjaInput')?.value || '').trim().toLowerCase();
-      const filteredBel = state.riwayatBelanja.filter(r => inPeriode(r.tanggal, rentang)).filter(r => {
+      
+      // HAPUS filter inPeriode agar semua riwayat tampil
+      const filteredBel = state.riwayatBelanja.filter(r => {
         if (kwBel && !r.nama.toLowerCase().includes(kwBel) && !(r.kategori || '').toLowerCase().includes(kwBel)) return false;
         return true;
       });
 
       if (filteredBel.length === 0) {
-        tbodyBel.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada catatan belanja pada periode ini.</td></tr>';
+        containerBel.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada catatan belanja.</div>';
       } else {
-        tbodyBel.innerHTML = filteredBel.map(r => `
-          <tr class="hover:bg-slate-50">
-            <td data-label="Tanggal" class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2 text-slate-600 whitespace-nowrap">${esc(r.tanggal)}</td>
-            <td data-label="Bahan" class="px-3.5 py-2 text-left">
-              <div class="font-bold text-slate-800">${esc(r.nama)}</div>
-              <div class="text-[11px] text-slate-500">${esc(r.kemasan || '')} <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100">${esc(r.kategori || 'Bahan Baku')}</span></div>
-            </td>
-            <td data-label="Mode" class="px-3.5 py-2 text-center">${r.mode === 'persen' ? 'Persen' : 'Porsi'}</td>
-            <td data-label="Porsi Awal" class="px-3.5 py-2 text-center font-bold">${r.mode === 'persen' ? ((r.persenSisaAwal ?? 100) + '% sisa') : (r.porsiAwal + ' porsi')}</td>
-            <td data-label="Harga Beli" class="px-3.5 py-2 text-right font-extrabold text-amber-700">${formatRupiah(r.modal)}</td>
-            <td data-label="Aksi" class="px-3.5 py-2 text-center flex items-center justify-center gap-1">
-              <button type="button" onclick="editPorsiBelanja('${r.id}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
-              <button type="button" onclick="hapusRiwayatBelanja('${r.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
-            </td>
-          </tr>
+        containerBel.innerHTML = filteredBel.map(r => `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3">
+            <div class="flex justify-between items-start mb-2">
+              <div>
+                <div class="font-bold text-slate-800 text-sm">${esc(r.nama)}</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${esc(r.tanggal)} • ${esc(r.kemasan || 'Tanpa Kemasan')}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600">${esc(r.kategori || 'Bahan Baku')}</span>
+            </div>
+            <div class="flex justify-between items-center text-xs mb-2 bg-slate-50 p-2 rounded-lg">
+              <span class="text-slate-500">${r.mode === 'persen' ? 'Sisa Awal' : 'Porsi Awal'}</span>
+              <span class="font-bold">${r.mode === 'persen' ? ((r.persenSisaAwal ?? 100) + '%') : (r.porsiAwal + ' porsi')}</span>
+            </div>
+            <div class="flex justify-between items-center mt-2 pt-2 border-t border-slate-100">
+              <span class="font-extrabold text-amber-700 text-sm">${formatRupiah(r.modal)}</span>
+              <div class="flex gap-2">
+                <button type="button" onclick="editPorsiBelanja('${r.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
+                <button type="button" onclick="hapusRiwayatBelanja('${r.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+              </div>
+            </div>
+          </div>
         `).join('');
       }
     }
@@ -2723,33 +2681,74 @@
       // sebelum user klik simpan. (Bisa ditambahkan nanti)
     }
     function renderRiwayatTransaksi(rentang) {
-      const tbodyJual = document.getElementById('tbodyRiwayatPenjualan');
-      
-      // --- 1. FILTER PENJUALAN + SEARCH ---
+      const containerJual = document.getElementById('tbodyRiwayatPenjualan');
       const kwJual = (document.getElementById('cariJualInput')?.value || '').trim().toLowerCase();
-      const jualFiltered = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang)).filter(j => {
+      
+      // HAPUS filter inPeriode agar semua riwayat tampil
+      const jualFiltered = state.penjualanList.filter(j => {
         if (kwJual && !j.namaMenu.toLowerCase().includes(kwJual) && !(j.catatan || '').toLowerCase().includes(kwJual)) return false;
         return true;
       });
 
       if (jualFiltered.length === 0) {
-        tbodyJual.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Belum ada penjualan pada periode ini.</td></tr>';
+        containerJual.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada penjualan.</div>';
       } else {
-        tbodyJual.innerHTML = jualFiltered.map(j => `
-          <tr class="hover:bg-slate-50">
-            <td data-label="Tanggal" class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2 text-slate-600 whitespace-nowrap">${esc(j.tanggal)}</td>
-            <td data-label="Menu" class="px-3.5 py-2 font-bold text-slate-800 text-left">${esc(j.namaMenu)}</td>
-            <td data-label="Porsi" class="px-3.5 py-2 text-center font-extrabold text-blue-700">${j.qty} porsi</td>
-            <td data-label="Harga" class="px-3.5 py-2 text-right text-slate-500">${formatRupiah(j.harga)}</td>
-            <td data-label="Omzet" class="px-3.5 py-2 text-right font-extrabold text-slate-900">${formatRupiah(j.qty * j.harga)}</td>
-            <td data-label="Modal" class="px-3.5 py-2 text-right font-semibold text-amber-700">${formatRupiah(j.modalBahanTerpakai || 0)}</td>
-            <td data-label="Catatan" class="px-3.5 py-2 text-slate-500 text-left">${esc(j.catatan || '-')}</td>
-            <td data-label="Aksi" class="px-3.5 py-2 text-center">
-              <button type="button" onclick="hapusPenjualanMenu('${j.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
-            </td>
-          </tr>
+        containerJual.innerHTML = jualFiltered.map(j => `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3">
+            <div class="flex justify-between items-start mb-2">
+              <div>
+                <div class="font-bold text-slate-800 text-sm">${esc(j.namaMenu)}</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${esc(j.tanggal)}</div>
+              </div>
+              <span class="px-2 py-1 rounded-lg bg-blue-100 text-blue-800 font-extrabold text-xs">${j.qty} porsi</span>
+            </div>
+            <div class="flex justify-between items-center text-xs mb-2">
+              <span class="text-slate-500">Omzet:</span>
+              <span class="font-extrabold text-slate-900">${formatRupiah(j.qty * j.harga)}</span>
+            </div>
+            <div class="flex justify-between items-center text-xs mb-2">
+              <span class="text-slate-500">Modal:</span>
+              <span class="font-semibold text-amber-700">${formatRupiah(j.modalBahanTerpakai || 0)}</span>
+            </div>
+            ${j.catatan ? `<div class="text-[10px] text-slate-400 italic mb-2">"${esc(j.catatan)}"</div>` : ''}
+            <div class="text-right mt-2 pt-2 border-t border-slate-100">
+              <button type="button" onclick="hapusPenjualanMenu('${j.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus Transaksi</button>
+            </div>
+          </div>
         `).join('');
       }
+
+      const containerKeluar = document.getElementById('tbodyRiwayatKeluar');
+      // HAPUS filter inPeriode
+      const keluarFiltered = state.statusKeluarList; 
+
+      if (keluarFiltered.length === 0) {
+        containerKeluar.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada catatan bahan basi atau dimakan sendiri.</div>';
+      } else {
+        containerKeluar.innerHTML = keluarFiltered.map(k => {
+          const isBasi = k.status === 'Basi';
+          return `
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3">
+              <div class="flex justify-between items-start mb-2">
+                <div>
+                  <div class="font-bold text-slate-800 text-sm">${esc(k.namaBahan)}</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">${esc(k.tanggal)}</div>
+                </div>
+                <span class="px-2 py-1 rounded-lg text-[10px] font-extrabold ${isBasi ? 'bg-rose-100 text-rose-800' : 'bg-indigo-100 text-indigo-800'}">${esc(k.status)}</span>
+              </div>
+              <div class="flex justify-between items-center text-xs mb-2">
+                <span class="text-slate-500">Jumlah:</span>
+                <span class="font-bold">${k.qty} porsi</span>
+              </div>
+              <div class="flex justify-between items-center mt-2 pt-2 border-t border-slate-100">
+                <span class="font-extrabold text-amber-700 text-sm">${formatRupiah(k.nilaiModal)}</span>
+                <button type="button" onclick="hapusStatusKeluar('${k.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
 
       // --- 2. FILTER STATUS KELUAR (BASI / SENDIRI) ---
       const tbodyKeluar = document.getElementById('tbodyRiwayatKeluar');
@@ -2779,23 +2778,27 @@
     }
 
     function renderMasterTMP() {
-      const tbody = document.getElementById('tbodyMasterTMP');
+      const container = document.getElementById('tbodyMasterTMP');
+      if (!container) return;
+
       if (state.masterTMP.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada referensi TMP. Akan terisi otomatis saat Anda menyimpan belanja bahan atau bisa ditambah di kiri.</td></tr>';
+        container.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada referensi TMP. Akan terisi otomatis saat Anda menyimpan belanja bahan atau bisa ditambah di kiri.</div>';
         return;
       }
-      tbody.innerHTML = state.masterTMP.map(t => `
-        <tr class="hover:bg-slate-50">
-          <td data-label="Nama Bahan" class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2">
-            <div class="font-bold text-slate-800 text-left">${esc(t.nama)}</div>
-            ${t.kemasan ? `<div class="text-[11px] text-slate-500 text-left">${esc(t.kemasan)}</div>` : ''}
-          </td>
-          <td data-label="Mode" class="px-3.5 py-2 text-center">${t.mode === 'persen' ? 'Persen (%)' : 'Porsi'}</td>
-          <td data-label="Nilai Acuan" class="px-3.5 py-2 text-center font-bold">${t.mode === 'persen' ? (t.defaultVal + '% sisa') : (t.defaultVal + ' porsi')}</td>
-          <td data-label="Hapus" class="px-3.5 py-2 text-center">
-            <button type="button" onclick="hapusMasterTMP('${t.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-[11px]">✕</button>
-          </td>
-        </tr>
+      
+      container.innerHTML = state.masterTMP.map(t => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3 flex justify-between items-center">
+          <div>
+            <div class="font-bold text-slate-800 text-sm">${esc(t.nama)}</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">${t.kemasan ? esc(t.kemasan) : 'Tanpa Kemasan'}</div>
+            <div class="mt-1">
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.mode === 'persen' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
+                ${t.mode === 'persen' ? 'Persen' : 'Porsi'}: ${t.defaultVal}${t.mode === 'persen' ? '%' : ''}
+              </span>
+            </div>
+          </div>
+          <button type="button" onclick="hapusMasterTMP('${t.id}')" class="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+        </div>
       `).join('');
     }
 
