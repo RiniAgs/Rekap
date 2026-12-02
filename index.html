@@ -67,13 +67,19 @@
     }
 
         /* Trik agar tombol simpan di Modal tidak tertutup keyboard HP */
+    /* CSS Default Modal (Mulai dari Bawah) */
+    .modal-sheet { align-items: flex-end; }
+    
+    /* Saat Keyboard Muncul */
     @media (max-width: 768px) {
-      .modal-sheet-content {
-        padding-bottom: 150px !important; /* Ruang lega di bawah */
-        height: 90vh !important; /* Memaksa modal mengambil 90% tinggi layar */
-        max-height: none !important;
-        display: flex;
-        flex-direction: column;
+      .modal-sheet.keyboard-open {
+        align-items: flex-start !important; /* Modal nempel ke atas layar */
+      }
+      .modal-sheet.keyboard-open .modal-sheet-content {
+        max-height: 90dvh !important; /* Tinggi maksimal 90% layar, tidak full */
+        border-radius: 0 0 24px 24px !important; /* Sudut melengkung dipindah ke bawah */
+        padding-bottom: 220px !important; /* Jarak aman buat scroll di atas keyboard */
+        margin-top: 0 !important;
       }
     }
   </style>
@@ -173,7 +179,10 @@
           </div>
           <div id="wrapTanggalAcuanBeranda" class="flex items-center justify-between border-t border-slate-100 pt-3">
              <span class="text-[11px] font-bold text-slate-600">Tgl Acuan:</span>
-             <input type="date" id="tanggalAcuanBeranda" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+             <div class="flex items-center gap-2">
+               <span id="labelRentangPeriodeBeranda" class="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-1 rounded-lg border border-blue-100">Hari Ini</span>
+               <input type="date" id="tanggalAcuanBeranda" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+             </div>
           </div>
           <div id="wrapRentangTanggalBeranda" class="hidden flex items-center justify-between border-t border-slate-100 pt-3">
              <span class="text-[11px] font-bold text-slate-600">Dari - Sampai:</span>
@@ -2348,7 +2357,11 @@
     // =========================================================
     function renderSemua() {
       const rentang = getRentangPeriode();
-      document.getElementById('labelRentangPeriode').textContent = rentang.label;
+      const elLaporan = document.getElementById('labelRentangPeriode');
+      if (elLaporan) elLaporan.textContent = rentang.label;
+      
+      const elBeranda = document.getElementById('labelRentangPeriodeBeranda');
+      if (elBeranda) elBeranda.textContent = rentang.label;
       renderKPI(rentang);
       renderRekapTambahan(rentang);
       renderStokDanRiwayatBelanja(rentang);
@@ -3207,21 +3220,26 @@
         const inp = document.getElementById('belNamaBahan');
         if (drop && inp && !drop.contains(e.target) && e.target !== inp) drop.classList.add('hidden');
       });
-      // Trik Auto-Scroll saat keyboard HP muncul (Khusus Android/HP)
+      // Trik Deteksi Keyboard Muncul/Tertutup
       document.addEventListener('focusin', function(e) {
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
-          const modalContent = e.target.closest('.modal-sheet-content');
-          if (modalContent) {
-            // Jeda 350ms agar keyboard HP selesai muncul
+          const modal = e.target.closest('.modal-sheet');
+          if (modal && window.innerWidth <= 768) {
+            modal.classList.add('keyboard-open'); // Tambah class agar modal naik ke atas
+          }
+        }
+      });
+
+      document.addEventListener('focusout', function(e) {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
+          const modal = e.target.closest('.modal-sheet');
+          if (modal) {
+            // Jeda sedikit untuk memastikan bukan pindah ke input lain
             setTimeout(() => {
-              // Hitung posisi input
-              const offset = e.target.offsetTop;
-              // Paksa modal untuk scroll ke atas secara manual
-              modalContent.scrollTo({
-                top: Math.max(0, offset - 80), // 80px jarak aman dari atas modal
-                behavior: 'smooth'
-              });
-            }, 350);
+              if (!modal.contains(document.activeElement)) {
+                modal.classList.remove('keyboard-open'); // Kembalikan ke bawah
+              }
+            }, 50);
           }
         }
       });
