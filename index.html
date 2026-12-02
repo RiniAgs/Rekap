@@ -69,7 +69,11 @@
         /* Trik agar tombol simpan di Modal tidak tertutup keyboard HP */
     @media (max-width: 768px) {
       .modal-sheet-content {
-        padding-bottom: 250px !important; /* Ruang ekstra lebar agar aman dari keyboard */
+        padding-bottom: 150px !important; /* Ruang lega di bawah */
+        height: 90vh !important; /* Memaksa modal mengambil 90% tinggi layar */
+        max-height: none !important;
+        display: flex;
+        flex-direction: column;
       }
     }
   </style>
@@ -3203,16 +3207,21 @@
         const inp = document.getElementById('belNamaBahan');
         if (drop && inp && !drop.contains(e.target) && e.target !== inp) drop.classList.add('hidden');
       });
-      // Trik Auto-Scroll saat keyboard HP muncul
+      // Trik Auto-Scroll saat keyboard HP muncul (Khusus Android/HP)
       document.addEventListener('focusin', function(e) {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
           const modalContent = e.target.closest('.modal-sheet-content');
           if (modalContent) {
-            // Beri jeda 300ms agar keyboard HP selesai muncul dan layar selesai mengecil
+            // Jeda 350ms agar keyboard HP selesai muncul
             setTimeout(() => {
-              // Scroll agar input yang diketik berada di tengah layar
-              e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }, 300);
+              // Hitung posisi input
+              const offset = e.target.offsetTop;
+              // Paksa modal untuk scroll ke atas secara manual
+              modalContent.scrollTo({
+                top: Math.max(0, offset - 80), // 80px jarak aman dari atas modal
+                behavior: 'smooth'
+              });
+            }, 350);
           }
         }
       });
