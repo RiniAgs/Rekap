@@ -18,6 +18,20 @@
     ::-webkit-scrollbar-track { background: #f1f5f9; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     input[type="range"] { accent-color: #d97706; }
+
+    /* TRIK TABEL JADI KARTU DI HP */
+    @media (max-width: 768px) {
+      .table-responsive { border: none !important; max-height: none !important; overflow-x: hidden !important; }
+      .table-responsive table { display: block; width: 100%; min-width: 0 !important; }
+      .table-responsive thead { display: none; }
+      .table-responsive tbody { display: block; }
+      .table-responsive tr { display: block; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 12px; padding: 12px; background: #fff; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
+      .table-responsive td { display: flex; justify-content: space-between; align-items: center; border: none; padding: 6px 0 !important; border-bottom: 1px dashed #f1f5f9; text-align: right; }
+      .table-responsive td:last-child { border-bottom: none; padding-top: 12px !important; justify-content: flex-end; }
+      .table-responsive td::before { content: attr(data-label); font-weight: 800; color: #64748b; text-align: left; font-size: 10px; text-transform: uppercase; }
+      /* Mematikan efek sticky di HP karena sudah jadi kartu */
+      .table-responsive td.sticky, .table-responsive th.sticky { position: static !important; box-shadow: none !important; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
@@ -321,7 +335,7 @@
             <h2 class="text-sm font-extrabold text-slate-900">📦 Stok Bahan Aktif</h2>
             <p class="text-xs text-slate-500">Belanja ulang nama sama otomatis menambah stok; mode persen bisa digeser langsung di barisnya</p>
           </div>
-          <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[270px]">
+          <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[270px]">
             <table class="w-full text-left border-collapse text-xs min-w-[700px]">
               <thead class="bg-slate-800 text-white sticky top-0 z-20">
                 <tr>
@@ -2203,18 +2217,18 @@
               const psLabel = Number(ps).toFixed(ps % 1 === 0 ? 0 : 1);
               return `
                 <tr class="hover:bg-slate-50">
-                  <td class="sticky left-0 z-10 bg-white group-hover:bg-slate-50 shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5">
+                  <td data-label="Bahan" class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5">
                     <div class="font-bold text-slate-800">${esc(b.nama)}${labelBatch}</div>
                     ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
                     ${tglLabel}
                   </td>
-                  <td class="px-3.5 py-2.5 text-center">
+                  <td data-label="Mode" class="px-3.5 py-2.5 text-center">
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800">Persen (%)</span>
                   </td>
-                  <td class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(batch.modal)}</td>
-                  <td class="px-3.5 py-2.5 text-center">
-                    <div class="flex flex-col items-center gap-0.5">
-                      <div class="flex items-center gap-1.5 w-full">
+                  <td data-label="Total Modal" class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(batch.modal)}</td>
+                  <td data-label="Sisa" class="px-3.5 py-2.5 text-center">
+                    <div class="flex flex-col items-center gap-0.5 w-full">
+                      <div class="flex items-center gap-1.5 w-full justify-end">
                         <span class="text-[10px] font-bold text-slate-500 w-8 text-right">0%</span>
                         <input type="range" min="0" max="100" step="0.01" value="${ps}" oninput="updatePersenSisa('${b.id}', '${batch.batchId}', this.value)" onchange="updatePersenSisa('${b.id}', '${batch.batchId}', this.value)" class="w-20">
                         <span class="text-[10px] font-bold text-slate-500 w-8">100%</span>
@@ -2222,11 +2236,11 @@
                       <span class="text-xs font-extrabold text-amber-800">Sisa: ${psLabel}%</span>
                     </div>
                   </td>
-                  <td class="px-3.5 py-2.5 text-right">
+                  <td data-label="Terpakai" class="px-3.5 py-2.5 text-right">
                     <div class="font-bold text-amber-700">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
                     <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiSisa)}</div>
                   </td>
-                  <td class="px-3.5 py-2.5 text-center">
+                  <td data-label="Hapus" class="px-3.5 py-2.5 text-center">
                     ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-[11px]">✕</button>` : `<span class="text-[10px] text-slate-400">per batch</span>`}
                   </td>
                 </tr>
@@ -2239,23 +2253,23 @@
               const nilaiSisa = Math.round(modalPerPorsi * sisa);
               return `
                 <tr class="hover:bg-slate-50">
-                  <td class="sticky left-0 z-10 bg-white group-hover:bg-slate-50 shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5">
+                  <td data-label="Bahan" class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5">
                     <div class="font-bold text-slate-800">${esc(b.nama)}${labelBatch}</div>
                     ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
                     ${tglLabel}
                   </td>
-                  <td class="px-3.5 py-2.5 text-center">
+                  <td data-label="Mode" class="px-3.5 py-2.5 text-center">
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-100 text-blue-800">Porsi</span>
                   </td>
-                  <td class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(batch.modal)}</td>
-                  <td class="px-3.5 py-2.5 text-center">
+                  <td data-label="Total Modal" class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(batch.modal)}</td>
+                  <td data-label="Sisa Stok" class="px-3.5 py-2.5 text-center">
                     <span class="px-2.5 py-1 rounded-lg ${sisa > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'} font-extrabold">${sisa} / ${pAwal} porsi</span>
                   </td>
-                  <td class="px-3.5 py-2.5 text-right">
+                  <td data-label="Terpakai" class="px-3.5 py-2.5 text-right">
                     <div class="font-bold text-amber-700">Terpakai: ${formatRupiah(nilaiTerpakai)}</div>
                     <div class="text-[11px] font-semibold text-indigo-600">Investasi besok: ${formatRupiah(nilaiSisa)}</div>
                   </td>
-                  <td class="px-3.5 py-2.5 text-center">
+                  <td data-label="Hapus" class="px-3.5 py-2.5 text-center">
                     ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-[11px]">✕</button>` : `<span class="text-[10px] text-slate-400">per batch</span>`}
                   </td>
                 </tr>
@@ -2277,15 +2291,15 @@
       } else {
         tbodyBel.innerHTML = filteredBel.map(r => `
           <tr class="hover:bg-slate-50">
-            <td class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2 text-slate-600 whitespace-nowrap">${esc(r.tanggal)}</td>
-            <td class="px-3.5 py-2">
+            <td data-label="Tanggal" class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2 text-slate-600 whitespace-nowrap">${esc(r.tanggal)}</td>
+            <td data-label="Bahan" class="px-3.5 py-2 text-left">
               <div class="font-bold text-slate-800">${esc(r.nama)}</div>
               <div class="text-[11px] text-slate-500">${esc(r.kemasan || '')} <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100">${esc(r.kategori || 'Bahan Baku')}</span></div>
             </td>
-            <td class="px-3.5 py-2 text-center">${r.mode === 'persen' ? 'Persen' : 'Porsi'}</td>
-            <td class="px-3.5 py-2 text-center font-bold">${r.mode === 'persen' ? ((r.persenSisaAwal ?? 100) + '% sisa') : (r.porsiAwal + ' porsi')}</td>
-            <td class="px-3.5 py-2 text-right font-extrabold text-amber-700">${formatRupiah(r.modal)}</td>
-            <td class="px-3.5 py-2 text-center">
+            <td data-label="Mode" class="px-3.5 py-2 text-center">${r.mode === 'persen' ? 'Persen' : 'Porsi'}</td>
+            <td data-label="Porsi Awal" class="px-3.5 py-2 text-center font-bold">${r.mode === 'persen' ? ((r.persenSisaAwal ?? 100) + '% sisa') : (r.porsiAwal + ' porsi')}</td>
+            <td data-label="Harga Beli" class="px-3.5 py-2 text-right font-extrabold text-amber-700">${formatRupiah(r.modal)}</td>
+            <td data-label="Hapus" class="px-3.5 py-2 text-center">
               <button type="button" onclick="hapusRiwayatBelanja('${r.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
             </td>
           </tr>
@@ -2311,17 +2325,17 @@
         }).join(', ');
         return `
           <tr class="hover:bg-slate-50">
-            <td class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5 font-bold text-slate-800">${esc(m.nama)}</td>
-            <td class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(m.harga)}</td>
-            <td class="px-3.5 py-2.5 text-slate-600">${esc(resepText)}</td>
-            <td class="px-3.5 py-2.5 text-center">
+            <td data-label="Menu" class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5 font-bold text-slate-800">${esc(m.nama)}</td>
+            <td data-label="Harga" class="px-3.5 py-2.5 text-right font-semibold text-slate-700">${formatRupiah(m.harga)}</td>
+            <td data-label="Resep" class="px-3.5 py-2.5 text-slate-600 text-left">${esc(resepText)}</td>
+            <td data-label="Kapasitas" class="px-3.5 py-2.5 text-center">
               <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${cap > 0 ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-700'}">${cap} porsi</span>
             </td>
-            <td class="px-3.5 py-2.5 text-right">
+            <td data-label="Potensi Laba" class="px-3.5 py-2.5 text-right">
               <div class="font-bold text-emerald-600">${formatRupiah(potensiLaba)}</div>
               <div class="text-[10px] text-slate-400">Omzet: ${formatRupiah(potensiOmzet)}</div>
             </td>
-            <td class="px-3.5 py-2.5 text-center">
+            <td data-label="Hapus" class="px-3.5 py-2.5 text-center">
               <button type="button" onclick="hapusMenuOtomatis('${m.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-[11px]">✕</button>
             </td>
           </tr>
