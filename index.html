@@ -145,7 +145,9 @@
   <main class="max-w-7xl mx-auto px-4 py-5">
 
     <!-- ================= HALAMAN BERANDA ================= -->
-          <!-- Filter Periode Beranda -->
+    <section id="page-beranda" class="page-section active">
+      
+      <!-- Filter Periode Beranda -->
       <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm mb-4">
         <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
           <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">Periode:</span>
@@ -159,33 +161,29 @@
            <input type="date" id="tanggalAcuanBeranda" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
         </div>
       </div>
-      
-      <!-- KPI Grid (LENGKAP DENGAN ID JS LAMA) -->
+
+      <!-- KPI Grid -->
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 mb-4">
         <div class="bg-blue-50/50 rounded-2xl p-4 border border-blue-100 shadow-sm">
           <div class="text-[11px] font-semibold text-blue-700">Penjualan (Omzet)</div>
           <div class="text-lg sm:text-xl font-extrabold text-blue-800 mt-1" id="kpiOmzet">Rp 0</div>
           <div class="text-[10px] text-blue-600 mt-1">Porsi: <span id="kpiPorsiTerjual" class="font-bold">0</span></div>
         </div>
-        
         <div class="bg-emerald-50/50 rounded-2xl p-4 border border-emerald-100 shadow-sm">
           <div class="text-[11px] font-semibold text-emerald-700">Modal Belanja</div>
           <div class="text-lg sm:text-xl font-extrabold text-emerald-800 mt-1" id="kpiTotalBelanja">Rp 0</div>
           <div class="text-[10px] text-emerald-600 mt-1">Catatan: <span id="kpiJumlahBelanja" class="font-bold">0</span></div>
         </div>
-        
         <div class="bg-orange-50/50 rounded-2xl p-4 border border-orange-100 shadow-sm">
           <div class="text-[11px] font-semibold text-orange-700">Modal Keluar Terpakai</div>
           <div class="text-lg sm:text-xl font-extrabold text-orange-800 mt-1" id="kpiModalTerpakai">Rp 0</div>
           <div class="text-[10px] text-orange-600 mt-1">Terpakai periode ini</div>
         </div>
-
         <div class="bg-indigo-50/50 rounded-2xl p-4 border border-indigo-100 shadow-sm">
           <div class="text-[11px] font-semibold text-indigo-700">Investasi Tersisa</div>
           <div class="text-lg sm:text-xl font-extrabold text-indigo-800 mt-1" id="kpiInvestasiBesok">Rp 0</div>
           <div class="text-[10px] text-indigo-600 mt-1" id="kpiPotensiOmzetSub">Potensi: Rp 0</div>
         </div>
-
         <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
           <div>
             <div class="text-[11px] font-semibold text-slate-600">Laba Bersih</div>
@@ -193,7 +191,6 @@
           </div>
           <div class="text-[9px] font-bold text-slate-400 mt-1" id="kpiUntungBersihDetail">Laba: Rp 0</div>
         </div>
-
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
           <div class="text-[11px] font-semibold text-slate-500">Status Balik Modal</div>
           <div class="mt-1" id="kpiBalikModalBadge">
@@ -201,7 +198,6 @@
           </div>
           <div class="text-[10px] text-slate-500 mt-1" id="kpiBalikModalDetail">Pantau BEP</div>
         </div>
-
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between col-span-2 md:col-span-1">
           <div>
             <div class="text-[11px] font-semibold text-slate-500 mb-1">Analisis Potensi</div>
@@ -237,15 +233,13 @@
         </div>
       </div>
 
-      <!-- Aktivitas Terbaru (FITUR BARU) -->
+      <!-- Aktivitas Terbaru -->
       <div class="mb-6">
         <div class="flex items-center justify-between mb-3 px-1">
           <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">Aktivitas Terbaru</h2>
           <button onclick="bukaModalSheet('modalSemuaAktivitas')" class="text-[10px] font-bold text-blue-600 hover:underline">Lihat Semua ></button>
         </div>
-        <div id="listAktivitas" class="space-y-2">
-          <!-- Akan diisi oleh JS -->
-        </div>
+        <div id="listAktivitas" class="space-y-2"></div>
       </div>
 
       <!-- Tips / Info -->
@@ -260,157 +254,59 @@
 
     <!-- ================= HALAMAN BELANJA ================= -->
     <section id="page-belanja" class="page-section">
-      <!-- KODE LAMA TAB BELANJA ANDA DIPINDAHKAN KE SINI -->
-      <!-- (Hanya form yang dibungkus, tabel tetap pakai ID lama) -->
-      <div id="panel_belanja" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <div class="lg:col-span-12 mb-4">
+      <div class="mb-4">
         <button type="button" onclick="bukaModalSheet('modalBelanja')" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold transition shadow-sm flex justify-center items-center gap-2">
           <span>➕</span> Tambah Belanja Bahan
         </button>
       </div>
 
-      <div id="modalBelanja" class="modal-sheet hidden">
-        <div class="modal-sheet-content">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-sm font-extrabold text-slate-900">➕ Catat Belanja Bahan</h2>
-            <button type="button" onclick="tutupModalSheet('modalBelanja')" class="text-slate-400 text-2xl font-bold">&times;</button>
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="mb-3">
+            <h2 class="text-sm font-extrabold text-slate-900 mb-2">📦 Stok Bahan Aktif</h2>
+            <div class="flex gap-2">
+              <input type="text" id="cariStokInput" oninput="renderSemua()" placeholder="Cari nama bahan..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-500">
+              <select id="filterStokSelect" onchange="renderSemua()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50">
+                <option value="semua">Semua Stok</option>
+                <option value="kritis">Sisa < 10</option>
+                <option value="menipis">Sisa < 20</option>
+                <option value="habis">Habis (0)</option>
+              </select>
+            </div>
           </div>
-          
-          <form id="formBelanjaBahan" onsubmit="simpanBelanjaBahan(event); tutupModalSheet('modalBelanja');" class="space-y-3.5">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Belanja</label>
-              <input type="date" id="belTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div class="relative">
-              <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan <span class="text-[10px] font-semibold text-blue-600">(Saran TMP)</span></label>
-              <input type="text" id="belNamaBahan" autocomplete="off" onfocus="tampilkanSaranTMP()" oninput="tampilkanSaranTMP()" placeholder="Contoh: Ayam / Pangsit / Gas" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
-              <div id="saranTMPDropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-blue-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Kemasan / Ukuran Beli <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
-              <input type="text" id="belKemasan" placeholder="Contoh: 1 kg / 1 pack" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Mode Perhitungan Bahan</label>
-              <select id="belMode" onchange="onUbahModeBelanja()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold focus:bg-white focus:border-blue-500 outline-none">
-                <option value="porsi">🍜 Bahan Berporsi Menu</option>
-                <option value="persen">🔥 Mode Persentase Pemakaian</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
-              <select id="belKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
-                <option value="Bahan Baku Utama">🥩 Bahan Baku Utama</option>
-                <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
-                <option value="Minyak, Gas & Energi">🔥 Minyak, Gas & Energi</option>
-                <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
-                <option value="Operasional & Lainnya">🧹 Operasional & Lainnya</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Modal Belanja (Rp)</label>
-              <input type="text" inputmode="numeric" id="belModal" placeholder="Contoh: 150.000" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div id="wrapInputPorsiBahan">
-              <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Porsi Bahan</label>
-              <input type="number" id="belJumlahPorsi" min="1" value="1" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
-              <p class="text-[11px] text-slate-400 mt-1">Otomatis masuk ke pilihan bahan menu & menambah stok porsi.</p>
-            </div>
-            <div id="wrapInputPersenSisaAwal" class="hidden">
-              <label class="block text-xs font-bold text-slate-600 mb-1">Sisa Awal Pemakaian (%)</label>
-              <div class="flex items-center gap-2">
-                <input type="range" id="belPersenSisaAwal" min="0" max="100" step="1" value="100" oninput="updateLabelPersenSisaAwal()" class="w-full">
-                <span id="labelPersenSisaAwal" class="text-sm font-extrabold text-amber-700 w-14 text-right">100%</span>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-1">100% = belum terpakai. Geser ke kiri jika sebagian sudah terpakai saat belanja.</p>
-            </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Belanja Bahan</button>
-          </form>
+          <div id="tbodyStokBahan" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
         </div>
-      </div>
-        <div class="lg:col-span-8 space-y-4">
-          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div class="mb-3">
-              <h2 class="text-sm font-extrabold text-slate-900 mb-2">📦 Stok Bahan Aktif</h2>
-              <div class="flex gap-2">
-                <input type="text" id="cariStokInput" oninput="renderSemua()" placeholder="Cari nama bahan..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-500">
-                <select id="filterStokSelect" onchange="renderSemua()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50">
-                  <option value="semua">Semua Stok</option>
-                  <option value="kritis">Sisa < 10</option>
-                  <option value="menipis">Sisa < 20</option>
-                  <option value="habis">Habis (0)</option>
-                </select>
-              </div>
-            </div>
-            <div id="tbodyStokBahan" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <h2 class="text-sm font-extrabold text-slate-900">🧾 Riwayat Belanja Bahan</h2>
+            <input type="text" id="cariBelanjaInput" oninput="renderSemua()" placeholder="Cari bahan / kategori..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
           </div>
-          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-              <h2 class="text-sm font-extrabold text-slate-900">🧾 Riwayat Belanja Bahan (Periode Aktif)</h2>
-              <input type="text" id="cariBelanjaInput" oninput="renderSemua()" placeholder="Cari bahan / kategori..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
-            </div>
-            <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[220px]">
-            <div id="tbodyRiwayatBelanja" class="space-y-3 max-h-[400px] overflow-y-auto pr-1"></div>
-            </div>
-          </div>
+          <div id="tbodyRiwayatBelanja" class="space-y-3 max-h-[400px] overflow-y-auto pr-1"></div>
         </div>
       </div>
     </section>
 
     <!-- ================= HALAMAN MENU ================= -->
     <section id="page-menu" class="page-section">
-      <div id="panel_menu" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <div class="lg:col-span-12 mb-4">
+      <div class="mb-4">
         <button type="button" onclick="bukaModalSheet('modalMenu')" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-sm flex justify-center items-center gap-2">
           <span>➕</span> Tambah / Atur Menu Jualan
         </button>
       </div>
 
-      <div id="modalMenu" class="modal-sheet hidden">
-        <div class="modal-sheet-content">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-sm font-extrabold text-slate-900" id="judulModalMenu">➕ Tambah / Atur Menu Jualan</h2>
-            <button type="button" onclick="tutupModalSheet('modalMenu')" class="text-slate-400 text-2xl font-bold">&times;</button>
-          </div>
-          <form id="formMenuOtomatis" onsubmit="simpanMenuOtomatis(event); tutupModalSheet('modalMenu');" class="space-y-3.5">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Nama Menu</label>
-              <input type="text" id="menuNamaInput" placeholder="Nama menu jualan..." required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Harga Jual Per Porsi (Rp)</label>
-              <input type="text" inputmode="numeric" id="menuHargaInput" placeholder="Contoh: 12.000" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1.5">Takaran Bahan Berporsi (Per 1 Porsi Menu)</label>
-              <div id="daftarPilihanBahanResep" class="space-y-2 max-h-56 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200"></div>
-            </div>
-            <div class="p-3 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between">
-              <span class="text-xs font-bold text-blue-900">Estimasi Kapasitas Menu:</span>
-              <span class="text-sm font-extrabold text-blue-700" id="estimasiKapasitasForm">0 porsi</span>
-            </div>
-            <div class="flex gap-2">
-              <button type="submit" id="btnSimpanMenu" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Menu</button>
-              <button type="button" id="btnBatalEditMenu" onclick="batalEditMenu()" class="hidden px-4 py-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-sm font-extrabold transition">Batal</button>
-            </div>
-          </form>
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900 mb-2">📋 Daftar Menu & Kapasitas Maksimal Otomatis</h2>
+          <input type="text" id="cariMenuInput" oninput="renderSemua()" placeholder="Cari nama menu atau bahan..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-500">
         </div>
-      </div>
-        <div class="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-          <div class="mb-4">
-            <h2 class="text-sm font-extrabold text-slate-900 mb-2">📋 Daftar Menu & Kapasitas Maksimal Otomatis</h2>
-            <input type="text" id="cariMenuInput" oninput="renderSemua()" placeholder="Cari nama menu atau bahan..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-500">
-          </div>
-          <div id="tbodyMenuOtomatis" class="space-y-3 max-h-[600px] overflow-y-auto pr-1"></div>
-        </div>
+        <div id="tbodyMenuOtomatis" class="space-y-3 max-h-[600px] overflow-y-auto pr-1"></div>
       </div>
     </section>
 
-    <!-- ================= HALAMAN PENJUALAN & STATUS KELUAR ================= -->
+    <!-- ================= HALAMAN PENJUALAN ================= -->
     <section id="page-penjualan" class="page-section">
-      <div id="panel_transaksi" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <!-- Form Penjualan & Form Status Keluar ditaruh di sini -->
-      <div class="lg:col-span-12 mb-4 grid grid-cols-2 gap-3">
+      <div class="mb-4 grid grid-cols-2 gap-3">
         <button type="button" onclick="bukaModalSheet('modalJual')" class="py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-sm flex justify-center items-center gap-2">
           🧾 Catat Penjualan
         </button>
@@ -418,111 +314,27 @@
           ⚠️ Catat Bahan Keluar
         </button>
       </div>
-
-      <!-- Modal Jual -->
-      <div id="modalJual" class="modal-sheet hidden">
-        <div class="modal-sheet-content">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-sm font-extrabold text-slate-900">🧾 Catat Penjualan Menu</h2>
-            <button type="button" onclick="tutupModalSheet('modalJual')" class="text-slate-400 text-2xl font-bold">&times;</button>
-          </div>
-          <form id="formPenjualanMenu" onsubmit="simpanPenjualanMenu(event); tutupModalSheet('modalJual');" class="space-y-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
-              <input type="date" id="jualTanggalInput" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Menu</label>
-              <select id="jualMenuSelect" onchange="onPilihMenuTransaksi()" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:border-blue-500 outline-none">
-                <option value="">-- Pilih Menu --</option>
-              </select>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Porsi Terjual</label>
-                <div class="flex items-center gap-1">
-                  <button type="button" onclick="ubahQtyTransaksi(-1)" class="px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-extrabold text-xs">-</button>
-                  <input type="number" id="jualQtyInput" min="1" value="1" oninput="hitungRingkasanTransaksi()" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-center outline-none">
-                  <button type="button" onclick="ubahQtyTransaksi(1)" class="px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-extrabold text-xs">+</button>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Harga / Porsi (Rp)</label>
-                <input type="text" inputmode="numeric" id="jualHargaInput" required oninput="this.value = formatRibuanInput(this.value); hitungRingkasanTransaksi();" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
-              </div>
-            </div>
-            <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between text-xs">
-              <span class="font-bold text-blue-900">Omzet: <span id="jualRingkasanOmzet" class="font-extrabold">Rp 0</span></span>
-              <span class="font-bold text-slate-600">Modal Bahan: <span id="jualRingkasanModal" class="font-extrabold text-amber-700">Rp 0</span></span>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Opsional)</label>
-              <input type="text" id="jualCatatanInput" placeholder="Misal: Bungkus / Makan di tempat" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none">
-            </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Penjualan</button>
-          </form>
-        </div>
-      </div>
-
-      <!-- Modal Basi -->
-      <div id="modalBasi" class="modal-sheet hidden">
-        <div class="modal-sheet-content">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-sm font-extrabold text-slate-900">⚠️ Catat Bahan Basi / Dipakai Sendiri</h2>
-            <button type="button" onclick="tutupModalSheet('modalBasi')" class="text-slate-400 text-2xl font-bold">&times;</button>
-          </div>
-          <form id="formStatusKeluar" onsubmit="simpanStatusKeluar(event); tutupModalSheet('modalBasi');" class="space-y-3">
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
-                <input type="date" id="keluarTanggalInput" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Status</label>
-                <select id="keluarStatusSelect" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold focus:bg-white focus:border-blue-500 outline-none">
-                  <option value="Basi">🥀 Basi</option>
-                  <option value="Dipakai Sendiri">👨‍🍳 Dipakai Sendiri</option>
-                </select>
-              </div>
-            </div>
-            <div class="text-[10px] text-slate-400 italic mb-2">Ubah tanggal jika mencatat kejadian kemarin.</div>
-            <div class="border border-slate-200 rounded-xl bg-slate-50 overflow-hidden mt-2">
-              <div class="max-h-56 overflow-y-auto divide-y divide-slate-200">
-                <div id="listBahanKeluarBulk"></div>
-              </div>
-            </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Semua Bahan Keluar</button>
-          </form>
-        </div>
-      </div>
         
-        <div class="lg:col-span-8 space-y-4">
-          <!-- Tabel Riwayat Penjualan -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-              <h2 class="text-sm font-extrabold text-slate-900">📜 Riwayat Penjualan Menu</h2>
-              <input type="text" id="cariJualInput" oninput="renderSemua()" placeholder="Cari menu / catatan..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
-            </div>
-            <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[240px]">
-            <div id="tbodyRiwayatPenjualan" class="space-y-3 max-h-[400px] overflow-y-auto pr-1"></div>
-            </div>
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <h2 class="text-sm font-extrabold text-slate-900">📜 Riwayat Penjualan Menu</h2>
+            <input type="text" id="cariJualInput" oninput="renderSemua()" placeholder="Cari menu / catatan..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
           </div>
-          <!-- Tabel Riwayat Basi/Sendiri -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <h2 class="text-sm font-extrabold text-slate-900 mb-3">🥀🍽️ Riwayat Bahan Basi & Dimakan Sendiri</h2>
-            <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[220px]">
-            <div id="tbodyRiwayatKeluar" class="space-y-3 max-h-[300px] overflow-y-auto pr-1"></div>
-            </div>
-          </div>
+          <div id="tbodyRiwayatPenjualan" class="space-y-3 max-h-[400px] overflow-y-auto pr-1"></div>
+        </div>
+        
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <h2 class="text-sm font-extrabold text-slate-900 mb-3">🥀🍽️ Riwayat Bahan Basi & Dimakan Sendiri</h2>
+          <div id="tbodyRiwayatKeluar" class="space-y-3 max-h-[300px] overflow-y-auto pr-1"></div>
         </div>
       </div>
     </section>
 
     <!-- ================= HALAMAN LAPORAN ================= -->
     <section id="page-laporan" class="page-section">
-      
       <!-- Filter Periode -->
-      <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs font-bold text-slate-500 mr-1">Periode:</span>
           <button type="button" id="periodeBtn_harian" onclick="setPeriode('harian')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition">📅 Harian</button>
@@ -544,10 +356,10 @@
           </div>
           <span id="labelRentangPeriode" class="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100">Hari Ini</span>
         </div>
-      </section>
+      </div>
 
-      <!-- Panel Rekap Tambahan -->
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5">
+      <!-- Panel Rekap -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5">
         <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
           <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3">🍜 Rekap Porsi Terjual Per Menu</h2>
           <div id="rekapPerMenuList" class="space-y-2 max-h-[210px] overflow-y-auto pr-1"></div>
@@ -572,10 +384,10 @@
             </table>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- Komponen Modal -->
-      <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
           <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">🧮 Komponen Perhitungan Modal Keluar Terpakai</h2>
           <span class="text-[11px] text-slate-500">Modal Keluar = Terjual + Basi + Sendiri + Persen</span>
@@ -598,7 +410,8 @@
             <div class="text-sm font-extrabold text-amber-800 mt-0.5" id="compModalPersen">Rp 0</div>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
     <!-- ================= HALAMAN PENGATURAN ================= -->
     <section id="page-pengaturan" class="page-section">
@@ -614,10 +427,10 @@
       </div>
 
       <!-- Master TMP -->
-      <div id="panel_tmp" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm h-fit">
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <h2 class="text-sm font-extrabold text-slate-900 mb-1">💡 Tambah Referensi TMP</h2>
-          <p class="text-xs text-slate-500 mb-4">Referensi muncul sebagai kotak saran mengambang saat mengetik nama bahan</p>
+          <p class="text-xs text-slate-500 mb-4">Referensi muncul sebagai kotak saran saat mengetik nama bahan</p>
           <form id="formMasterTMP" onsubmit="simpanMasterTMP(event)" class="space-y-3">
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan Rapi</label>
@@ -641,14 +454,15 @@
             <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition">💾 Simpan ke Referensi TMP</button>
           </form>
         </div>
-        <div class="lg:col-span-8 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-          <h2 class="text-sm font-extrabold text-slate-900 mb-3">📚 Daftar Referensi Saran Mengambang (TMP)</h2>
-          <div class="table-responsive overflow-x-auto border border-slate-200 rounded-xl max-h-[420px]">
+        
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <h2 class="text-sm font-extrabold text-slate-900 mb-3">📚 Daftar Referensi TMP</h2>
           <div id="tbodyMasterTMP" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
-          </div>
         </div>
       </div>
     </section>
+
+    <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
 
     <!-- Modal Semua Aktivitas -->
     <div id="modalSemuaAktivitas" class="modal-sheet hidden">
@@ -675,6 +489,175 @@
           </div>
           <button type="button" onclick="simpanEditPorsi()" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Perubahan</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal Belanja -->
+    <div id="modalBelanja" class="modal-sheet hidden">
+      <div class="modal-sheet-content">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">➕ Catat Belanja Bahan</h2>
+          <button type="button" onclick="tutupModalSheet('modalBelanja')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <form id="formBelanjaBahan" onsubmit="simpanBelanjaBahan(event); tutupModalSheet('modalBelanja');" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Belanja</label>
+            <input type="date" id="belTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <div class="relative">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan <span class="text-[10px] font-semibold text-blue-600">(Saran TMP)</span></label>
+            <input type="text" id="belNamaBahan" autocomplete="off" onfocus="tampilkanSaranTMP()" oninput="tampilkanSaranTMP()" placeholder="Contoh: Ayam / Pangsit / Gas" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+            <div id="saranTMPDropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-blue-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Kemasan / Ukuran Beli <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
+            <input type="text" id="belKemasan" placeholder="Contoh: 1 kg / 1 pack" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Mode Perhitungan Bahan</label>
+            <select id="belMode" onchange="onUbahModeBelanja()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold focus:bg-white focus:border-blue-500 outline-none">
+              <option value="porsi">🍜 Bahan Berporsi Menu</option>
+              <option value="persen">🔥 Mode Persentase Pemakaian</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
+            <select id="belKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+              <option value="Bahan Baku Utama">🥩 Bahan Baku Utama</option>
+              <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
+              <option value="Minyak, Gas & Energi">🔥 Minyak, Gas & Energi</option>
+              <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
+              <option value="Operasional & Lainnya">🧹 Operasional & Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Modal Belanja (Rp)</label>
+            <input type="text" inputmode="numeric" id="belModal" placeholder="Contoh: 150.000" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <div id="wrapInputPorsiBahan">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Porsi Bahan</label>
+            <input type="number" id="belJumlahPorsi" min="1" value="1" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
+            <p class="text-[11px] text-slate-400 mt-1">Otomatis masuk ke pilihan bahan menu & menambah stok porsi.</p>
+          </div>
+          <div id="wrapInputPersenSisaAwal" class="hidden">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Sisa Awal Pemakaian (%)</label>
+            <div class="flex items-center gap-2">
+              <input type="range" id="belPersenSisaAwal" min="0" max="100" step="1" value="100" oninput="updateLabelPersenSisaAwal()" class="w-full">
+              <span id="labelPersenSisaAwal" class="text-sm font-extrabold text-amber-700 w-14 text-right">100%</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">100% = belum terpakai. Geser ke kiri jika sebagian sudah terpakai saat belanja.</p>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Belanja Bahan</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Menu -->
+    <div id="modalMenu" class="modal-sheet hidden">
+      <div class="modal-sheet-content">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900" id="judulModalMenu">➕ Tambah / Atur Menu Jualan</h2>
+          <button type="button" onclick="tutupModalSheet('modalMenu')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <form id="formMenuOtomatis" onsubmit="simpanMenuOtomatis(event); tutupModalSheet('modalMenu');" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Menu</label>
+            <input type="text" id="menuNamaInput" placeholder="Nama menu jualan..." required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Harga Jual Per Porsi (Rp)</label>
+            <input type="text" inputmode="numeric" id="menuHargaInput" placeholder="Contoh: 12.000" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">Takaran Bahan Berporsi (Per 1 Porsi Menu)</label>
+            <div id="daftarPilihanBahanResep" class="space-y-2 max-h-56 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between">
+            <span class="text-xs font-bold text-blue-900">Estimasi Kapasitas Menu:</span>
+            <span class="text-sm font-extrabold text-blue-700" id="estimasiKapasitasForm">0 porsi</span>
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" id="btnSimpanMenu" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Menu</button>
+            <button type="button" id="btnBatalEditMenu" onclick="batalEditMenu()" class="hidden px-4 py-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-sm font-extrabold transition">Batal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Jual -->
+    <div id="modalJual" class="modal-sheet hidden">
+      <div class="modal-sheet-content">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">🧾 Catat Penjualan Menu</h2>
+          <button type="button" onclick="tutupModalSheet('modalJual')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <form id="formPenjualanMenu" onsubmit="simpanPenjualanMenu(event); tutupModalSheet('modalJual');" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
+            <input type="date" id="jualTanggalInput" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Menu</label>
+            <select id="jualMenuSelect" onchange="onPilihMenuTransaksi()" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:border-blue-500 outline-none">
+              <option value="">-- Pilih Menu --</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Porsi Terjual</label>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="ubahQtyTransaksi(-1)" class="px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-extrabold text-xs">-</button>
+                <input type="number" id="jualQtyInput" min="1" value="1" oninput="hitungRingkasanTransaksi()" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-center outline-none">
+                <button type="button" onclick="ubahQtyTransaksi(1)" class="px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-extrabold text-xs">+</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Harga / Porsi (Rp)</label>
+              <input type="text" inputmode="numeric" id="jualHargaInput" required oninput="this.value = formatRibuanInput(this.value); hitungRingkasanTransaksi();" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between text-xs">
+            <span class="font-bold text-blue-900">Omzet: <span id="jualRingkasanOmzet" class="font-extrabold">Rp 0</span></span>
+            <span class="font-bold text-slate-600">Modal Bahan: <span id="jualRingkasanModal" class="font-extrabold text-amber-700">Rp 0</span></span>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Opsional)</label>
+            <input type="text" id="jualCatatanInput" placeholder="Misal: Bungkus / Makan di tempat" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none">
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Penjualan</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Basi -->
+    <div id="modalBasi" class="modal-sheet hidden">
+      <div class="modal-sheet-content">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">⚠️ Catat Bahan Basi / Dipakai Sendiri</h2>
+          <button type="button" onclick="tutupModalSheet('modalBasi')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <form id="formStatusKeluar" onsubmit="simpanStatusKeluar(event); tutupModalSheet('modalBasi');" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
+              <input type="date" id="keluarTanggalInput" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Status</label>
+              <select id="keluarStatusSelect" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold focus:bg-white focus:border-blue-500 outline-none">
+                <option value="Basi">🥀 Basi</option>
+                <option value="Dipakai Sendiri">👨‍🍳 Dipakai Sendiri</option>
+              </select>
+            </div>
+          </div>
+          <div class="text-[10px] text-slate-400 italic mb-2">Ubah tanggal jika mencatat kejadian kemarin.</div>
+          <div class="border border-slate-200 rounded-xl bg-slate-50 overflow-hidden mt-2">
+            <div class="max-h-56 overflow-y-auto divide-y divide-slate-200">
+              <div id="listBahanKeluarBulk"></div>
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Semua Bahan Keluar</button>
+        </form>
       </div>
     </div>
 
