@@ -2546,7 +2546,6 @@
       const containerBel = document.getElementById('tbodyRiwayatBelanja');
       const kwBel = (document.getElementById('cariBelanjaInput')?.value || '').trim().toLowerCase();
       
-      // HAPUS filter inPeriode agar semua riwayat tampil
       const filteredBel = state.riwayatBelanja.filter(r => {
         if (kwBel && !r.nama.toLowerCase().includes(kwBel) && !(r.kategori || '').toLowerCase().includes(kwBel)) return false;
         return true;
@@ -2579,7 +2578,7 @@
         `).join('');
       }
     }
-
+    
     function renderTabelMenuOtomatis() {
       const container = document.getElementById('tbodyMenuOtomatis');
       if (!container) return;
