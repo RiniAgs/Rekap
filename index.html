@@ -322,15 +322,15 @@
             <p class="text-xs text-slate-500">Belanja ulang nama sama otomatis menambah stok; mode persen bisa digeser langsung di barisnya</p>
           </div>
           <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[270px]">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-800 text-white sticky top-0">
+            <table class="w-full text-left border-collapse text-xs min-w-[700px]">
+              <thead class="bg-slate-800 text-white sticky top-0 z-20">
                 <tr>
-                  <th class="sticky left-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold">Nama Bahan & Kemasan</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Mode</th>
-                  <th class="px-3.5 py-2.5 font-bold text-right">Total Modal</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Sisa Stok / % Sisa</th>
-                  <th class="px-3.5 py-2.5 font-bold text-right">Terpakai vs Investasi</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Hapus</th>
+                  <th class="sticky top-0 left-0 z-30 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Nama Bahan & Kemasan</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Mode</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Total Modal</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Sisa Stok / % Sisa</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Terpakai vs Investasi</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Hapus</th>
                 </tr>
               </thead>
               <tbody id="tbodyStokBahan" class="divide-y divide-slate-100"></tbody>
@@ -392,15 +392,15 @@
           <p class="text-xs text-slate-500">Kapasitas dihitung otomatis dari sisa stok bahan berporsi pembentuk menu</p>
         </div>
         <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[480px]">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-800 text-white sticky top-0">
+          <table class="w-full text-left border-collapse text-xs min-w-[600px]">
+            <thead class="bg-slate-800 text-white sticky top-0 z-20">
               <tr>
-                <th class="sticky left-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold">Nama Menu</th>
-                <th class="px-3.5 py-2.5 font-bold text-right">Harga Jual</th>
-                <th class="px-3.5 py-2.5 font-bold">Resep Bahan / Porsi</th>
-                <th class="px-3.5 py-2.5 font-bold text-center">Kapasitas</th>
-                <th class="px-3.5 py-2.5 font-bold text-right">Potensi Laba</th>
-                <th class="px-3.5 py-2.5 font-bold text-center">Hapus</th>
+                <th class="sticky top-0 left-0 z-30 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Nama Menu</th>
+                <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Harga Jual</th>
+                <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Resep Bahan / Porsi</th>
+                <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Kapasitas Max</th>
+                <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Potensi Laba</th>
+                <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Hapus</th>
               </tr>
             </thead>
             <tbody id="tbodyMenuOtomatis" class="divide-y divide-slate-100"></tbody>
@@ -487,17 +487,17 @@
             <input type="text" id="cariJualInput" oninput="renderSemua()" placeholder="Cari menu / catatan..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
           </div>
           <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[240px]">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-800 text-white sticky top-0">
+            <table class="w-full text-left border-collapse text-xs min-w-[800px]">
+              <thead class="bg-slate-800 text-white sticky top-0 z-20">
                 <tr>
-                  <th class="sticky left-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold">Tanggal</th>
-                  <th class="px-3.5 py-2.5 font-bold">Menu</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Porsi</th>
-                  <th class="px-3.5 py-2.5 font-bold text-right">Harga Satuan</th>
-                  <th class="px-3.5 py-2.5 font-bold text-right">Total Omzet</th>
-                  <th class="px-3.5 py-2.5 font-bold text-right">Modal Bahan</th>
-                  <th class="px-3.5 py-2.5 font-bold">Catatan</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Aksi</th>
+                  <th class="sticky top-0 left-0 z-30 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Tanggal</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Menu</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Porsi</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Harga Satuan</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Total Omzet</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Modal Bahan</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Catatan</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody id="tbodyRiwayatPenjualan" class="divide-y divide-slate-100"></tbody>
@@ -507,15 +507,15 @@
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
           <h2 class="text-sm font-extrabold text-slate-900 mb-3">🥀🍽️ Riwayat Bahan Basi & Dimakan Sendiri (Periode Aktif)</h2>
           <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[220px]">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-800 text-white sticky top-0">
+            <table class="w-full text-left border-collapse text-xs min-w-[600px]">
+              <thead class="bg-slate-800 text-white sticky top-0 z-20">
                 <tr>
-                  <th class="sticky left-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold">Tanggal</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Status</th>
-                  <th class="px-3.5 py-2.5 font-bold">Nama Bahan</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Porsi</th>
-                  <th class="px-3.5 py-2.5 font-bold text-right">Nilai Modal Keluar</th>
-                  <th class="px-3.5 py-2.5 font-bold text-center">Aksi</th>
+                  <th class="sticky top-0 left-0 z-30 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Tanggal</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Status</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Nama Bahan</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Porsi</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Nilai Modal Keluar</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody id="tbodyRiwayatKeluar" class="divide-y divide-slate-100"></tbody>
@@ -556,15 +556,17 @@
       <div class="lg:col-span-8 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
         <h2 class="text-sm font-extrabold text-slate-900 mb-3">📚 Daftar Referensi Saran Mengambang (TMP)</h2>
         <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[420px]">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-800 text-white sticky top-0">
-              <tr>
-                <th class="px-3.5 py-2.5 font-bold">Nama Bahan & Kemasan</th>
-                <th class="px-3.5 py-2.5 font-bold text-center">Mode</th>
-                <th class="px-3.5 py-2.5 font-bold text-center">Nilai Acuan</th>
-                <th class="px-3.5 py-2.5 font-bold text-center">Hapus</th>
-              </tr>
-            </thead>
+            <table class="w-full text-left border-collapse text-xs min-w-[600px]">
+              <thead class="bg-slate-800 text-white sticky top-0 z-20">
+                <tr>
+                  <th class="sticky top-0 left-0 z-30 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Tanggal</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold whitespace-nowrap">Nama Bahan & Kemasan</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Mode</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Porsi / % Sisa Awal</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-right whitespace-nowrap">Harga Beli</th>
+                  <th class="sticky top-0 z-20 bg-slate-800 px-3.5 py-2.5 font-bold text-center whitespace-nowrap">Aksi</th>
+                </tr>
+              </thead>
             <tbody id="tbodyMasterTMP" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
@@ -2201,7 +2203,7 @@
               const psLabel = Number(ps).toFixed(ps % 1 === 0 ? 0 : 1);
               return `
                 <tr class="hover:bg-slate-50">
-                  <td class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5">
+                  <td class="sticky left-0 z-10 bg-white group-hover:bg-slate-50 shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5">
                     <div class="font-bold text-slate-800">${esc(b.nama)}${labelBatch}</div>
                     ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
                     ${tglLabel}
@@ -2237,7 +2239,7 @@
               const nilaiSisa = Math.round(modalPerPorsi * sisa);
               return `
                 <tr class="hover:bg-slate-50">
-                  <td class="sticky left-0 z-10 bg-white shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5">
+                  <td class="sticky left-0 z-10 bg-white group-hover:bg-slate-50 shadow-[2px_0_5px_rgba(0,0,0,0.05)] px-3.5 py-2.5">
                     <div class="font-bold text-slate-800">${esc(b.nama)}${labelBatch}</div>
                     ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
                     ${tglLabel}
