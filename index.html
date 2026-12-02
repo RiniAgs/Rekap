@@ -147,27 +147,57 @@
     <!-- ================= HALAMAN BERANDA ================= -->
     <section id="page-beranda" class="page-section active">
       
-      <!-- KPI Grid (DISALIN DARI KODE LAMA ANDA) -->
+      <!-- KPI Grid (LENGKAP DENGAN ID JS LAMA) -->
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 mb-4">
         <div class="bg-blue-50/50 rounded-2xl p-4 border border-blue-100 shadow-sm">
           <div class="text-[11px] font-semibold text-blue-700">Penjualan (Omzet)</div>
           <div class="text-lg sm:text-xl font-extrabold text-blue-800 mt-1" id="kpiOmzet">Rp 0</div>
           <div class="text-[10px] text-blue-600 mt-1">Porsi: <span id="kpiPorsiTerjual" class="font-bold">0</span></div>
         </div>
+        
         <div class="bg-emerald-50/50 rounded-2xl p-4 border border-emerald-100 shadow-sm">
-          <div class="text-[11px] font-semibold text-emerald-700">Stok Bahan</div>
+          <div class="text-[11px] font-semibold text-emerald-700">Modal Belanja</div>
           <div class="text-lg sm:text-xl font-extrabold text-emerald-800 mt-1" id="kpiTotalBelanja">Rp 0</div>
-          <div class="text-[10px] text-emerald-600 mt-1">Belanja: <span id="kpiJumlahBelanja" class="font-bold">0</span>x</div>
+          <div class="text-[10px] text-emerald-600 mt-1">Catatan: <span id="kpiJumlahBelanja" class="font-bold">0</span></div>
         </div>
+        
+        <div class="bg-orange-50/50 rounded-2xl p-4 border border-orange-100 shadow-sm">
+          <div class="text-[11px] font-semibold text-orange-700">Modal Keluar Terpakai</div>
+          <div class="text-lg sm:text-xl font-extrabold text-orange-800 mt-1" id="kpiModalTerpakai">Rp 0</div>
+          <div class="text-[10px] text-orange-600 mt-1">Terpakai periode ini</div>
+        </div>
+
         <div class="bg-indigo-50/50 rounded-2xl p-4 border border-indigo-100 shadow-sm">
           <div class="text-[11px] font-semibold text-indigo-700">Investasi Tersisa</div>
           <div class="text-lg sm:text-xl font-extrabold text-indigo-800 mt-1" id="kpiInvestasiBesok">Rp 0</div>
           <div class="text-[10px] text-indigo-600 mt-1" id="kpiPotensiOmzetSub">Potensi: Rp 0</div>
         </div>
+
         <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div class="text-[11px] font-semibold text-slate-600">Laba Bersih</div>
-          <div class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1" id="kpiUntungBersih">Rp 0</div>
+          <div>
+            <div class="text-[11px] font-semibold text-slate-600">Laba Bersih</div>
+            <div class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1" id="kpiUntungBersih">Rp 0</div>
+          </div>
           <div class="text-[9px] font-bold text-slate-400 mt-1" id="kpiUntungBersihDetail">Laba: Rp 0</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div class="text-[11px] font-semibold text-slate-500">Status Balik Modal</div>
+          <div class="mt-1" id="kpiBalikModalBadge">
+            <span class="inline-block px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-slate-100 text-slate-600">Belum Ada Data</span>
+          </div>
+          <div class="text-[10px] text-slate-500 mt-1" id="kpiBalikModalDetail">Pantau BEP</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between col-span-2 md:col-span-1">
+          <div>
+            <div class="text-[11px] font-semibold text-slate-500 mb-1">Analisis Potensi</div>
+            <select id="filterPotensi" onchange="onUbahFilterPotensi(this.value)" class="w-full text-[10px] bg-slate-100 hover:bg-slate-200 rounded-lg p-1.5 border border-slate-200 outline-none font-bold text-slate-700 cursor-pointer mb-2 truncate">
+              <option value="estimasi">Prediksi Omzet</option>
+            </select>
+            <div class="text-lg sm:text-xl font-extrabold text-emerald-600" id="kpiPotensiOmzetMain">Rp 0</div>
+          </div>
+          <div class="text-[10px] font-bold text-emerald-600 mt-1">Potensi Omzet</div>
         </div>
       </div>
 
