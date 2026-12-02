@@ -65,6 +65,13 @@
       .modal-sheet { align-items: center; }
       .modal-sheet-content { border-radius: 24px; max-width: 500px; margin: auto; }
     }
+    
+        /* Trik agar tombol simpan di Modal tidak tertutup keyboard HP */
+    @media (max-width: 768px) {
+      .modal-sheet-content {
+        padding-bottom: 120px !important; /* Memberi ruang kosong di bawah */
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
@@ -147,18 +154,31 @@
     <!-- ================= HALAMAN BERANDA ================= -->
     <section id="page-beranda" class="page-section active">
       
-      <!-- Filter Periode Beranda -->
-      <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm mb-4">
-        <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
-          <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">Periode:</span>
-          <button type="button" id="periodeBtn_beranda_harian" onclick="setPeriode('harian')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition whitespace-nowrap">📅 Harian</button>
-          <button type="button" id="periodeBtn_beranda_mingguan" onclick="setPeriode('mingguan')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">📆 Mingguan</button>
-          <button type="button" id="periodeBtn_beranda_bulanan" onclick="setPeriode('bulanan')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">🗓️ Bulanan</button>
-          <button type="button" id="periodeBtn_beranda_semua" onclick="setPeriode('semua')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">📊 Semua</button>
-        </div>
-        <div id="wrapTanggalAcuanBeranda" class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-           <span class="text-[11px] font-bold text-slate-600">Tgl Acuan:</span>
-           <input type="date" id="tanggalAcuanBeranda" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+      <!-- Filter Periode Beranda (Dropdown) -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+        <div class="flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-600">Periode Rekap</label>
+            <select id="filterPeriodeBeranda" onchange="setPeriode(this.value)" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none w-40">
+              <option value="harian">📅 Harian</option>
+              <option value="mingguan">📆 Mingguan</option>
+              <option value="bulanan">🗓️ Bulanan</option>
+              <option value="rentang">🎯 Pilih Sendiri</option>
+              <option value="semua">📊 Semua Waktu</option>
+            </select>
+          </div>
+          <div id="wrapTanggalAcuanBeranda" class="flex items-center justify-between border-t border-slate-100 pt-3">
+             <span class="text-[11px] font-bold text-slate-600">Tgl Acuan:</span>
+             <input type="date" id="tanggalAcuanBeranda" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+          </div>
+          <div id="wrapRentangTanggalBeranda" class="hidden flex items-center justify-between border-t border-slate-100 pt-3">
+             <span class="text-[11px] font-bold text-slate-600">Dari - Sampai:</span>
+             <div class="flex gap-1">
+                 <input type="date" id="tglDariInputBeranda" onchange="onUbahRentangTanggal()" class="px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-700 outline-none focus:border-blue-500">
+                 <span class="text-xs text-slate-400">-</span>
+                 <input type="date" id="tglSampaiInputBeranda" onchange="onUbahRentangTanggal()" class="px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-700 outline-none focus:border-blue-500">
+             </div>
+          </div>
         </div>
       </div>
 
@@ -333,28 +353,32 @@
 
     <!-- ================= HALAMAN LAPORAN ================= -->
     <section id="page-laporan" class="page-section">
-      <!-- Filter Periode -->
-      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-xs font-bold text-slate-500 mr-1">Periode:</span>
-          <button type="button" id="periodeBtn_harian" onclick="setPeriode('harian')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition">📅 Harian</button>
-          <button type="button" id="periodeBtn_mingguan" onclick="setPeriode('mingguan')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">📆 Mingguan</button>
-          <button type="button" id="periodeBtn_bulanan" onclick="setPeriode('bulanan')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">🗓️ Bulanan</button>
-          <button type="button" id="periodeBtn_rentang" onclick="setPeriode('rentang')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">🎯 Pilih Sendiri</button>
-          <button type="button" id="periodeBtn_semua" onclick="setPeriode('semua')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">📊 Semua</button>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <div id="wrapTanggalAcuan" class="flex flex-wrap items-center gap-2">
-            <label for="tanggalAcuan" class="text-xs font-bold text-slate-600">Tgl Acuan:</label>
-            <input type="date" id="tanggalAcuan" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+      <!-- Filter Periode Laporan (Dropdown) -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div class="flex items-center gap-3 w-full md:w-auto">
+            <label class="text-xs font-bold text-slate-600">Periode:</label>
+            <select id="filterPeriodeLaporan" onchange="setPeriode(this.value)" class="flex-1 md:w-48 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none">
+              <option value="harian">📅 Harian</option>
+              <option value="mingguan">📆 Mingguan</option>
+              <option value="bulanan">🗓️ Bulanan</option>
+              <option value="rentang">🎯 Pilih Sendiri</option>
+              <option value="semua">📊 Semua Waktu</option>
+            </select>
           </div>
-          <div id="wrapRentangTanggal" class="hidden flex-wrap items-center gap-1.5">
-            <label for="tglDariInput" class="text-xs font-bold text-slate-600">Dari:</label>
-            <input type="date" id="tglDariInput" onchange="onUbahRentangTanggal()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
-            <label for="tglSampaiInput" class="text-xs font-bold text-slate-600">S/d:</label>
-            <input type="date" id="tglSampaiInput" onchange="onUbahRentangTanggal()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="wrapTanggalAcuan" class="flex flex-wrap items-center gap-2">
+              <label for="tanggalAcuan" class="text-xs font-bold text-slate-600">Tgl Acuan:</label>
+              <input type="date" id="tanggalAcuan" onchange="onUbahTanggalAcuan()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+            </div>
+            <div id="wrapRentangTanggal" class="hidden flex-wrap items-center gap-1.5">
+              <label for="tglDariInput" class="text-xs font-bold text-slate-600">Dari:</label>
+              <input type="date" id="tglDariInput" onchange="onUbahRentangTanggal()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+              <label for="tglSampaiInput" class="text-xs font-bold text-slate-600">S/d:</label>
+              <input type="date" id="tglSampaiInput" onchange="onUbahRentangTanggal()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500">
+            </div>
+            <span id="labelRentangPeriode" class="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100">Hari Ini</span>
           </div>
-          <span id="labelRentangPeriode" class="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100">Hari Ini</span>
         </div>
       </div>
 
@@ -482,13 +506,15 @@
           <h2 class="text-sm font-extrabold text-slate-900" id="judulEditPorsi">Edit Porsi</h2>
           <button type="button" onclick="tutupModalSheet('modalEditPorsi')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
-        <div class="space-y-4">
+        
+        <form onsubmit="event.preventDefault(); simpanEditPorsi();" class="space-y-4">
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-2" id="labelEditPorsi">Jumlah Porsi / Persen</label>
-            <input type="number" id="inputEditPorsi" step="0.1" class="w-full px-3 py-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
+            <input type="number" id="inputEditPorsi" step="0.1" required class="w-full px-3 py-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
           </div>
-          <button type="button" onclick="simpanEditPorsi()" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Perubahan</button>
-        </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Perubahan</button>
+        </form>
+        
       </div>
     </div>
 
@@ -1005,36 +1031,28 @@
 
     function setPeriode(periode) {
       periodeAktif = periode;
-      
-      ['harian', 'mingguan', 'bulanan', 'rentang', 'semua'].forEach(p => {
-        // Update tombol di Beranda
-        const btnBeranda = document.getElementById('periodeBtn_beranda_' + p);
-        if (btnBeranda) {
-          btnBeranda.className = (p === periode)
-            ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition whitespace-nowrap'
-            : 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap';
-        }
-        // Update tombol di Laporan
-        const btnLaporan = document.getElementById('periodeBtn_' + p);
-        if (btnLaporan) {
-          btnLaporan.className = (p === periode)
-            ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition'
-            : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
-        }
-      });
+
+      // Sinkronkan Dropdown
+      const selBeranda = document.getElementById('filterPeriodeBeranda');
+      const selLaporan = document.getElementById('filterPeriodeLaporan');
+      if (selBeranda) selBeranda.value = periode;
+      if (selLaporan) selLaporan.value = periode;
 
       const wrapAcuan = document.getElementById('wrapTanggalAcuan');
       const wrapRentang = document.getElementById('wrapRentangTanggal');
       const wrapAcuanBeranda = document.getElementById('wrapTanggalAcuanBeranda');
+      const wrapRentangBeranda = document.getElementById('wrapRentangTanggalBeranda');
 
       if (periode === 'rentang') {
         if (wrapAcuan) wrapAcuan.classList.add('hidden');
-        if (wrapAcuanBeranda) wrapAcuanBeranda.classList.add('hidden');
         if (wrapRentang) { wrapRentang.classList.remove('hidden'); wrapRentang.classList.add('flex'); }
+        if (wrapAcuanBeranda) wrapAcuanBeranda.classList.add('hidden');
+        if (wrapRentangBeranda) { wrapRentangBeranda.classList.remove('hidden'); wrapRentangBeranda.classList.add('flex'); }
       } else {
         if (wrapAcuan) wrapAcuan.classList.remove('hidden');
-        if (wrapAcuanBeranda) wrapAcuanBeranda.classList.remove('hidden');
         if (wrapRentang) { wrapRentang.classList.add('hidden'); wrapRentang.classList.remove('flex'); }
+        if (wrapAcuanBeranda) wrapAcuanBeranda.classList.remove('hidden');
+        if (wrapRentangBeranda) { wrapRentangBeranda.classList.add('hidden'); wrapRentangBeranda.classList.remove('flex'); }
       }
       renderSemua();
     }
@@ -1044,7 +1062,6 @@
       const tglLaporan = document.getElementById('tanggalAcuan');
       
       let tgl = '';
-      // Cek dari mana user mengubah tanggalnya (Beranda atau Laporan)
       if (document.activeElement && document.activeElement.id === 'tanggalAcuanBeranda') {
         tgl = tglBeranda.value;
         if (tglLaporan) tglLaporan.value = tgl;
@@ -1064,15 +1081,33 @@
     function onUbahRentangTanggal() {
       const dariEl = document.getElementById('tglDariInput');
       const sampaiEl = document.getElementById('tglSampaiInput');
-      let dari = dariEl ? dariEl.value : '';
-      let sampai = sampaiEl ? sampaiEl.value : '';
+      const dariElBeranda = document.getElementById('tglDariInputBeranda');
+      const sampaiElBeranda = document.getElementById('tglSampaiInputBeranda');
+      
+      let dari = '', sampai = '';
+      
+      if (document.activeElement && document.activeElement.id.includes('Beranda')) {
+          dari = dariElBeranda.value;
+          sampai = sampaiElBeranda.value;
+          if (dariEl) dariEl.value = dari;
+          if (sampaiEl) sampaiEl.value = sampai;
+      } else {
+          dari = dariEl ? dariEl.value : '';
+          sampai = sampaiEl ? sampaiEl.value : '';
+          if (dariElBeranda) dariElBeranda.value = dari;
+          if (sampaiElBeranda) sampaiElBeranda.value = sampai;
+      }
+
       if (dari && sampai && dari > sampai) {
         sampai = dari;
         if (sampaiEl) sampaiEl.value = sampai;
+        if (sampaiElBeranda) sampaiElBeranda.value = sampai;
       }
       if (dari) {
         const acuanEl = document.getElementById('tanggalAcuan');
+        const acuanElBeranda = document.getElementById('tanggalAcuanBeranda');
         if (acuanEl) acuanEl.value = dari;
+        if (acuanElBeranda) acuanElBeranda.value = dari;
       }
       renderSemua();
     }
@@ -3158,7 +3193,7 @@
       setupModeAplikasiPWA();
       
       const today = getTodayYMD();
-      ['tanggalAcuan', 'tanggalAcuanBeranda', 'tglDariInput', 'tglSampaiInput', 'belTanggal', 'jualTanggalInput', 'keluarTanggalInput'].forEach(id => {
+      ['tanggalAcuan', 'tanggalAcuanBeranda', 'tglDariInput', 'tglSampaiInput', 'tglDariInputBeranda', 'tglSampaiInputBeranda', 'belTanggal', 'jualTanggalInput', 'keluarTanggalInput'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = today;
       });
