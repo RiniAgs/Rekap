@@ -1398,11 +1398,10 @@
         showToast('Mengecek Token...');
 
         // 3. Tes kirim ke Google
-        const formData = new URLSearchParams();
-        formData.append('payload', JSON.stringify({ token: tempSyncConfig.apiToken, state: state, deletedIds: pendingDeletedIds, queue: syncQueue }));
         fetch(tempSyncConfig.webAppUrl, {
           method: 'POST',
-          body: formData
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ token: tempSyncConfig.apiToken, state: state, deletedIds: pendingDeletedIds, queue: syncQueue })
         })
         .then(resp => resp.json())
         .then(hasil => {
@@ -1471,11 +1470,10 @@
       // Snapshot apa yang akan dikirim
       const sendingDeleted = JSON.parse(JSON.stringify(pendingDeletedIds));
       try {
-        const formData = new URLSearchParams();
-        formData.append('payload', JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue }));
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
-          body: formData
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue })
         });
         
         const hasil = await resp.json().catch(() => ({}));
@@ -1535,11 +1533,10 @@
       if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
       isSyncRunning = true;
       try {
-        const formData = new URLSearchParams();
-        formData.append('payload', JSON.stringify({ action: 'get', token: syncConfig.apiToken }));
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
-          body: formData
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'get', token: syncConfig.apiToken })
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || data.success === false) throw new Error(data.message || `HTTP ${resp.status}`);
