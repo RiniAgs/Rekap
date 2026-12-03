@@ -1698,7 +1698,7 @@
     function simpanBelanjaBahan(e) {
       e.preventDefault();
       const tanggal = document.getElementById('belTanggal').value;
-      const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const jam = (jamEl && jamEl.value) ? jamEl.value : new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
       const nama = document.getElementById('belNamaBahan').value.trim();
       const kemasan = document.getElementById('belKemasan').value.trim();
       const mode = document.getElementById('belMode').value;
@@ -1779,6 +1779,7 @@
       
       const nowIso = new Date().toISOString();
       const tanggal = getTodayYMD();
+      const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
       const newRiwayatId = 'BEL-' + Date.now();
       
       // 1. Simpan ke Riwayat Belanja
@@ -2435,7 +2436,7 @@
       }
 
       const tanggal = document.getElementById('jualTanggalInput').value;
-      const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const jam = (jamEl && jamEl.value) ? jamEl.value : new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
       const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       const orderId = generateOrderId(); // ID unik struk: INV-YYMMDD-XXXX
       
@@ -2567,7 +2568,7 @@
     function simpanStatusKeluar(e) {
       e.preventDefault();
       const tanggal = document.getElementById('keluarTanggalInput').value;
-      const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const jam = (jamEl && jamEl.value) ? jamEl.value : new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
       const status = document.getElementById('keluarStatusSelect').value;
       const inputs = Array.from(document.querySelectorAll('.keluar-qty-input'));
       
@@ -3093,7 +3094,7 @@
             <div class="flex justify-between items-start mb-2">
               <div>
                 <div class="font-bold text-slate-800 text-sm">${esc(r.nama)}</div>
-                <div class="text-[10px] text-slate-500 mt-0.5">${esc(r.tanggal)} • ${esc(r.kemasan || 'Tanpa Kemasan')}</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${esc(r.tanggal)}${r.jam ? ' • ' + esc(r.jam) : ''} • ${esc(r.kemasan || 'Tanpa Kemasan')}</div>
               </div>
               <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600">${esc(r.kategori || 'Bahan Baku')}</span>
             </div>
