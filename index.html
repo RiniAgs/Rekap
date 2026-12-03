@@ -1514,39 +1514,59 @@
 
     async function tarikDataDariSheet(silent = true) {
       if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
+      
       isSyncRunning = true;
-      try {
-        const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
-        // Trik Cache Buster: Tambahkan &_t= waktu agar browser tidak pakai cache lama
-        const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}&_t=${Date.now()}`;
-        
-        const resp = await fetch(endpoint, {
-          method: 'GET',
-          mode: 'cors',
-          headers: { 'Accept': 'application/json' }
-        });
-        
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || data.success === false) throw new Error(data.message || `HTTP ${resp.status}`);
-        if (data.state && typeof data.state === 'object') {
-          state = {
-            bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
-            riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
-            menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
-            penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
-            statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
-            masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : []
-          };
-          migrasiPersenSisa();
-          simpanState();
-          renderSemua();
+      const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
+      
+      // Nama fungsi callback unik
+      const callbackName = 'gasCallback_' + Date.now();
+      
+      // Buat URL JSONP
+      const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}&callback=${callbackName}&_t=${Date.now()}`;
+
+      // Buat tag script dinamis
+      const script = document.createElement('script');
+      script.src = endpoint;
+
+      // Fungsi yang akan dipanggil oleh Google setelah data diterima
+      window[callbackName] = function(data) {
+        try {
+          if (data && data.success === false) {
+            throw new Error(data.message || 'Gagal menarik data.');
+          }
+          
+          if (data && data.state && typeof data.state === 'object') {
+            state = {
+              bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
+              riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
+              menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
+              penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
+              statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
+              masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : []
+            };
+            migrasiPersenSisa();
+            simpanState();
+            renderSemua();
+            if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
+          }
+        } catch (err) {
+          if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
+        } finally {
+          // Bersihkan
+          delete window[callbackName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+          isSyncRunning = false;
         }
-        if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
-      } catch (err) {
-        if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
-      } finally {
+      };
+
+      script.onerror = function() {
+        if (!silent) showToast('Gagal terhubung ke Spreadsheet.', 'error');
+        delete window[callbackName];
+        if (script.parentNode) script.parentNode.removeChild(script);
         isSyncRunning = false;
-      }
+      };
+
+      document.body.appendChild(script);
     }
 
     function mulaiAutoSyncBerkala() {
