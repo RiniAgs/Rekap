@@ -1,18 +1,13 @@
       // sw.js di github
-      
-const CACHE_NAME = 'rekap-kuliner-v1';
-// Hanya cache file milik kita sendiri untuk menghindari blokir CORS dari CDN luar
+
+const CACHE_NAME = 'rekap-kuliner-v2'; // Versi dinaikkan agar cache lama terhapus
 const ASSETS = [
   './',
   './index.html'
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS);
-    })
-  );
+  e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
   self.skipWaiting();
 });
 
@@ -24,22 +19,27 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  // Jangan ganggu request ke ekstensi browser atau API eksternal
   if (e.request.url.startsWith('chrome-extension') || e.request.url.includes('script.google.com')) return;
 
+  // Jika yang diminta adalah halaman HTML (navigasi), ambil dari internet dulu (Network-First)
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request).then(response => {
+        return caches.open(CACHE_NAME).then(cache => {
+          cache.put(e.request, response.clone());
+          return response;
+        });
+      }).catch(() => {
+        return caches.match('./index.html'); // Fallback ke cache jika offline
+      })
+    );
+    return;
+  }
+
+  // Untuk file lain (CSS, JS, Gambar), gunakan Cache-First
   e.respondWith(
     caches.match(e.request).then((res) => {
-      // Jika ada di cache, pakai itu
-      if (res) return res;
-      
-      // Jika tidak ada, ambil dari internet
-      return fetch(e.request).then(response => {
-        // (Opsional) Simpan file yang berhasil didownload ke cache
-        return response;
-      }).catch(() => {
-        // Jika offline total, tampilkan index.html
-        return caches.match('./index.html');
-      });
+      return res || fetch(e.request);
     })
   );
 });
