@@ -1385,39 +1385,21 @@
     }
 
     function simpanTokenSync() {
-      const tokenInput = document.getElementById('syncTokenInput').value.trim();
-      if (tokenInput.length < 3) {
-        showToast('Token terlalu pendek. Periksa kembali.', 'error');
-        return;
-      }
-      
-      tutupModalSync();
-      showToast('Mengecek Token...');
+  const tokenInput = document.getElementById('syncTokenInput').value.trim();
+  if (tokenInput.length < 3) {
+    showToast('Token terlalu pendek. Periksa kembali.', 'error');
+    return;
+  }
+  
+  tutupModalSync();
+  showToast('Mengecek Token...');
 
-      const tempSyncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
-      
-      // Simpan sementara config untuk dites
-      syncConfig = tempSyncConfig;
+  syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
+  try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
 
-      // 1. Tembak token ke Google (Mode No-CORS agar tidak diblokir browser)
-      fetch(DEFAULT_WEBAPP_URL, {
-        method: 'POST',
-        mode: 'no-cors', // Trik bypass CORS Google
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ token: tokenInput }) // Cukup kirim token
-      })
-      .then(() => {
-        // 2. Apapun hasilnya, kita coba tarik data.
-        // Jika token salah, fungsi tarikDataDariSheet akan menangkap error.
-        setTimeout(() => {
-          tarikDataDariSheet(false);
-        }, 600);
-      })
-      .catch(err => {
-        showToast('Koneksi gagal. Periksa internet Anda.', 'error');
-        syncConfig = { webAppUrl: '', apiToken: '' };
-      });
-    }
+  // Langsung tarik data (validasi token & koneksi di dalam fungsi ini)
+  tarikDataDariSheet(false);
+}
 
     function lepasSync() {
       bukaModalKonfirmasi(
@@ -1512,62 +1494,70 @@
       }
     }
 
-    async function tarikDataDariSheet(silent = true) {
-      if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
-      
-      isSyncRunning = true;
-      const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
-      
-      // Nama fungsi callback unik
-      const callbackName = 'gasCallback_' + Date.now();
-      
-      // Buat URL JSONP
-      const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}&callback=${callbackName}&_t=${Date.now()}`;
+async function tarikDataDariSheet(silent = true) {
+  if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
+  
+  isSyncRunning = true;
+  const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
+  const callbackName = 'gasCallback_' + Date.now();
+  const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}&callback=${callbackName}&_t=${Date.now()}`;
 
-      // Buat tag script dinamis
-      const script = document.createElement('script');
-      script.src = endpoint;
+  const script = document.createElement('script');
+  script.src = endpoint;
 
-      // Fungsi yang akan dipanggil oleh Google setelah data diterima
-      window[callbackName] = function(data) {
-        try {
-          if (data && data.success === false) {
-            throw new Error(data.message || 'Gagal menarik data.');
-          }
-          
-          if (data && data.state && typeof data.state === 'object') {
-            state = {
-              bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
-              riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
-              menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
-              penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
-              statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
-              masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : []
-            };
-            migrasiPersenSisa();
-            simpanState();
-            renderSemua();
-            if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
-          }
-        } catch (err) {
-          if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
-        } finally {
-          // Bersihkan
-          delete window[callbackName];
-          if (script.parentNode) script.parentNode.removeChild(script);
-          isSyncRunning = false;
-        }
-      };
-
-      script.onerror = function() {
-        if (!silent) showToast('Gagal terhubung ke Spreadsheet.', 'error');
-        delete window[callbackName];
-        if (script.parentNode) script.parentNode.removeChild(script);
-        isSyncRunning = false;
-      };
-
-      document.body.appendChild(script);
+  // --- TAMBAHAN TIMEOUT AGAR TIDAK STUCK ---
+  const timeoutId = setTimeout(() => {
+    if (isSyncRunning) {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      delete window[callbackName];
+      isSyncRunning = false;
+      if (!silent) showToast('Gagal terhubung. Cek koneksi atau pastikan Web App di-set "Anyone".', 'error');
+      updateStatusSyncUI();
     }
+  }, 8000); // Tunggu max 8 detik
+
+  window[callbackName] = function(data) {
+    clearTimeout(timeoutId);
+    try {
+      if (data && data.success === false) {
+        throw new Error(data.message || 'Gagal menarik data.');
+      }
+      
+      if (data && data.state && typeof data.state === 'object') {
+        state = {
+          bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
+          riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
+          menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
+          penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
+          statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
+          masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : []
+        };
+        migrasiPersenSisa();
+        simpanState();
+        renderSemua();
+        if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
+      }
+    } catch (err) {
+      if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
+    } finally {
+      delete window[callbackName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+      isSyncRunning = false;
+      updateStatusSyncUI();
+    }
+  };
+
+  script.onerror = function() {
+    clearTimeout(timeoutId);
+    if (!silent) showToast('Gagal terhubung ke Spreadsheet. Pastikan akses Web App "Anyone".', 'error');
+    delete window[callbackName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+    isSyncRunning = false;
+    updateStatusSyncUI();
+  };
+
+  document.body.appendChild(script);
+}
 
     function mulaiAutoSyncBerkala() {
       if (autoSyncTimer) clearInterval(autoSyncTimer);
