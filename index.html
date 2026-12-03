@@ -1402,7 +1402,8 @@
         fetch(tempSyncConfig.webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: tempSyncConfig.apiToken, state: state, deletedIds: pendingDeletedIds, queue: syncQueue })
+          // HANYA kirim token untuk validasi. Jangan kirim state agar Sheet tidak tertimpa data kosong.
+          body: JSON.stringify({ token: tempSyncConfig.apiToken })
         })
         .then(resp => resp.json())
         .then(hasil => {
@@ -2568,6 +2569,60 @@
       );
     }
 
+    // Fungsi Baru untuk Hapus 1 Pesanan (Bisa Multi-Menu)
+    function hapusOrderPenjualan(orderId) {
+      const items = state.penjualanList.filter(j => (j.orderId || j.id) === orderId);
+      if (items.length === 0) return;
+      
+      bukaModalKonfirmasi(
+        'Hapus Transaksi Penjualan',
+        `Hapus seluruh pesanan ini (${items.length} item)? Stok bahan akan dikembalikan.`,
+        function() {
+          const nowIso = new Date().toISOString();
+          items.forEach(item => {
+            if (Array.isArray(item.consumedBatches) && item.consumedBatches.length > 0) {
+              item.consumedBatches.forEach(cb => {
+                const bahan = state.bahanStok.find(b => b.id === cb.bahanId);
+                if (!bahan) return;
+                if (Array.isArray(bahan.batches)) {
+                  const batch = bahan.batches.find(x => x.batchId === cb.batchId);
+                  if (batch) {
+                    if (bahan.mode === 'persen') batch.persenSisa = Math.min(100, Number(batch.persenSisa) + cb.qty);
+                    else batch.sisaPorsi += cb.qty;
+                    batch.updatedAt = nowIso;
+                  }
+                }
+                if (bahan.mode === 'persen') {
+                  bahan.persenSisa = Math.min(100, Number(bahan.persenSisa) + cb.qty);
+                } else {
+                  bahan.sisaPorsi += cb.qty;
+                }
+                bahan.updatedAt = nowIso;
+              });
+            } else {
+              const menu = state.menuList.find(m => m.id === item.menuId || m.nama === item.namaMenu);
+              if (menu && Array.isArray(menu.resep)) {
+                menu.resep.forEach(r => {
+                  const kembali = (parseInt(r.takaran, 10) || 0) * item.qty;
+                  const bahan = state.bahanStok.find(b => b.id === r.bahanId);
+                  if (bahan && kembali > 0) { bahan.sisaPorsi += kembali; bahan.updatedAt = nowIso; }
+                });
+              }
+            }
+            trashBin.push({ sheetKey: 'penjualanList', data: item, deletedAt: nowIso });
+            simpanTrash();
+            catatHapus('penjualanList', item.id);
+          });
+          
+          // Hapus semua item dari pesanan ini
+          state.penjualanList = state.penjualanList.filter(j => (j.orderId || j.id) !== orderId);
+          simpanState();
+          renderSemua();
+          showToast(`Transaksi pesanan dihapus permanen & stok dikembalikan.`);
+        }
+      );
+    }
+
     function simpanStatusKeluar(e) {
       e.preventDefault();
       const tanggal = document.getElementById('keluarTanggalInput').value;
@@ -2575,11 +2630,11 @@
       const status = document.getElementById('keluarStatusSelect').value;
       const inputs = Array.from(document.querySelectorAll('.keluar-qty-input'));
       
-      let adaYangDihapus = false;
       const nowIso = new Date().toISOString();
       let pesanError = '';
+      const dataKeluar = [];
 
-      // Loop semua bahan yang diinput
+      // FASE 1: VALIDASI SEMUA BAHAN
       for (const inp of inputs) {
         const qty = parseFloat(inp.value) || 0;
         if (qty <= 0) continue;
@@ -2589,16 +2644,21 @@
         const bahan = state.bahanStok.find(b => b.id === bahanId);
         if (!bahan) continue;
 
-        // Validasi stok
         if (bahanMode === 'porsi') {
           if (bahan.sisaPorsi < qty) { pesanError = `Sisa ${bahan.nama} hanya ${bahan.sisaPorsi} porsi.`; break; }
         } else {
           if (Number(bahan.persenSisa) < qty) { pesanError = `Sisa ${bahan.nama} hanya ${bahan.persenSisa}%.`; break; }
         }
+        dataKeluar.push({ qty, bahanId, bahanMode, bahan });
+      }
 
-        adaYangDihapus = true;
+      if (pesanError) { showToast(pesanError, 'error'); renderSemua(); return; }
+      if (dataKeluar.length === 0) { showToast('Isi minimal 1 qty bahan yang keluar.', 'error'); return; }
 
-        // Hitung Nilai Modal
+      // FASE 2: EKSEKUSI PEMOTONGAN STOK (SEMUA VALID)
+      dataKeluar.forEach(item => {
+        const { qty, bahanMode, bahan } = item;
+        
         let nilaiModal = 0;
         if (bahanMode === 'porsi') {
           const totalPorsiAwal = (parseInt(bahan.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
@@ -2608,7 +2668,6 @@
           nilaiModal = Math.round((bahan.totalModal / 100) * qty);
         }
 
-        // Potong Stok & Batch
         const consumedBatches = [];
         if (Array.isArray(bahan.batches) && bahan.batches.length > 0) {
           const sortedBatches = [...bahan.batches].sort((a, b) => (a.tanggalBeli || '').localeCompare(b.tanggalBeli || ''));
@@ -2630,15 +2689,11 @@
         else bahan.persenSisa = Math.max(0, Number(bahan.persenSisa) - qty);
         bahan.updatedAt = nowIso;
 
-        // Catat ke list status keluar
         state.statusKeluarList.unshift({ 
           id: 'KLR-' + Date.now() + '-' + Math.random().toString(36).slice(2,5), 
           tanggal, jam, status, bahanId: bahan.id, namaBahan: bahan.nama, qty, nilaiModal, consumedBatches, updatedAt: nowIso 
         });
-      }
-
-      if (pesanError) { showToast(pesanError, 'error'); renderSemua(); return; }
-      if (!adaYangDihapus) { showToast('Isi minimal 1 qty bahan yang keluar.', 'error'); return; }
+      });
 
       simpanState();
       simpanAntreanSync('statusKeluarBulk', { status });
@@ -2659,10 +2714,18 @@
           if (Array.isArray(item.consumedBatches) && Array.isArray(bahan.batches)) {
             item.consumedBatches.forEach(cb => {
               const batch = bahan.batches.find(x => x.batchId === cb.batchId);
-              if (batch) { batch.sisaPorsi += cb.qty; batch.updatedAt = nowIso; }
+              if (batch) { 
+                if (bahan.mode === 'persen') batch.persenSisa = Math.min(100, Number(batch.persenSisa) + cb.qty);
+                else batch.sisaPorsi += cb.qty; 
+                batch.updatedAt = nowIso; 
+              }
             });
           }
-          bahan.sisaPorsi += item.qty;
+          if (bahan.mode === 'persen') {
+            bahan.persenSisa = Math.min(100, Number(bahan.persenSisa) + item.qty);
+          } else {
+            bahan.sisaPorsi += item.qty;
+          }
           bahan.updatedAt = nowIso;
         }
         trashBin.push({ sheetKey: 'statusKeluarList', data: item, deletedAt: new Date().toISOString() });
