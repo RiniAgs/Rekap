@@ -1,3 +1,4 @@
+      // index.html di github
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -531,6 +532,33 @@
       </div>
     </div>
 
+    <!-- Modal Quick Add Bahan (Dari Form Jual) -->
+    <div id="modalQuickAdd" class="modal-sheet hidden" style="z-index: 60;">
+      <div class="modal-sheet-content">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">➕ Tambah Stok Cepat</h2>
+          <button type="button" onclick="tutupModalSheet('modalQuickAdd')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <form onsubmit="event.preventDefault(); simpanQuickAddBahan();" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan</label>
+            <input type="text" id="quickAddNama" required placeholder="Contoh: Plastik / Ayam" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold outline-none">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Porsi</label>
+              <input type="number" id="quickAddPorsi" required min="1" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Modal (Rp)</label>
+              <input type="text" inputmode="numeric" id="quickAddModal" required placeholder="10.000" oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Stok</button>
+        </form>
+      </div>
+    </div>
+
     <!-- Modal Belanja -->
     <div id="modalBelanja" class="modal-sheet hidden">
       <div class="modal-sheet-content">
@@ -640,6 +668,9 @@
             <select id="jualMenuSelect" onchange="onPilihMenuTransaksi()" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:border-blue-500 outline-none">
               <option value="">-- Pilih Menu --</option>
             </select>
+          </div>
+          <div class="text-right -mt-1 mb-2">
+            <button type="button" onclick="bukaModalSheet('modalQuickAdd')" class="text-[10px] font-bold text-blue-600 hover:underline">➕ Bahan Habis? Tambah Stok Cepat</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -1671,6 +1702,46 @@
       updateLabelPersenSisaAwal();
       renderSemua();
       showToast(`Belanja "${nama}" tersimpan & stok terbarui!`);
+    }
+
+    function simpanQuickAddBahan() {
+      const nama = document.getElementById('quickAddNama').value.trim();
+      const porsi = parseInt(document.getElementById('quickAddPorsi').value, 10) || 1;
+      const modal = parseRibuanInput(document.getElementById('quickAddModal').value);
+      if (!nama || modal <= 0) { showToast('Isi nama bahan dan modal dengan benar.', 'error'); return; }
+      
+      const nowIso = new Date().toISOString();
+      const tanggal = getTodayYMD();
+      const newRiwayatId = 'BEL-' + Date.now();
+      
+      // 1. Simpan ke Riwayat Belanja
+      state.riwayatBelanja.unshift({ id: newRiwayatId, tanggal, nama, kemasan: '', mode: 'porsi', modal, porsiAwal: porsi, persenSisaAwal: 100, kategori: 'Bahan Baku Utama', updatedAt: nowIso });
+      
+      // 2. Simpan ke Stok Bahan
+      const newBatch = { batchId: 'BAT-' + Date.now(), riwayatId: newRiwayatId, tanggalBeli: tanggal, modal, porsiAwal: porsi, sisaPorsi: porsi, persenSisaAwal: 100, persenSisa: 100, updatedAt: nowIso };
+      let stok = state.bahanStok.find(b => b.nama.toLowerCase() === nama.toLowerCase() && b.mode === 'porsi');
+      
+      if (stok) {
+        stok.batches.push(newBatch);
+        stok.totalModal += modal;
+        stok.sisaPorsi += porsi;
+        stok.updatedAt = nowIso;
+      } else {
+        stok = { id: 'BHN-' + Date.now(), nama, kemasan: '', mode: 'porsi', totalModal: modal, sisaPorsi: porsi, persenSisa: 100, updatedAt: nowIso, batches: [newBatch] };
+        state.bahanStok.push(stok);
+      }
+      
+      // 3. Update TMP
+      const existingTmp = state.masterTMP.find(t => t.nama.toLowerCase() === nama.toLowerCase());
+      if (!existingTmp) state.masterTMP.push({ id: 'TMP-' + Date.now(), nama, kemasan: '', mode: 'porsi', defaultVal: porsi, updatedAt: nowIso });
+      
+      simpanState();
+      simpanAntreanSync('belanjaCepat', { nama, modal });
+      tutupModalSheet('modalQuickAdd');
+      
+      // 4. Refresh dropdown di form Jual agar bahan baru langsung terbaca kapasitasnya
+      renderDropdownTransaksi(); 
+      showToast(`Stok "${nama}" ditambahkan!`);
     }
 
     function updatePersenSisa(bahanId, batchId, nilaiBaru) {
@@ -2836,7 +2907,10 @@
                 <div class="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center text-2xl">🍲</div>
                 <div>
                   <h3 class="text-sm font-extrabold text-slate-900">${esc(m.nama)}</h3>
-                  <div class="text-[11px] font-bold text-slate-600 mt-0.5">${formatRupiah(m.harga)}</div>
+                  <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-[11px] font-bold text-slate-600">${formatRupiah(m.harga)}</span>
+                    <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-100">Modal: ${formatRupiah(modalPerPorsi)}</span>
+                  </div>
                 </div>
               </div>
               ${badgeStatus}
@@ -3258,6 +3332,12 @@
       sinkronAwal();
       mulaiAutoSyncBerkala();
     };
+          // Registrasi Service Worker untuk Mode Offline
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').then(() => {
+          console.log('Service Worker: Aktif (Siap Offline)');
+        }).catch(err => console.log('Service Worker gagal:', err));
+      }
   </script>
 </body>
 </html>
