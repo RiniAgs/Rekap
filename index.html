@@ -161,20 +161,28 @@
 
   <!-- Header Top -->
   <header class="top-header">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">🍜</div>
-      <div>
-        <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight" id="pageTitle">Rekap Kuliner</h1>
-        <div class="flex items-center gap-2 mt-0.5">
+    <div class="flex items-center gap-2 w-full">
+      <!-- LEFT: Logo (beranda) ATAU Tombol Back (halaman lain) -->
+      <div class="flex items-center gap-2 shrink-0 w-10">
+        <div id="headerLogo" class="w-8 h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">🍜</div>
+        <button id="btnBackHeader" type="button" onclick="bukaHalaman('beranda')" class="header-icon-btn hidden" title="Kembali ke Beranda">←</button>
+      </div>
+      
+      <!-- CENTER/LEFT: Title + Badges -->
+      <div class="flex-1 min-w-0" id="headerTitleBlock">
+        <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate text-left" id="pageTitle">Rekap Kuliner</h1>
+        <div id="headerBadges" class="flex items-center gap-2 mt-0.5 justify-start">
           <span id="badgeKoneksi" class="text-[9px] font-extrabold text-emerald-600">● Online</span>
           <span id="badgeAntrean" class="hidden text-[9px] font-bold text-amber-600">⏳ Antrean</span>
           <span id="badgeKonflik" class="hidden text-[9px] font-bold text-rose-600 cursor-pointer hover:underline" onclick="bukaModalKonflik()">⚠️ Konflik</span>
         </div>
       </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <button type="button" onclick="bukaModalSheet('modalPanduan')" class="header-icon-btn" title="Panduan Angka">🧭</button>
-      <button type="button" onclick="bukaHalaman('pengaturan')" class="header-icon-btn">⚙️</button>
+      
+      <!-- RIGHT: Action Icons -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" onclick="bukaModalSheet('modalPanduan')" class="header-icon-btn" title="Panduan">🧭</button>
+        <button type="button" id="btnHeaderSettings" onclick="bukaHalaman('pengaturan')" class="header-icon-btn">⚙️</button>
+      </div>
     </div>
   </header>
 
@@ -1009,6 +1017,27 @@
       // Update Judul Header
       const titleEl = document.getElementById('pageTitle');
       if (titleEl) titleEl.textContent = judulHalaman[namaHalaman] || 'Rekap Kuliner';
+
+      // Header Layout: Beranda (logo kiri + judul kiri) vs Halaman lain (back kiri + judul tengah)
+      const isBeranda = namaHalaman === 'beranda';
+      const isPengaturan = namaHalaman === 'pengaturan';
+      const btnBack = document.getElementById('btnBackHeader');
+      const headerLogo = document.getElementById('headerLogo');
+      const headerBadges = document.getElementById('headerBadges');
+      const btnSettings = document.getElementById('btnHeaderSettings');
+
+      if (btnBack) btnBack.classList.toggle('hidden', isBeranda);
+      if (headerLogo) headerLogo.classList.toggle('hidden', !isBeranda);
+
+      if (titleEl) {
+        titleEl.classList.toggle('text-center', !isBeranda);
+        titleEl.classList.toggle('text-left', isBeranda);
+      }
+      if (headerBadges) {
+        headerBadges.classList.toggle('justify-center', !isBeranda);
+        headerBadges.classList.toggle('justify-start', isBeranda);
+      }
+      if (btnSettings) btnSettings.classList.toggle('hidden', isPengaturan);
 
       // Update Bottom Nav Active State
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -3097,14 +3126,21 @@
       const modalSendiri = keluarPeriode.filter(k => k.status === 'Dimakan Sendiri').reduce((acc, k) => acc + k.nilaiModal, 0);
 
       let modalPersen = 0;
-      const bahanPersen = state.bahanStok.filter(b => b.mode === 'persen');
-      const hitungModalPersenBahan = b => Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100);
-      if (periodeAktif === 'semua') {
-        modalPersen = bahanPersen.reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
+      const logPersenList = Array.isArray(state.logPersen) ? state.logPersen : [];
+      if (logPersenList.length > 0) {
+        // Gunakan log persen (paling akurat per tanggal)
+        modalPersen = logPersenList.filter(l => inPeriode(l.tanggal, rentang)).reduce((a, l) => a + (l.nilaiModal || 0), 0);
       } else {
-        const namaPersenDiPeriode = new Set(belanjaPeriode.filter(b => b.mode === 'persen').map(b => b.nama.toLowerCase()));
-        modalPersen = bahanPersen.filter(b => namaPersenDiPeriode.has(b.nama.toLowerCase()) || (100 - (Number(b.persenSisa) || 0)) > 0)
-          .reduce((acc, b) => acc + hitungModalPersenBahan(b), 0);
+        // Fallback jika belum ada log persen
+        const bahanPersen = state.bahanStok.filter(b => b.mode === 'persen');
+        const hitungModalPersenBahan = b => Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100);
+        if (periodeAktif === 'semua') {
+          modalPersen = bahanPersen.reduce((a, b) => a + hitungModalPersenBahan(b), 0);
+        } else {
+          const namaPersenDiPeriode = new Set(belanjaPeriode.filter(b => b.mode === 'persen').map(b => b.nama.toLowerCase()));
+          modalPersen = bahanPersen.filter(b => namaPersenDiPeriode.has(b.nama.toLowerCase()))
+            .reduce((a, b) => a + hitungModalPersenBahan(b), 0);
+        }
       }
 
       // 1. Hitung HPP
