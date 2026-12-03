@@ -60,7 +60,7 @@
     /* Form Modal Style */
     .modal-sheet { position: fixed; inset: 0; z-index: 50; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px); display: flex; align-items: flex-end; justify-content: center; }
     .modal-sheet.hidden { display: none !important; }
-    .modal-sheet-content { background: #fff; width: 100%; max-width: 600px; border-radius: 24px 24px 0 0; max-height: 90vh; overflow-y: auto; padding: 24px; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    .modal-sheet-content { background: #fff; width: 100%; max-width: 600px; border-radius: 24px 24px 0 0; max-height: 90vh; overflow-y: auto; padding: 24px; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-sizing: border-box; }
     .modal-sheet.show .modal-sheet-content { transform: translateY(0); }
     @media (min-width: 768px) {
       .modal-sheet { align-items: center; }
@@ -621,35 +621,34 @@
 
     <!-- Modal Menu -->
     <div id="modalMenu" class="modal-sheet hidden">
-      <div class="modal-sheet-content">
-        <div class="flex justify-between items-center mb-4">
+      <div class="modal-sheet-content w-full">
+        <div class="flex justify-between items-center mb-4 w-full">
           <h2 class="text-sm font-extrabold text-slate-900" id="judulModalMenu">➕ Tambah / Atur Menu Jualan</h2>
           <button type="button" onclick="tutupModalSheet('modalMenu')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
-        <form id="formMenuOtomatis" onsubmit="simpanMenuOtomatis(event)" class="space-y-3.5">
-          <div>
+        <form id="formMenuOtomatis" onsubmit="simpanMenuOtomatis(event)" class="space-y-3.5 w-full">
+          <div class="w-full">
             <label class="block text-xs font-bold text-slate-600 mb-1">Nama Menu</label>
             <input type="text" id="menuNamaInput" placeholder="Nama menu jualan..." required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
           </div>
-          <div>
+          <div class="w-full">
             <label class="block text-xs font-bold text-slate-600 mb-1">Harga Jual Per Porsi (Rp)</label>
             <input type="text" inputmode="numeric" id="menuHargaInput" placeholder="Contoh: 12.000" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
           </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-600 mb-1.5">Resep Bahan (Per 1 Porsi Menu)</label>
-        <select id="selectBahanMenu" onchange="tambahBahanMenu(this.value); this.value='';" class="w-full mb-2 text-xs bg-white border border-slate-200 rounded-lg p-2 text-slate-700 outline-none font-semibold">
-          <option value="">+ Pilih Bahan untuk Ditambahkan</option>
-        </select>
-        <div id="listBahanMenuResep" class="space-y-1.5 max-h-56 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200">
-          <div class="text-[10px] text-slate-400 text-center py-2 italic">Belum ada bahan dipilih.</div>
-        </div>
-      </div>
+          <div class="w-full">
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">Resep Bahan (Per 1 Porsi Menu)</label>
+            <select id="selectBahanMenu" onchange="tambahBahanMenu(this.value); this.value='';" class="w-full mb-2 text-xs bg-white border border-slate-200 rounded-lg p-2 text-slate-700 outline-none font-semibold">
+              <option value="">+ Pilih Bahan untuk Ditambahkan</option>
+            </select>
+            <div id="listBahanMenuResep" class="space-y-1.5 max-h-56 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200 w-full">
+              <div class="text-[10px] text-slate-400 text-center py-2 italic">Belum ada bahan dipilih.</div>
+            </div>
           </div>
-          <div class="p-3 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between">
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between w-full">
             <span class="text-xs font-bold text-blue-900">Estimasi Kapasitas Menu:</span>
             <span class="text-sm font-extrabold text-blue-700" id="estimasiKapasitasForm">0 porsi</span>
           </div>
-          <div class="flex gap-2">
+          <div class="flex gap-2 w-full">
             <button type="submit" id="btnSimpanMenu" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-xs">💾 Simpan Menu</button>
             <button type="button" id="btnBatalEditMenu" onclick="batalEditMenu()" class="hidden px-4 py-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-sm font-extrabold transition">Batal</button>
           </div>
