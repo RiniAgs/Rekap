@@ -652,51 +652,80 @@
       </div>
     </div>
 
-    <!-- Modal Jual -->
+    <!-- ================= MODAL PENJUALAN ================= -->
     <div id="modalJual" class="modal-sheet hidden">
       <div class="modal-sheet-content">
         <div class="flex justify-between items-center mb-4">
-          <h2 class="text-sm font-extrabold text-slate-900">🧾 Catat Penjualan Menu</h2>
+          <h2 class="text-sm font-extrabold text-slate-900">🧾 Catat Penjualan (Multi-Menu)</h2>
           <button type="button" onclick="tutupModalSheet('modalJual')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
-        <form id="formPenjualanMenu" onsubmit="simpanPenjualanMenu(event); tutupModalSheet('modalJual');" class="space-y-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
-            <input type="date" id="jualTanggalInput" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
-          </div>
+        
+        <!-- 1. Form Pilih Menu & Kustomisasi -->
+        <form id="formPenjualanMenu" onsubmit="event.preventDefault(); tambahKeKeranjang();" class="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200 mb-4">
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Menu</label>
-            <select id="jualMenuSelect" onchange="onPilihMenuTransaksi()" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:border-blue-500 outline-none">
+            <select id="jualMenuSelect" onchange="onPilihMenuTransaksi()" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:border-blue-500 outline-none">
               <option value="">-- Pilih Menu --</option>
             </select>
           </div>
-          <div class="text-right -mt-1 mb-2">
-            <button type="button" onclick="bukaModalSheet('modalQuickAdd')" class="text-[10px] font-bold text-blue-600 hover:underline">➕ Bahan Habis? Tambah Stok Cepat</button>
+
+          <!-- Kustomisasi Bahan (Add-on) -->
+          <div id="wrapKustomisasiBahan" class="hidden">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Bahan Terpakai (Bisa Diubah / Tambah)</label>
+            <div id="listBahanJual" class="space-y-1.5 max-h-40 overflow-y-auto p-2 bg-white rounded-xl border border-slate-200"></div>
+            
+            <!-- Dropdown Tambah Bahan Ekstra -->
+            <select id="selectBahanEkstra" onchange="tambahBahanEkstra(this.value); this.value='';" class="mt-2 w-full text-[11px] bg-white border border-slate-200 rounded-lg p-1.5 text-slate-600 outline-none font-semibold">
+              <option value="">+ Tambah Bahan Ekstra (Ceker / Plastik / dll)</option>
+            </select>
           </div>
-          <div class="grid grid-cols-2 gap-2">
+
+          <div class="grid grid-cols-2 gap-2 mt-3">
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Porsi Terjual</label>
               <div class="flex items-center gap-1">
                 <button type="button" onclick="ubahQtyTransaksi(-1)" class="px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-extrabold text-xs">-</button>
-                <input type="number" id="jualQtyInput" min="1" value="1" oninput="hitungRingkasanTransaksi()" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-center outline-none">
+                <input type="number" id="jualQtyInput" min="1" value="1" oninput="hitungRingkasanTransaksi()" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-center outline-none">
                 <button type="button" onclick="ubahQtyTransaksi(1)" class="px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-extrabold text-xs">+</button>
               </div>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Harga / Porsi (Rp)</label>
-              <input type="text" inputmode="numeric" id="jualHargaInput" required oninput="this.value = formatRibuanInput(this.value); hitungRingkasanTransaksi();" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
+              <input type="text" inputmode="numeric" id="jualHargaInput" required oninput="this.value = formatRibuanInput(this.value); hitungRingkasanTransaksi();" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold outline-none">
             </div>
           </div>
-          <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between text-xs">
-            <span class="font-bold text-blue-900">Omzet: <span id="jualRingkasanOmzet" class="font-extrabold">Rp 0</span></span>
-            <span class="font-bold text-slate-600">Modal Bahan: <span id="jualRingkasanModal" class="font-extrabold text-amber-700">Rp 0</span></span>
+
+          <div class="p-2.5 rounded-xl bg-blue-100/50 border border-blue-200 flex items-center justify-between text-xs">
+            <span class="font-bold text-blue-900">Subtotal: <span id="jualRingkasanOmzet" class="font-extrabold">Rp 0</span></span>
+            <span class="font-bold text-slate-600">Modal: <span id="jualRingkasanModal" class="font-extrabold text-amber-700">Rp 0</span></span>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Opsional)</label>
-            <input type="text" id="jualCatatanInput" placeholder="Misal: Bungkus / Makan di tempat" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none">
-          </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Penjualan</button>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs mt-2">➕ Tambah ke Keranjang</button>
         </form>
+
+        <!-- 2. Daftar Keranjang -->
+        <div class="mb-4">
+          <h3 class="text-xs font-extrabold text-slate-800 mb-2 flex justify-between">
+            <span>Keranjang Belanja</span>
+            <span id="badgeCountKeranjang" class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">0 Item</span>
+          </h3>
+          <div id="listKeranjangPenjualan" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+            <div class="text-[11px] text-slate-400 text-center py-4 italic">Keranjang masih kosong.</div>
+          </div>
+        </div>
+
+        <!-- 3. Tombol Simpan Transaksi -->
+        <div class="border-t border-slate-200 pt-4 flex gap-2">
+          <div class="flex-1 flex flex-col justify-center">
+             <span class="text-[10px] text-slate-500">Tanggal: <input type="date" id="jualTanggalInput" required class="text-[10px] bg-slate-50 border border-slate-200 rounded px-1 py-0.5 outline-none"></span>
+             <span class="text-[10px] text-slate-500 mt-1">Catatan: <input type="text" id="jualCatatanInput" placeholder="-" class="text-[10px] bg-slate-50 border border-slate-200 rounded px-1 py-0.5 outline-none w-full"></span>
+          </div>
+          <button type="button" onclick="simpanSemuaPenjualan()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition shadow-sm flex flex-col items-center justify-center">
+            <span>💾 Simpan</span>
+            <span class="text-[10px] font-normal opacity-90" id="totalKeranjangText">Rp 0</span>
+          </button>
+        </div>
+
       </div>
     </div>
 
@@ -779,6 +808,8 @@
     let localResetAt = 0;
     let filterPotensiAktif = 'estimasi';
     let editMenuId = null; // Menyimpan ID menu yang sedang diedit
+    let currentResepJual = []; // Menyimpan resep yang sedang dijual (bisa diedit)
+    let keranjangPenjualan = []; // Menyimpan list item yang akan dibeli
     let autoSyncTimer = null;
     let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
     let trashBin = [];
@@ -837,6 +868,13 @@
       if (modal) {
         modal.classList.remove('show');
         setTimeout(() => modal.classList.add('hidden'), 300);
+        
+        // Jika yang ditutup adalah modal jual, bersihkan keranjang
+        if (id === 'modalJual') {
+          keranjangPenjualan = [];
+          renderKeranjang();
+          resetFormJual();
+        }
       }
     }
 
@@ -2153,6 +2191,78 @@
       const menuId = document.getElementById('jualMenuSelect').value;
       const menu = state.menuList.find(m => m.id === menuId);
       document.getElementById('jualHargaInput').value = menu ? formatRibuanInput(menu.harga) : '';
+      
+      const wrap = document.getElementById('wrapKustomisasiBahan');
+      if (menu) {
+        wrap.classList.remove('hidden');
+        // Salin resep bawaan menu ke variabel sementara agar bisa diedit
+        currentResepJual = menu.resep.map(r => ({ bahanId: r.bahanId, bahanNama: r.bahanNama, takaran: Number(r.takaran) }));
+        renderBahanJual();
+      } else {
+        wrap.classList.add('hidden');
+        currentResepJual = [];
+      }
+      
+      hitungRingkasanTransaksi();
+    }
+
+    function renderBahanJual() {
+      const container = document.getElementById('listBahanJual');
+      if (currentResepJual.length === 0) {
+        container.innerHTML = '<div class="text-[10px] text-slate-400 text-center py-2">Belum ada bahan.</div>';
+        return;
+      }
+
+      container.innerHTML = currentResepJual.map((r, idx) => {
+        const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
+        let sisaText = '0';
+        if (bahan) sisaText = bahan.mode === 'persen' ? `${bahan.persenSisa}%` : `${bahan.sisaPorsi} porsi`;
+        
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white p-1.5 rounded border border-slate-100">
+            <div class="min-w-0 flex-1">
+              <div class="text-[11px] font-bold text-slate-800 truncate">${esc(r.bahanNama)}</div>
+              <div class="text-[9px] text-slate-400">Sisa: ${sisaText}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="ubahQtyBahanJual(${idx}, -0.5)" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-xs font-bold">-</button>
+              <input type="number" step="0.5" value="${r.takaran}" onchange="ubahQtyBahanJual(${idx}, this.value, true)" class="w-10 text-center text-xs font-bold border-none outline-none bg-slate-50 rounded">
+              <button type="button" onclick="ubahQtyBahanJual(${idx}, 0.5)" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-xs font-bold">+</button>
+              <button type="button" onclick="hapusBahanJual(${idx})" class="ml-1 text-rose-500 hover:text-rose-700 text-xs font-bold px-1">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function ubahQtyBahanJual(idx, val, isDirect = false) {
+      if (isDirect) {
+        currentResepJual[idx].takaran = Math.max(0, parseFloat(val) || 0);
+      } else {
+        currentResepJual[idx].takaran = Math.max(0, (currentResepJual[idx].takaran || 0) + val);
+      }
+      renderBahanJual();
+      hitungRingkasanTransaksi();
+    }
+
+    function hapusBahanJual(idx) {
+      currentResepJual.splice(idx, 1);
+      renderBahanJual();
+      hitungRingkasanTransaksi();
+    }
+
+    function tambahBahanEkstra(bahanId) {
+      if (!bahanId) return;
+      const bahan = state.bahanStok.find(b => b.id === bahanId);
+      if (!bahan) return;
+
+      const existing = currentResepJual.find(r => r.bahanId === bahan.id);
+      if (existing) {
+        existing.takaran += 1;
+      } else {
+        currentResepJual.push({ bahanId: bahan.id, bahanNama: bahan.nama, takaran: 1 });
+      }
+      renderBahanJual();
       hitungRingkasanTransaksi();
     }
 
@@ -2164,107 +2274,223 @@
     }
 
     function hitungRingkasanTransaksi() {
-      const menuId = document.getElementById('jualMenuSelect').value;
-      const menu = state.menuList.find(m => m.id === menuId);
       const qty = Math.max(1, parseInt(document.getElementById('jualQtyInput').value, 10) || 1);
       const harga = parseRibuanInput(document.getElementById('jualHargaInput').value);
-      const modalPerPorsi = menu ? hitungModalPerPorsiMenu(menu.resep) : 0;
+      
+      let modalPerPorsi = 0;
+      currentResepJual.forEach(r => {
+        const takaran = parseFloat(r.takaran) || 0;
+        if (takaran > 0) {
+          const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
+          if (bahan) {
+            if (bahan.mode === 'persen') {
+              modalPerPorsi += (bahan.totalModal / 100) * takaran;
+            } else {
+              const totalPorsiAwal = (parseInt(bahan.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
+              const hargaPerPorsi = totalPorsiAwal > 0 ? (bahan.totalModal / totalPorsiAwal) : 0;
+              modalPerPorsi += hargaPerPorsi * takaran;
+            }
+          }
+        }
+      });
+      modalPerPorsi = Math.round(modalPerPorsi);
+
       document.getElementById('jualRingkasanOmzet').textContent = formatRupiah(qty * harga);
       document.getElementById('jualRingkasanModal').textContent = formatRupiah(qty * modalPerPorsi);
     }
 
-    function simpanPenjualanMenu(e) {
-      e.preventDefault();
-      const tanggal = document.getElementById('jualTanggalInput').value;
+    function tambahKeKeranjang() {
       const menuId = document.getElementById('jualMenuSelect').value;
       const qty = Math.max(1, parseInt(document.getElementById('jualQtyInput').value, 10) || 1);
       const harga = parseRibuanInput(document.getElementById('jualHargaInput').value);
-      const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       const menu = state.menuList.find(m => m.id === menuId);
-      if (!menu) { showToast('Tambahkan & pilih menu terlebih dahulu.', 'error'); return; }
-      for (const r of menu.resep) {
-        const butuh = (parseInt(r.takaran, 10) || 0) * qty;
-        if (butuh <= 0) continue;
-        const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
-        if (!bahan) {
-          showToast(`Gagal jual: Bahan "${r.bahanNama || 'tertentu'}" belum ada di stok. Silakan belanja dulu di Tab 1.`, 'error');
-          return;
-        }
-        if (bahan.mode === 'persen' && Number(bahan.persenSisa) < butuh) {
-          showToast(`Stok ${bahan.nama} tidak cukup (Sisa: ${bahan.persenSisa}%).`, 'error');
-          return;
-        }
-        if (bahan.mode === 'porsi' && bahan.sisaPorsi < butuh) {
-          showToast(`Stok ${bahan.nama} tidak cukup (Sisa: ${bahan.sisaPorsi} porsi).`, 'error');
-          return;
-        }
-      }
-      const nowIso = new Date().toISOString();
-      const consumedBatches = [];
-      menu.resep.forEach(r => {
-        const butuhTotal = (parseInt(r.takaran, 10) || 0) * qty;
-        if (butuhTotal <= 0) return;
-        const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
-        if (!bahan) return;
-        
-        // Cek jika yang dipakai adalah bahan persen
-        if (bahan.mode === 'persen') {
-          bahan.persenSisa = Math.max(0, Number(bahan.persenSisa) - butuhTotal);
-          bahan.updatedAt = nowIso;
-          
-          // Potong dari batch persen (FIFO)
-          if (Array.isArray(bahan.batches) && bahan.batches.length > 0) {
-            const sortedBatches = [...bahan.batches].sort((a, b) =>
-              (a.tanggalBeli || a.updatedAt || '').localeCompare(b.tanggalBeli || b.updatedAt || '')
-            );
-            let sisa = butuhTotal;
-            for (const batch of sortedBatches) {
-              if (sisa <= 0) break;
-              const take = Math.min(sisa, Number(batch.persenSisa) || 0);
-              if (take > 0) {
-                batch.persenSisa = Math.max(0, Number(batch.persenSisa) - take);
-                batch.updatedAt = nowIso;
-                consumedBatches.push({ bahanId: bahan.id, batchId: batch.batchId, qty: take });
-                sisa -= take;
-              }
+
+      if (!menu) { showToast('Pilih menu terlebih dahulu!', 'error'); return; }
+      if (currentResepJual.length === 0) { showToast('Bahan tidak boleh kosong.', 'error'); return; }
+
+      // Hitung modal item ini
+      let modalPerPorsi = 0;
+      currentResepJual.forEach(r => {
+        const takaran = parseFloat(r.takaran) || 0;
+        if (takaran > 0) {
+          const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
+          if (bahan) {
+            if (bahan.mode === 'persen') {
+              modalPerPorsi += (bahan.totalModal / 100) * takaran;
+            } else {
+              const totalPorsiAwal = (parseInt(bahan.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
+              const hargaPerPorsi = totalPorsiAwal > 0 ? (bahan.totalModal / totalPorsiAwal) : 0;
+              modalPerPorsi += hargaPerPorsi * takaran;
             }
           }
-          return;
         }
+      });
 
-        // Logika untuk bahan Porsi (yang sudah ada)
-        if (!Array.isArray(bahan.batches) || bahan.batches.length === 0) {
-          bahan.sisaPorsi -= butuhTotal;
-          bahan.updatedAt = nowIso;
-          return;
-        }
-        
-        const sortedBatches = [...bahan.batches].sort((a, b) =>
-          (a.tanggalBeli || a.updatedAt || '').localeCompare(b.tanggalBeli || b.updatedAt || '')
-        );
-        let sisa = butuhTotal;
-        for (const batch of sortedBatches) {
-          if (sisa <= 0) break;
-          const take = Math.min(sisa, Number(batch.sisaPorsi) || 0);
-          if (take > 0) {
-            batch.sisaPorsi -= take;
-            batch.updatedAt = nowIso;
-            consumedBatches.push({ bahanId: bahan.id, batchId: batch.batchId, qty: take });
-            sisa -= take;
+      // Masukkan ke keranjang
+      keranjangPenjualan.push({
+        menuId: menu.id,
+        namaMenu: menu.nama,
+        qty: qty,
+        harga: harga,
+        modalBahanTerpakai: Math.round(modalPerPorsi) * qty,
+        resepAsli: JSON.parse(JSON.stringify(currentResepJual)) // Simpan salinan resepnya
+      });
+
+      renderKeranjang();
+      resetFormJual();
+    }
+
+    function renderKeranjang() {
+      const container = document.getElementById('listKeranjangPenjualan');
+      const badge = document.getElementById('badgeCountKeranjang');
+      const totalText = document.getElementById('totalKeranjangText');
+
+      if (keranjangPenjualan.length === 0) {
+        container.innerHTML = '<div class="text-[11px] text-slate-400 text-center py-4 italic">Keranjang masih kosong.</div>';
+        badge.textContent = '0 Item';
+        totalText.textContent = 'Rp 0';
+        return;
+      }
+
+      let totalOmzet = 0;
+      let totalQty = 0;
+
+      container.innerHTML = keranjangPenjualan.map((item, idx) => {
+        totalOmzet += (item.qty * item.harga);
+        totalQty += item.qty;
+        return `
+          <div class="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-200 shadow-sm">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-800">${esc(item.namaMenu)}</div>
+              <div class="text-[10px] text-slate-500">${item.qty} x ${formatRupiah(item.harga)}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-extrabold text-blue-700">${formatRupiah(item.qty * item.harga)}</div>
+              <button type="button" onclick="hapusDariKeranjang(${idx})" class="text-[9px] font-bold text-rose-500 hover:underline mt-1">Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      badge.textContent = `${totalQty} Porsi`;
+      totalText.textContent = formatRupiah(totalOmzet);
+    }
+
+    function hapusDariKeranjang(idx) {
+      keranjangPenjualan.splice(idx, 1);
+      renderKeranjang();
+    }
+
+    function resetFormJual() {
+      document.getElementById('jualMenuSelect').value = '';
+      document.getElementById('jualQtyInput').value = 1;
+      document.getElementById('jualHargaInput').value = '';
+      document.getElementById('wrapKustomisasiBahan').classList.add('hidden');
+      currentResepJual = [];
+      document.getElementById('jualRingkasanOmzet').textContent = 'Rp 0';
+      document.getElementById('jualRingkasanModal').textContent = 'Rp 0';
+    }
+
+    function simpanSemuaPenjualan() {
+      if (keranjangPenjualan.length === 0) {
+        showToast('Keranjang masih kosong. Tambah menu dulu.', 'error'); return;
+      }
+
+      const tanggal = document.getElementById('jualTanggalInput').value;
+      const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
+      
+      // 1. VALIDASI SEMUA STOK TERLEBIH DAHULU
+      for (const item of keranjangPenjualan) {
+        for (const r of item.resepAsli) {
+          const butuhTotal = (parseFloat(r.takaran) || 0) * item.qty;
+          if (butuhTotal <= 0) continue;
+          
+          const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
+          if (!bahan) { showToast(`Bahan "${r.bahanNama}" tidak ditemukan di stok.`, 'error'); return; }
+          
+          if (bahan.mode === 'persen' && Number(bahan.persenSisa) < butuhTotal) {
+            showToast(`Gagal: Stok ${bahan.nama} tidak cukup (Sisa: ${bahan.persenSisa}%).`, 'error'); return;
+          }
+          if (bahan.mode === 'porsi' && bahan.sisaPorsi < butuhTotal) {
+            showToast(`Gagal: Stok ${bahan.nama} tidak cukup (Sisa: ${bahan.sisaPorsi} porsi).`, 'error'); return;
           }
         }
-        bahan.sisaPorsi -= butuhTotal;
-        bahan.updatedAt = nowIso;
+      }
+
+      // 2. JIKA AMAN, POTONG STOK & SIMPAN KE STATE
+      const nowIso = new Date().toISOString();
+      let totalTransaksiSukses = 0;
+
+      keranjangPenjualan.forEach(item => {
+        const consumedBatches = [];
+        
+        // Potong stok
+        item.resepAsli.forEach(r => {
+          const butuhTotal = (parseFloat(r.takaran) || 0) * item.qty;
+          if (butuhTotal <= 0) return;
+          const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
+          if (!bahan) return;
+
+          if (bahan.mode === 'persen') {
+            bahan.persenSisa = Math.max(0, Number(bahan.persenSisa) - butuhTotal);
+            bahan.updatedAt = nowIso;
+            if (Array.isArray(bahan.batches)) {
+              let sisa = butuhTotal;
+              const sorted = [...bahan.batches].sort((a, b) => (a.tanggalBeli || '').localeCompare(b.tanggalBeli || ''));
+              for (const batch of sorted) {
+                if (sisa <= 0) break;
+                const take = Math.min(sisa, Number(batch.persenSisa) || 0);
+                if (take > 0) {
+                  batch.persenSisa -= take; batch.updatedAt = nowIso;
+                  consumedBatches.push({ bahanId: bahan.id, batchId: batch.batchId, qty: take });
+                  sisa -= take;
+                }
+              }
+            }
+            return;
+          }
+
+          if (!Array.isArray(bahan.batches) || bahan.batches.length === 0) {
+            bahan.sisaPorsi -= butuhTotal; bahan.updatedAt = nowIso; return;
+          }
+          
+          let sisa = butuhTotal;
+          const sorted = [...bahan.batches].sort((a, b) => (a.tanggalBeli || '').localeCompare(b.tanggalBeli || ''));
+          for (const batch of sorted) {
+            if (sisa <= 0) break;
+            const take = Math.min(sisa, Number(batch.sisaPorsi) || 0);
+            if (take > 0) {
+              batch.sisaPorsi -= take; batch.updatedAt = nowIso;
+              consumedBatches.push({ bahanId: bahan.id, batchId: batch.batchId, qty: take });
+              sisa -= take;
+            }
+          }
+          bahan.sisaPorsi -= butuhTotal; bahan.updatedAt = nowIso;
+        });
+
+        // Simpan list penjualan
+        state.penjualanList.unshift({ 
+          id: 'JUAL-' + Date.now() + '-' + Math.random().toString(36).slice(2,5), 
+          tanggal, menuId: item.menuId, namaMenu: item.namaMenu, 
+          qty: item.qty, harga: item.harga, modalBahanTerpakai: item.modalBahanTerpakai, 
+          catatan, consumedBatches, updatedAt: nowIso 
+        });
+        totalTransaksiSukses++;
       });
-      const modalBahanTerpakai = hitungModalPerPorsiMenu(menu.resep) * qty;
-      state.penjualanList.unshift({ id: 'JUAL-' + Date.now(), tanggal, menuId: menu.id, namaMenu: menu.nama, qty, harga, modalBahanTerpakai, catatan, consumedBatches, updatedAt: nowIso });
+
+      // 3. SIMPAN STATE & SYNC
       simpanState();
-      simpanAntreanSync('penjualan', { menu: menu.nama, qty });
-      document.getElementById('jualQtyInput').value = 1;
-      if (document.getElementById('jualCatatanInput')) document.getElementById('jualCatatanInput').value = '';
-      hitungRingkasanTransaksi();
+      simpanAntreanSync('penjualanMulti', { totalItem: totalTransaksiSukses });
+      
+      // 4. RESET
+      keranjangPenjualan = [];
+      renderKeranjang();
+      resetFormJual();
+      document.getElementById('jualCatatanInput').value = '';
+      
       renderSemua();
-      showToast(`Penjualan ${qty} porsi ${menu.nama} tersimpan & stok berkurang!`);
+      tutupModalSheet('modalJual');
+      showToast(`Berhasil! ${totalTransaksiSukses} jenis menu telah terjual.`);
     }
 
     function hapusPenjualanMenu(id) {
