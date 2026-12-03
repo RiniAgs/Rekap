@@ -447,6 +447,37 @@
         </div>
       </div>
 
+      <!-- Perbandingan Periode -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5" id="wrapPerbandingan">
+        <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3 flex items-center gap-2">
+          ⚖️ Perbandingan vs Periode Sebelumnya
+        </h2>
+        <div id="listPerbandingan" class="space-y-2"></div>
+      </div>
+
+      <!-- Analisis Hari Ramai/Sepi -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5">
+        <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3 flex items-center gap-2">
+          📅 Analisis Hari Ramai vs Sepi
+        </h2>
+        <div id="narasiHari" class="bg-blue-50/70 p-3 rounded-xl border border-blue-100 text-xs text-blue-900 mb-3 leading-relaxed">
+          Belum ada data yang cukup untuk dianalisis.
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="px-3 py-2 font-bold text-center">Hari</th>
+                <th class="px-3 py-2 font-bold text-right">Total Omzet</th>
+                <th class="px-3 py-2 font-bold text-right">Rata-rata / Hari</th>
+                <th class="px-3 py-2 font-bold text-center">Kontribusi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyHari" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Panel Rekap -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5">
         <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
@@ -498,6 +529,48 @@
             <div class="text-[11px] font-semibold text-amber-800">4. Modal Persen (Bertahap)</div>
             <div class="text-sm font-extrabold text-amber-800 mt-0.5" id="compModalPersen">Rp 0</div>
           </div>
+        </div>
+      </div>
+
+      <!-- Analisis Laba Menu -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5">
+        <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3">
+          🍲 Analisis Laba Per Menu
+        </h2>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs min-w-[500px]">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="px-3 py-2 font-bold">Menu</th>
+                <th class="px-3 py-2 font-bold text-center">Porsi</th>
+                <th class="px-3 py-2 font-bold text-right">Omzet</th>
+                <th class="px-3 py-2 font-bold text-right">Modal</th>
+                <th class="px-3 py-2 font-bold text-right">Laba</th>
+                <th class="px-3 py-2 font-bold text-center">Margin</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyLabaMenu" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bahan Paling Basi -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5" id="wrapBahanBasi">
+        <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3">
+          🥀 Bahan Paling Sering Basi
+        </h2>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs min-w-[400px]">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="px-3 py-2 font-bold">Nama Bahan</th>
+                <th class="px-3 py-2 font-bold text-right">Nilai Basi</th>
+                <th class="px-3 py-2 font-bold text-right">Total Belanja</th>
+                <th class="px-3 py-2 font-bold text-center">% Basi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyBahanBasi" class="divide-y divide-slate-100"></tbody>
+          </table>
         </div>
       </div>
 
@@ -559,7 +632,7 @@
     </section>
 
     <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
-    
+
     <!-- Modal Panduan Laporan -->
     <div id="modalPanduan" class="modal-sheet hidden">
       <div class="modal-sheet-content w-full">
@@ -616,7 +689,7 @@
         </div>
       </div>
     </div>
-
+    
     <!-- Modal Semua Aktivitas -->
     <div id="modalSemuaAktivitas" class="modal-sheet hidden">
       <div class="modal-sheet-content">
@@ -3409,6 +3482,218 @@
             </div>
           </div>
         `).join('');
+      }
+    }
+
+        function renderLaporanTambahan(rentang) {
+      // ==========================================
+      // 1. ANALISIS LABA MENU (6 KOLOM)
+      // ==========================================
+      const jualPeriode = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
+      const rekapMenu = {};
+      
+      jualPeriode.forEach(j => {
+        if (!rekapMenu[j.namaMenu]) rekapMenu[j.namaMenu] = { nama: j.namaMenu, porsi: 0, omzet: 0, modal: 0 };
+        rekapMenu[j.namaMenu].porsi += j.qty;
+        rekapMenu[j.namaMenu].omzet += (j.qty * j.harga);
+        rekapMenu[j.namaMenu].modal += (j.modalBahanTerpakai || 0);
+      });
+
+      const listLaba = Object.values(rekapMenu).map(m => {
+        const laba = m.omzet - m.modal;
+        const margin = m.omzet > 0 ? (laba / m.omzet) * 100 : 0;
+        return { ...m, laba, margin };
+      }).sort((a, b) => b.laba - a.laba); // Urutkan dari laba tertinggi
+
+      const tbodyLaba = document.getElementById('tbodyLabaMenu');
+      if (tbodyLaba) {
+        if (listLaba.length === 0) {
+          tbodyLaba.innerHTML = '<tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">Belum ada data penjualan.</td></tr>';
+        } else {
+          tbodyLaba.innerHTML = listLaba.map(m => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 font-bold text-slate-800 whitespace-nowrap">${esc(m.nama)}</td>
+              <td class="px-3 py-2 text-center text-slate-600">${m.porsi}</td>
+              <td class="px-3 py-2 text-right text-slate-700">${formatRupiah(m.omzet)}</td>
+              <td class="px-3 py-2 text-right text-amber-600">${formatRupiah(m.modal)}</td>
+              <td class="px-3 py-2 text-right font-bold text-emerald-600">${formatRupiah(m.laba)}</td>
+              <td class="px-3 py-2 text-center font-bold ${m.margin >= 40 ? 'text-emerald-600' : m.margin >= 20 ? 'text-amber-600' : 'text-rose-600'}">
+                ${Math.round(m.margin)}%
+              </td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      // ==========================================
+      // 2. BAHAN PALING BASI
+      // ==========================================
+      const keluarBasi = state.statusKeluarList.filter(k => k.status === 'Basi' && inPeriode(k.tanggal, rentang));
+      const rekapBasi = {};
+      
+      keluarBasi.forEach(k => {
+        if (!rekapBasi[k.namaBahan]) rekapBasi[k.namaBahan] = { nama: k.namaBahan, nilaiBasi: 0, totalBelanja: 0 };
+        rekapBasi[k.namaBahan].nilaiBasi += (k.nilaiModal || 0);
+      });
+      
+      // Cari total belanja per bahan di periode ini
+      state.riwayatBelanja.filter(b => inPeriode(b.tanggal, rentang)).forEach(b => {
+        if (rekapBasi[b.nama]) rekapBasi[b.nama].totalBelanja += (b.modal || 0);
+      });
+
+      const listBasi = Object.values(rekapBasi).map(b => {
+        const persen = b.totalBelanja > 0 ? (b.nilaiBasi / b.totalBelanja) * 100 : 100;
+        return { ...b, persen };
+      }).sort((a, b) => b.nilaiBasi - a.nilaiBasi); // Urut dari nilai basi terbesar
+
+      const tbodyBasi = document.getElementById('tbodyBahanBasi');
+      const wrapBasi = document.getElementById('wrapBahanBasi');
+      if (tbodyBasi && wrapBasi) {
+        if (listBasi.length === 0) {
+          wrapBasi.classList.add('hidden'); // Sembunyikan tabel jika tidak ada basi
+        } else {
+          wrapBasi.classList.remove('hidden');
+          tbodyBasi.innerHTML = listBasi.map(b => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 font-bold text-slate-800">${esc(b.nama)}</td>
+              <td class="px-3 py-2 text-right font-bold text-rose-600">${formatRupiah(b.nilaiBasi)}</td>
+              <td class="px-3 py-2 text-right text-slate-600">${formatRupiah(b.totalBelanja)}</td>
+              <td class="px-3 py-2 text-center font-bold ${b.persen >= 20 ? 'text-rose-600' : 'text-amber-600'}">${Math.round(b.persen)}%</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      // ==========================================
+      // 3. PERBANDINGAN PERIODE
+      // ==========================================
+      const wrapBanding = document.getElementById('wrapPerbandingan');
+      const listBanding = document.getElementById('listPerbandingan');
+      
+      if (wrapBanding && listBanding) {
+        // Hitung periode sebelumnya
+        if (rentang.start && rentang.end) {
+          const start = new Date(rentang.start);
+          const end = new Date(rentang.end);
+          const diffDays = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+          
+          const prevEnd = new Date(start);
+          prevEnd.setDate(prevEnd.getDate() - 1);
+          const prevStart = new Date(prevEnd);
+          prevStart.setDate(prevStart.getDate() - diffDays + 1);
+          
+          const prevStartStr = toYMD(prevStart);
+          const prevEndStr = toYMD(prevEnd);
+          const prevRange = { start: prevStartStr, end: prevEndStr };
+
+          // Hitung KPI Periode Sekarang
+          const omzetNow = jualPeriode.reduce((a, j) => a + (j.qty * j.harga), 0);
+          const porsiNow = jualPeriode.reduce((a, j) => a + j.qty, 0);
+          const modalNow = jualPeriode.reduce((a, j) => a + (j.modalBahanTerpakai || 0), 0);
+          const labaNow = omzetNow - modalNow;
+
+          // Hitung KPI Periode Lalu
+          const jualPrev = state.penjualanList.filter(j => inPeriode(j.tanggal, prevRange));
+          const omzetPrev = jualPrev.reduce((a, j) => a + (j.qty * j.harga), 0);
+          const porsiPrev = jualPrev.reduce((a, j) => a + j.qty, 0);
+          const modalPrev = jualPrev.reduce((a, j) => a + (j.modalBahanTerpakai || 0), 0);
+          const labaPrev = omzetPrev - modalPrev;
+
+          const buatBaris = (label, valNow, valPrev, isRupiah) => {
+            let pct = 0;
+            if (valPrev > 0) pct = ((valNow - valPrev) / valPrev) * 100;
+            else if (valNow > 0) pct = 100;
+            
+            const isUp = pct >= 0;
+            const icon = isUp ? '📈' : '📉';
+            const warna = isUp ? 'text-emerald-600' : 'text-rose-600';
+            const teksNow = isRupiah ? formatRupiah(valNow) : valNow;
+            const teksPrev = isRupiah ? formatRupiah(valPrev) : valPrev;
+
+            return `
+              <div class="flex justify-between items-center bg-slate-50 p-2 rounded-lg border border-slate-100 text-xs">
+                <span class="text-slate-600 font-semibold w-16">${label}</span>
+                <div class="flex-1 text-center text-[10px] text-slate-400">Lalu: ${teksPrev}</div>
+                <div class="flex-1 text-right font-bold text-slate-800">${teksNow}</div>
+                <div class="w-16 text-right font-extrabold ${warna}">${icon} ${Math.abs(Math.round(pct))}%</div>
+              </div>
+            `;
+          };
+
+          listBanding.innerHTML = 
+            buatBaris('Omzet', omzetNow, omzetPrev, true) +
+            buatBaris('Laba', labaNow, labaPrev, true) +
+            buatBaris('Porsi', porsiNow, porsiPrev, false);
+        } else {
+          listBanding.innerHTML = '<div class="text-[11px] text-slate-400 italic text-center">Pilih periode tertentu (Harian/Mingguan/Bulanan) untuk melihat perbandingan.</div>';
+        }
+      }
+
+      // ==========================================
+      // 4. ANALISIS HARI RAMAI / SEPI
+      // ==========================================
+      const tbodyHari = document.getElementById('tbodyHari');
+      const narasiEl = document.getElementById('narasiHari');
+
+      if (tbodyHari && narasiEl) {
+        const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const stats = days.map(d => ({ hari: d, omzet: 0, count: 0, rata: 0 }));
+
+        // Hitung total omzet & jumlah kemunculan hari dalam periode
+        jualPeriode.forEach(j => {
+          const d = new Date(j.tanggal);
+          const dayIdx = d.getDay();
+          stats[dayIdx].omzet += (j.qty * j.harga);
+        });
+
+        // Hitung ada berapa hari Senin, Selasa, dst dalam periode
+        if (rentang.start && rentang.end) {
+          let curr = new Date(rentang.start);
+          const endD = new Date(rentang.end);
+          while (curr <= endD) {
+            stats[curr.getDay()].count++;
+            curr.setDate(curr.getDate() + 1);
+          }
+        } else {
+          const uniqueDays = new Set(state.penjualanList.map(j => j.tanggal));
+          uniqueDays.forEach(tgl => { stats[new Date(tgl).getDay()].count++; });
+        }
+
+        const totalOmzetAll = stats.reduce((a, s) => a + s.omzet, 0);
+        
+        stats.forEach(s => {
+          s.rata = s.count > 0 ? s.omzet / s.count : 0;
+          s.kontribusi = totalOmzetAll > 0 ? (s.omzet / totalOmzetAll) * 100 : 0;
+        });
+
+        const sortedByRata = [...stats].sort((a, b) => b.rata - a.rata);
+        const best = sortedByRata[0];
+        const worst = sortedByRata[sortedByRata.length - 1];
+
+        if (totalOmzetAll === 0) {
+          narasiEl.innerHTML = 'Belum ada data omzet untuk dianalisis.';
+          tbodyHari.innerHTML = '<tr><td colspan="4" class="px-3 py-4 text-center text-slate-400">Kosong.</td></tr>';
+        } else {
+          const rasio = worst.rata > 0 ? (best.rata / worst.rata).toFixed(1) : '∞';
+          narasiEl.innerHTML = `Hari <strong>${best.hari}</strong> adalah yang paling ramai (Rata-rata <strong>${formatRupiah(Math.round(best.rata))}/hari</strong>, menyumbang <strong>${Math.round(best.kontribusi)}%</strong> omzet). Sementara <strong>${worst.hari}</strong> paling sepi (Rata-rata <strong>${formatRupiah(Math.round(worst.rata))}</strong>). Selisih potensinya mencapai <strong>${rasio}x lipat</strong>.`;
+
+          // Urutkan tabel dari Senin s.d Minggu (bukan dari yang terbesar) agar mudah dibaca
+          const urutHari = [1, 2, 3, 4, 5, 6, 0]; // Senin, Selasa, ..., Minggu
+          tbodyHari.innerHTML = urutHari.map(idx => {
+            const s = stats[idx];
+            const isBest = s.hari === best.hari;
+            return `
+              <tr class="${isBest ? 'bg-emerald-50/50' : ''}">
+                <td class="px-3 py-2 font-bold ${isBest ? 'text-emerald-700' : 'text-slate-700'}">
+                  ${s.hari} ${isBest ? '🏆' : ''}
+                </td>
+                <td class="px-3 py-2 text-right text-slate-600">${formatRupiah(s.omzet)}</td>
+                <td class="px-3 py-2 text-right font-bold text-slate-800">${formatRupiah(Math.round(s.rata))}</td>
+                <td class="px-3 py-2 text-center font-semibold text-slate-500">${Math.round(s.kontribusi)}%</td>
+              </tr>
+            `;
+          }).join('');
+        }
       }
     }
     
