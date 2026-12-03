@@ -415,9 +415,14 @@
 
       <!-- Ringkasan Performa Bisnis -->
       <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5">
-        <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3 flex items-center gap-2">
-          📈 Ringkasan Performa
-        </h2>
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide flex items-center gap-2">
+            📈 Ringkasan Performa
+          </h2>
+          <button type="button" onclick="bukaModalSheet('modalPanduan')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold transition flex items-center gap-1 border border-blue-100">
+            <span>ℹ️</span> Panduan
+          </button>
+        </div>
         <div class="grid grid-cols-2 gap-3">
           <div class="bg-emerald-50/70 rounded-xl p-3 border border-emerald-100">
             <div class="text-[10px] font-bold text-emerald-700 mb-1">Margin Untung</div>
@@ -554,6 +559,63 @@
     </section>
 
     <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
+    
+    <!-- Modal Panduan Laporan -->
+    <div id="modalPanduan" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full">
+        <div class="flex justify-between items-center mb-4 w-full">
+          <h2 class="text-sm font-extrabold text-slate-900">ℹ️ Panduan Ringkasan Performa</h2>
+          <button type="button" onclick="tutupModalSheet('modalPanduan')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="space-y-3 text-sm text-slate-600 leading-relaxed pb-6">
+          
+          <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-100">
+            <h3 class="font-extrabold text-emerald-800 mb-1">1. Margin Untung</h3>
+            <p class="text-xs mb-2">Mengukur sisa uang dari penjualan setelah dipotong modal bahan makanan. Angka ideal: <strong>&ge; 40%</strong>.</p>
+            <div class="bg-white/70 p-2 rounded text-[11px] font-mono text-slate-700 border border-emerald-100">
+              (Laba Kotor / Omzet) &times; 100%<br><br>
+              Contoh: Omzet Rp 100rb, Modal Bahan Rp 40rb.<br>
+              Laba Kotor = 60rb.<br>
+              (60.000 / 100.000) &times; 100% = <strong>60%</strong>.
+            </div>
+          </div>
+
+          <div class="bg-amber-50 p-3 rounded-xl border border-amber-100">
+            <h3 class="font-extrabold text-amber-800 mb-1">2. Food Cost</h3>
+            <p class="text-xs mb-2">Biaya bahan baku yang dipakai untuk makanan terjual. Angka ideal: <strong>&le; 35%</strong>. Jika tinggi, porsi terlalu besar atau harga jual terlalu murah.</p>
+            <div class="bg-white/70 p-2 rounded text-[11px] font-mono text-slate-700 border border-amber-100">
+              (Modal Bahan Terjual / Omzet) &times; 100%<br><br>
+              Contoh: Omzet Rp 100rb, Modal Terjual Rp 30rb.<br>
+              (30.000 / 100.000) &times; 100% = <strong>30%</strong>.
+            </div>
+          </div>
+
+          <div class="bg-rose-50 p-3 rounded-xl border border-rose-100">
+            <h3 class="font-extrabold text-rose-800 mb-1">3. Tingkat Pemborosan</h3>
+            <p class="text-xs mb-2">Bahan yang terbuang (basi) atau dipakai sendiri tanpa menghasilkan uang. Angka ideal: <strong>&le; 5%</strong>.</p>
+            <div class="bg-white/70 p-2 rounded text-[11px] font-mono text-slate-700 border border-rose-100">
+              ((Basi + Makan Sendiri) / Total Belanja) &times; 100%<br><br>
+              Contoh: Belanja Rp 100rb, Basi 2rb, Makan 3rb.<br>
+              (5.000 / 100.000) &times; 100% = <strong>5%</strong>.
+            </div>
+          </div>
+
+          <div class="bg-blue-50 p-3 rounded-xl border border-blue-100">
+            <h3 class="font-extrabold text-blue-800 mb-1">4. Rata-rata Omzet</h3>
+            <p class="text-xs mb-2">Pendapatan rata-rata per hari pada periode yang dipilih. Berguna untuk target harian.</p>
+            <div class="bg-white/70 p-2 rounded text-[11px] font-mono text-slate-700 border border-blue-100">
+              Total Omzet / Jumlah Hari<br><br>
+              Contoh: Omzet 7 hari Rp 700rb.<br>
+              (700.000 / 7) = <strong>Rp 100.000</strong>.
+            </div>
+          </div>
+
+        </div>
+        <div class="mt-2">
+          <button type="button" onclick="tutupModalSheet('modalPanduan')" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-extrabold transition shadow-sm">Mengerti</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal Semua Aktivitas -->
     <div id="modalSemuaAktivitas" class="modal-sheet hidden">
@@ -633,22 +695,24 @@
             <label class="block text-xs font-bold text-slate-600 mb-1">Kemasan / Ukuran Beli <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
             <input type="text" id="belKemasan" placeholder="Contoh: 1 kg / 1 pack" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Mode Perhitungan Bahan</label>
-            <select id="belMode" onchange="onUbahModeBelanja()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold focus:bg-white focus:border-blue-500 outline-none">
-              <option value="porsi">🍜 Bahan Berporsi Menu</option>
-              <option value="persen">🔥 Mode Persentase Pemakaian</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
-            <select id="belKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
-              <option value="Bahan Baku Utama">🥩 Bahan Baku Utama</option>
-              <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
-              <option value="Minyak, Gas & Energi">🔥 Minyak, Gas & Energi</option>
-              <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
-              <option value="Operasional & Lainnya">🧹 Operasional & Lainnya</option>
-            </select>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Mode Perhitungan</label>
+              <select id="belMode" onchange="onUbahModeBelanja()" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm font-semibold focus:bg-white focus:border-blue-500 outline-none">
+                <option value="porsi">🍜 Porsi Menu</option>
+                <option value="persen">🔥 Persentase</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
+              <select id="belKategori" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm focus:bg-white focus:border-blue-500 outline-none truncate">
+                <option value="Bahan Baku Utama">🥩 Bahan Utama</option>
+                <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
+                <option value="Minyak, Gas & Energi">🔥 Minyak & Energi</option>
+                <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
+                <option value="Operasional & Lainnya">🧹 Operasional Lainnya</option>
+              </select>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">Modal Belanja (Rp)</label>
