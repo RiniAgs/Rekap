@@ -567,15 +567,9 @@
           <button type="button" onclick="tutupModalSheet('modalBelanja')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
         <form id="formBelanjaBahan" onsubmit="simpanBelanjaBahan(event); tutupModalSheet('modalBelanja');" class="space-y-3.5">
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Belanja</label>
-              <input type="date" id="belTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Jam</label>
-              <input type="time" id="belJam" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
-            </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Belanja</label>
+            <input type="date" id="belTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
           </div>
           <div class="relative">
             <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan <span class="text-[10px] font-semibold text-blue-600">(Saran TMP)</span></label>
@@ -742,14 +736,10 @@
           <button type="button" onclick="tutupModalSheet('modalBasi')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
         <form id="formStatusKeluar" onsubmit="simpanStatusKeluar(event); tutupModalSheet('modalBasi');" class="space-y-3">
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
               <input type="date" id="keluarTanggalInput" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] focus:bg-white focus:border-blue-500 outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Jam</label>
-              <input type="time" id="keluarJam" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] focus:bg-white focus:border-blue-500 outline-none">
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Status</label>
@@ -885,8 +875,8 @@
         if (id === 'modalJual') {
           renderDropdownBahanEkstra();
         }
-        if (id === 'modalBelanja') document.getElementById('belJam').value = new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5);
-        if (id === 'modalBasi') document.getElementById('keluarJam').value = new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5);
+        if (id === 'modalBelanja') document.getElementById('belJam').value = new Date().toTimeString().slice(0, 5);
+        if (id === 'modalBasi') document.getElementById('keluarJam').value = new Date().toTimeString().slice(0, 5);
       }
     }
 
@@ -1698,7 +1688,7 @@
     function simpanBelanjaBahan(e) {
       e.preventDefault();
       const tanggal = document.getElementById('belTanggal').value;
-      const jam = (jamEl && jamEl.value) ? jamEl.value : new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const jam = new Date().toTimeString().slice(0, 5);
       const nama = document.getElementById('belNamaBahan').value.trim();
       const kemasan = document.getElementById('belKemasan').value.trim();
       const mode = document.getElementById('belMode').value;
@@ -1779,11 +1769,11 @@
       
       const nowIso = new Date().toISOString();
       const tanggal = getTodayYMD();
-      const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const jam = new Date().toTimeString().slice(0, 5);
       const newRiwayatId = 'BEL-' + Date.now();
       
       // 1. Simpan ke Riwayat Belanja
-      state.riwayatBelanja.unshift({ id: newRiwayatId, tanggal, nama, kemasan: '', mode: 'porsi', modal, porsiAwal: porsi, persenSisaAwal: 100, kategori: 'Bahan Baku Utama', updatedAt: nowIso });
+      state.riwayatBelanja.unshift({ id: newRiwayatId, tanggal, jam, nama, kemasan: '', mode: 'porsi', modal, porsiAwal: porsi, persenSisaAwal: 100, kategori: 'Bahan Baku Utama', updatedAt: nowIso });
       
       // 2. Simpan ke Stok Bahan
       const newBatch = { batchId: 'BAT-' + Date.now(), riwayatId: newRiwayatId, tanggalBeli: tanggal, modal, porsiAwal: porsi, sisaPorsi: porsi, persenSisaAwal: 100, persenSisa: 100, updatedAt: nowIso };
@@ -2436,7 +2426,7 @@
       }
 
       const tanggal = document.getElementById('jualTanggalInput').value;
-      const jam = (jamEl && jamEl.value) ? jamEl.value : new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const jam = new Date().toTimeString().slice(0, 5);
       const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       const orderId = generateOrderId(); // ID unik struk: INV-YYMMDD-XXXX
       
@@ -2568,7 +2558,7 @@
     function simpanStatusKeluar(e) {
       e.preventDefault();
       const tanggal = document.getElementById('keluarTanggalInput').value;
-      const jam = (jamEl && jamEl.value) ? jamEl.value : new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const jam = new Date().toTimeString().slice(0, 5);
       const status = document.getElementById('keluarStatusSelect').value;
       const inputs = Array.from(document.querySelectorAll('.keluar-qty-input'));
       
