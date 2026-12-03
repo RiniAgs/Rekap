@@ -875,8 +875,6 @@
         if (id === 'modalJual') {
           renderDropdownBahanEkstra();
         }
-        if (id === 'modalBelanja') document.getElementById('belJam').value = new Date().toTimeString().slice(0, 5);
-        if (id === 'modalBasi') document.getElementById('keluarJam').value = new Date().toTimeString().slice(0, 5);
       }
     }
 
@@ -1536,9 +1534,11 @@
       if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
       isSyncRunning = true;
       try {
-        const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
-        const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}`;
-        const resp = await fetch(endpoint);
+        const resp = await fetch(syncConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'get', token: syncConfig.apiToken })
+        });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || data.success === false) throw new Error(data.message || `HTTP ${resp.status}`);
         if (data.state && typeof data.state === 'object') {
@@ -2427,6 +2427,7 @@
 
       const tanggal = document.getElementById('jualTanggalInput').value;
       const jam = new Date().toTimeString().slice(0, 5);
+      const orderId = generateOrderId(); // <-- TAMBAHKAN INI
       const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       const orderId = generateOrderId(); // ID unik struk: INV-YYMMDD-XXXX
       
@@ -2503,6 +2504,20 @@
       renderSemua();
       tutupModalSheet('modalJual');
       showToast(`Berhasil! ${totalTransaksiSukses} jenis menu telah terjual.`);
+    }
+
+    function bukaDetailPenjualan(orderId) {
+      const items = state.penjualanList.filter(j => (j.orderId || j.id) === orderId);
+      if (items.length === 0) return;
+      
+      let pesan = "Detail Pesanan:\n\n";
+      items.forEach(i => {
+        pesan += `• ${i.namaMenu} (${i.qty}x) = ${formatRupiah(i.qty * i.harga)}\n`;
+      });
+      pesan += `\nTotal: ${formatRupiah(items.reduce((acc, i) => acc + (i.qty * i.harga), 0))}`;
+      
+      bukaModalKonfirmasi('🧾 Detail Pesanan', pesan, function(){});
+      document.getElementById('confirmYesBtn').textContent = 'Tutup';
     }
 
     function hapusPenjualanMenu(id) {
@@ -3601,12 +3616,13 @@
       sinkronAwal();
       mulaiAutoSyncBerkala();
     };
-          // Registrasi Service Worker untuk Mode Offline
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').then(() => {
-          console.log('Service Worker: Aktif (Siap Offline)');
-        }).catch(err => console.log('Service Worker gagal:', err));
-      }
+
+    // Registrasi Service Worker untuk Mode Offline
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').then(() => {
+        console.log('Service Worker: Aktif (Siap Offline)');
+      }).catch(err => console.log('Service Worker gagal:', err));
+    }
   </script>
 </body>
 </html>
