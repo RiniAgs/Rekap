@@ -667,17 +667,11 @@
         
         <!-- 1. Form Pilih Menu & Kustomisasi -->
         <form id="formPenjualanMenu" onsubmit="event.preventDefault(); tambahKeKeranjang();" class="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200 mb-4">
-          <div class="grid grid-cols-3 gap-2">
-            <div class="col-span-2">
-              <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Menu</label>
-              <select id="jualMenuSelect" onchange="onPilihMenuTransaksi()" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:border-blue-500 outline-none">
-                <option value="">-- Pilih Menu --</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Jam</label>
-              <input type="time" id="jualJamInput" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:border-blue-500 outline-none">
-            </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Menu</label>
+            <select id="jualMenuSelect" onchange="onPilihMenuTransaksi()" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:border-blue-500 outline-none">
+              <option value="">-- Pilih Menu --</option>
+            </select>
           </div>
 
           <!-- Kustomisasi Bahan (Add-on) -->
@@ -890,7 +884,6 @@
         // TAMBAHKAN INI: Render dropdown ekstra & set jam sekarang
         if (id === 'modalJual') {
           renderDropdownBahanEkstra();
-          document.getElementById('jualJamInput').value = new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5);
         }
         if (id === 'modalBelanja') document.getElementById('belJam').value = new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5);
         if (id === 'modalBasi') document.getElementById('keluarJam').value = new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5);
@@ -1705,6 +1698,7 @@
     function simpanBelanjaBahan(e) {
       e.preventDefault();
       const tanggal = document.getElementById('belTanggal').value;
+      const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
       const nama = document.getElementById('belNamaBahan').value.trim();
       const kemasan = document.getElementById('belKemasan').value.trim();
       const mode = document.getElementById('belMode').value;
@@ -1712,14 +1706,13 @@
       const porsiAwal = mode === 'porsi' ? (parseInt(document.getElementById('belJumlahPorsi').value, 10) || 1) : 0;
       const persenSisaAwal = mode === 'persen' ? Math.min(100, Math.max(0, parseInt(document.getElementById('belPersenSisaAwal').value, 10) || 0)) : 100;
       const kategori = document.getElementById('belKategori') ? document.getElementById('belKategori').value : 'Bahan Baku Utama';
-      const jam = document.getElementById('belJam').value || '00:00';
 
       if (!nama || modal <= 0) { showToast('Isi nama bahan dan modal belanja dengan benar.', 'error'); return; }
 
       const nowIso = new Date().toISOString();
       const newRiwayatId = 'BEL-' + Date.now();
       
-      state.riwayatBelanja.unshift({ id: newRiwayatId, tanggal, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori, updatedAt: nowIso });
+      state.riwayatBelanja.unshift({ id: newRiwayatId, tanggal, jam, nama, kemasan, mode, modal, porsiAwal, persenSisaAwal, kategori, updatedAt: nowIso });
 
       const newBatch = {
         batchId: 'BAT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -2442,7 +2435,7 @@
       }
 
       const tanggal = document.getElementById('jualTanggalInput').value;
-      const jam = document.getElementById('jualJamInput').value || '00:00';
+      const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
       const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       const orderId = generateOrderId(); // ID unik struk: INV-YYMMDD-XXXX
       
@@ -2574,9 +2567,9 @@
     function simpanStatusKeluar(e) {
       e.preventDefault();
       const tanggal = document.getElementById('keluarTanggalInput').value;
+      const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
       const status = document.getElementById('keluarStatusSelect').value;
       const inputs = Array.from(document.querySelectorAll('.keluar-qty-input'));
-      const jam = document.getElementById('keluarJam').value || '00:00';
       
       let adaYangDihapus = false;
       const nowIso = new Date().toISOString();
@@ -2636,7 +2629,7 @@
         // Catat ke list status keluar
         state.statusKeluarList.unshift({ 
           id: 'KLR-' + Date.now() + '-' + Math.random().toString(36).slice(2,5), 
-          tanggal, status, bahanId: bahan.id, namaBahan: bahan.nama, qty, nilaiModal, consumedBatches, updatedAt: nowIso 
+          tanggal, jam, status, bahanId: bahan.id, namaBahan: bahan.nama, qty, nilaiModal, consumedBatches, updatedAt: nowIso 
         });
       }
 
