@@ -1386,57 +1386,37 @@
 
     function simpanTokenSync() {
       const tokenInput = document.getElementById('syncTokenInput').value.trim();
-      
-      if (tokenInput.length >= 3) {
-        // 1. JANGAN simpan ke memori (localStorage) dulu
-        // syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
-        // try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
-
-        // 2. Simpan sementara di variabel untuk dites
-        const tempSyncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
-
-        tutupModalSync();
-        showToast('Mengecek Token...');
-
-        // 3. Tes kirim ke Google
-        fetch(tempSyncConfig.webAppUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          // HANYA kirim token untuk validasi. Jangan kirim state agar Sheet tidak tertimpa data kosong.
-          body: JSON.stringify({ token: tempSyncConfig.apiToken })
-        })
-        .then(resp => resp.json())
-        .then(hasil => {
-          if (!hasil.success) {
-            // JIKA GAGAL: Tampilkan error, biarkan status Lokal
-            showToast('Token Salah: ' + hasil.message, 'error');
-          } else {
-            // JIKA BERHASIL: Baru simpan ke memori & ubah status tombol
-            syncConfig = tempSyncConfig;
-            try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
-            
-            syncQueue = [];
-            try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
-            pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
-            try { localStorage.setItem(DELETED_IDS_KEY, '{}'); } catch (e) {}
-            
-            updateStatusSyncUI();
-            showToast('Berhasil tersambung! Menarik data dari Spreadsheet...');
-            renderSemua();
-
-            // ⬇️ PENTING: pull data terbaru dari sheet setelah push sukses
-            setTimeout(function() {
-              tarikDataDariSheet(false);
-            }, 400);
-          }
-        })
-        .catch(err => {
-          showToast('Koneksi gagal. Periksa internet Anda.', 'error');
-        });
-
-      } else {
+      if (tokenInput.length < 3) {
         showToast('Token terlalu pendek. Periksa kembali.', 'error');
+        return;
       }
+      
+      tutupModalSync();
+      showToast('Mengecek Token...');
+
+      const tempSyncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
+      
+      // Simpan sementara config untuk dites
+      syncConfig = tempSyncConfig;
+
+      // 1. Tembak token ke Google (Mode No-CORS agar tidak diblokir browser)
+      fetch(DEFAULT_WEBAPP_URL, {
+        method: 'POST',
+        mode: 'no-cors', // Trik bypass CORS Google
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token: tokenInput }) // Cukup kirim token
+      })
+      .then(() => {
+        // 2. Apapun hasilnya, kita coba tarik data.
+        // Jika token salah, fungsi tarikDataDariSheet akan menangkap error.
+        setTimeout(() => {
+          tarikDataDariSheet(false);
+        }, 600);
+      })
+      .catch(err => {
+        showToast('Koneksi gagal. Periksa internet Anda.', 'error');
+        syncConfig = { webAppUrl: '', apiToken: '' };
+      });
     }
 
     function lepasSync() {
