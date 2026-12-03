@@ -1400,7 +1400,6 @@
         // 3. Tes kirim ke Google
         fetch(tempSyncConfig.webAppUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ token: tempSyncConfig.apiToken, state: state, deletedIds: pendingDeletedIds, queue: syncQueue })
         })
         .then(resp => resp.json())
@@ -1472,8 +1471,6 @@
       try {
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          // MENGIRIM TOKEN & DAFTAR ID YANG DIHAPUS
           body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue })
         });
         
@@ -1536,7 +1533,6 @@
       try {
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action: 'get', token: syncConfig.apiToken })
         });
         const data = await resp.json().catch(() => ({}));
