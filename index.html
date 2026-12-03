@@ -71,6 +71,23 @@
     /* CSS Default Modal (Mulai dari Bawah) */
     .modal-sheet { align-items: flex-end; }
     
+    /* Print Styles */
+    @media print {
+      body { background: #fff !important; font-size: 11px; color: #000 !important; }
+      .top-header, .bottom-nav, #toastBox, #confirmModal, #syncConfigModal, #trashModal, .modal-sheet, button, select, input[type="date"], #wrapTanggalAcuan, #wrapRentangTanggal, #filterPeriodeLaporan { display: none !important; }
+      main { padding: 0 !important; max-width: 100% !important; margin: 0 !important; }
+      .page-section { display: none !important; padding-bottom: 0 !important; }
+      .page-section.active { display: block !important; }
+      .bg-white, [class*="bg-"] { border: 1px solid #cbd5e1 !important; box-shadow: none !important; break-inside: avoid; background: transparent !important; }
+      .shadow-sm, .shadow-2xs, .shadow-md { box-shadow: none !important; }
+      .grid { display: block !important; }
+      .grid > div { margin-bottom: 8px; }
+      .overflow-x-auto, .overflow-y-auto { overflow: visible !important; max-height: none !important; }
+      table { width: 100% !important; border-collapse: collapse !important; }
+      th, td { border: 1px solid #94a3b8 !important; padding: 6px 8px !important; text-align: left; }
+      th { background: #f1f5f9 !important; color: #000 !important; -webkit-print-color-adjust: exact; }
+    }
+
     /* Saat Keyboard Muncul */
     @media (max-width: 768px) {
       .modal-sheet.keyboard-open {
@@ -396,6 +413,35 @@
         </div>
       </div>
 
+      <!-- Ringkasan Performa Bisnis -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm mb-5">
+        <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide mb-3 flex items-center gap-2">
+          📈 Ringkasan Performa
+        </h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-emerald-50/70 rounded-xl p-3 border border-emerald-100">
+            <div class="text-[10px] font-bold text-emerald-700 mb-1">Margin Untung</div>
+            <div class="text-lg font-extrabold text-emerald-800" id="rasioMargin">0%</div>
+            <div class="text-[9px] text-emerald-600 font-semibold mt-1" id="rasioMarginDesc">Laba dari omzet</div>
+          </div>
+          <div class="bg-amber-50/70 rounded-xl p-3 border border-amber-100">
+            <div class="text-[10px] font-bold text-amber-700 mb-1">Food Cost</div>
+            <div class="text-lg font-extrabold text-amber-800" id="rasioFoodCost">0%</div>
+            <div class="text-[9px] text-amber-600 font-semibold mt-1" id="rasioFoodCostDesc">Biaya bahan dari omzet</div>
+          </div>
+          <div class="bg-blue-50/70 rounded-xl p-3 border border-blue-100">
+            <div class="text-[10px] font-bold text-blue-700 mb-1">Rata-rata Omzet</div>
+            <div class="text-lg font-extrabold text-blue-800" id="rasioOmzetHarian">Rp 0</div>
+            <div class="text-[9px] text-blue-600 font-semibold mt-1">Pendapatan per hari</div>
+          </div>
+          <div class="bg-rose-50/70 rounded-xl p-3 border border-rose-100">
+            <div class="text-[10px] font-bold text-rose-700 mb-1">Tingkat Pemborosan</div>
+            <div class="text-lg font-extrabold text-rose-800" id="rasioPemborosan">0%</div>
+            <div class="text-[9px] text-rose-600 font-semibold mt-1" id="rasioPemborosanDesc">Basi + dimakan sendiri</div>
+          </div>
+        </div>
+      </div>
+
       <!-- Panel Rekap -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5">
         <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
@@ -448,6 +494,13 @@
             <div class="text-sm font-extrabold text-amber-800 mt-0.5" id="compModalPersen">Rp 0</div>
           </div>
         </div>
+      </div>
+
+      <!-- Tombol Cetak -->
+      <div class="mt-6 flex justify-center print:hidden pb-4">
+        <button type="button" onclick="window.print()" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-extrabold transition shadow-sm flex items-center gap-2 w-full sm:w-auto justify-center">
+          🖨️ Cetak / Simpan PDF
+        </button>
       </div>
     </section>
 
@@ -2834,15 +2887,21 @@
       if (listMenu.length === 0) {
         container.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada penjualan menu pada periode ini.</div>';
       } else {
-        container.innerHTML = listMenu.map(item => `
+        container.innerHTML = listMenu.map((item, index) => {
+          let badgeTop = '';
+          if (index === 0) badgeTop = '<span class="ml-1 text-[12px]">🏆</span>';
+          else if (index === 1) badgeTop = '<span class="ml-1 text-[12px]">🥈</span>';
+          else if (index === 2) badgeTop = '<span class="ml-1 text-[12px]">🥉</span>';
+
+          return `
           <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
             <div>
-              <div class="text-xs font-bold text-slate-800">${esc(item.nama)}</div>
+              <div class="text-xs font-bold text-slate-800">${esc(item.nama)}${badgeTop}</div>
               <div class="text-[11px] text-slate-400">Omzet: ${formatRupiah(item.omzet)}</div>
             </div>
             <div class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-extrabold">${item.porsi} porsi</div>
           </div>
-        `).join('');
+        `}).join('');
       }
 
       // 2. Render Tabel Ringkasan Dinamis
@@ -2960,6 +3019,55 @@
       // 3. Laba Kotor & Laba Bersih
       const labaKotor = omzet - totalHPP;
       const untungBersih = labaKotor - biayaOps;
+
+      // 4. HITUNG RASIO PERFORMA
+      const margin = omzet > 0 ? (labaKotor / omzet) * 100 : 0;
+      const foodCost = omzet > 0 ? (modalTerjual / omzet) * 100 : 0;
+      const totalPemborosan = modalBasi + modalSendiri;
+      const pemborosan = totalModalBelanja > 0 ? (totalPemborosan / totalModalBelanja) * 100 : 0;
+      
+      let totalHari = 1;
+      if (rentang.start && rentang.end) {
+        const start = new Date(rentang.start);
+        const end = new Date(rentang.end);
+        const diffTime = Math.abs(end - start);
+        totalHari = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      } else {
+        const tglUnik = new Set(jualPeriode.map(j => j.tanggal));
+        totalHari = tglUnik.size > 0 ? tglUnik.size : 1;
+      }
+      const rataHarian = omzet / totalHari;
+
+      // DOM Elements
+      const elMargin = document.getElementById('rasioMargin');
+      const elMarginDesc = document.getElementById('rasioMarginDesc');
+      if (elMargin) {
+        elMargin.textContent = Math.round(margin) + '%';
+        if (margin >= 40) { elMargin.className = 'text-lg font-extrabold text-emerald-800'; elMarginDesc.textContent = 'Sangat sehat (≥ 40%)'; }
+        else if (margin >= 20) { elMargin.className = 'text-lg font-extrabold text-amber-800'; elMarginDesc.textContent = 'Cukup baik (20-40%)'; }
+        else { elMargin.className = 'text-lg font-extrabold text-rose-800'; elMarginDesc.textContent = 'Perlu evaluasi (< 20%)'; }
+      }
+
+      const elFoodCost = document.getElementById('rasioFoodCost');
+      const elFoodCostDesc = document.getElementById('rasioFoodCostDesc');
+      if (elFoodCost) {
+        elFoodCost.textContent = Math.round(foodCost) + '%';
+        if (foodCost <= 35) { elFoodCost.className = 'text-lg font-extrabold text-emerald-800'; elFoodCostDesc.textContent = 'Ideal (≤ 35%)'; }
+        else if (foodCost <= 45) { elFoodCost.className = 'text-lg font-extrabold text-amber-800'; elFoodCostDesc.textContent = 'Waspada (35-45%)'; }
+        else { elFoodCost.className = 'text-lg font-extrabold text-rose-800'; elFoodCostDesc.textContent = 'Terlalu tinggi (> 45%)'; }
+      }
+
+      const elRata = document.getElementById('rasioOmzetHarian');
+      if (elRata) elRata.textContent = formatRupiah(Math.round(rataHarian));
+
+      const elBoros = document.getElementById('rasioPemborosan');
+      const elBorosDesc = document.getElementById('rasioPemborosanDesc');
+      if (elBoros) {
+        elBoros.textContent = Math.round(pemborosan) + '%';
+        if (pemborosan <= 5) { elBoros.className = 'text-lg font-extrabold text-emerald-800'; elBorosDesc.textContent = 'Aman (≤ 5%)'; }
+        else if (pemborosan <= 10) { elBoros.className = 'text-lg font-extrabold text-amber-800'; elBorosDesc.textContent = 'Waspada (5-10%)'; }
+        else { elBoros.className = 'text-lg font-extrabold text-rose-800'; elBorosDesc.textContent = 'Tinggi (> 10%)'; }
+      }
 
       let totalInvestasiBesok = 0;
       state.bahanStok.forEach(b => {
