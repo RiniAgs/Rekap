@@ -2427,9 +2427,8 @@
 
       const tanggal = document.getElementById('jualTanggalInput').value;
       const jam = new Date().toTimeString().slice(0, 5);
-      const orderId = generateOrderId(); // <-- TAMBAHKAN INI
-      const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       const orderId = generateOrderId(); // ID unik struk: INV-YYMMDD-XXXX
+      const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       
       // 1. VALIDASI STOK (Sama seperti sebelumnya)
       for (const item of keranjangPenjualan) {
