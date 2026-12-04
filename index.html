@@ -678,17 +678,46 @@
           <button type="button" onclick="eksekusiSemuaVoice()" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">✅ Proses Semua</button>
         </div>
 
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-left mb-3 max-h-40 overflow-y-auto">
-          <h3 class="text-[10px] font-extrabold text-slate-800 mb-1 border-b border-slate-200 pb-1">💡 Contoh Kalimat (Bisa Multi):</h3>
-          <ul class="text-[10px] text-slate-600 space-y-1 leading-relaxed">
-            <li>🛒 <strong>Beli:</strong> "Tambah ayam dan bumbu dan minyak"</li>
-            <li>📝 <strong>Rencana:</strong> "Rencana beli ayam dan bumbu"</li>
-            <li>🧾 <strong>Jual:</strong> "Jual bakso 2 porsi dan mie ayam"</li>
-            <li>🥀 <strong>Basi:</strong> "Basi ayam 1 dan nasi"</li>
-            <li>🍽️ <strong>Makan:</strong> "Makan nasi 1 porsi dan ayam"</li>
-            <li class="pt-1 text-amber-700 font-semibold">Gunakan kata "dan" untuk multi-item.</li>
-            <li class="text-rose-600 font-semibold">Klik ✕ jika salah sebut, atau Ulangi.</li>
-          </ul>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-left mb-3 max-h-60 overflow-y-auto">
+          <h3 class="text-[11px] font-extrabold text-slate-800 mb-2 border-b border-slate-200 pb-1">💡 Kamus Perintah Suara</h3>
+          
+          <div class="text-[10px] text-slate-600 space-y-2 leading-relaxed">
+            <div>
+              <strong class="text-slate-800">Aksi yang didukung:</strong>
+              <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                <li><strong>Belanja:</strong> "Beli", "Tambah", "Catat", "Stok"</li>
+                <li><strong>Rencana:</strong> "Rencana", "Wishlist"</li>
+                <li><strong>Jual:</strong> "Jual", "Laku", "Terjual"</li>
+                <li><strong>Basi:</strong> "Basi", "Buang", "Rusak"</li>
+                <li><strong>Makan:</strong> "Makan", "Pakai", "Dipakai"</li>
+              </ul>
+            </div>
+
+            <div>
+              <strong class="text-slate-800">Format:</strong> <br>
+              <span class="italic text-slate-500">[Aksi] [Nama Bahan/Menu] [Jumlah] <strong class="text-blue-600">dan</strong> [Nama] [Jumlah] ...</span>
+            </div>
+
+            <div>
+              <strong class="text-slate-800">Jumlah (Opsional):</strong>
+              <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                <li>Tanpa angka = 1</li>
+                <li>Angka biasa = "2 porsi", "3"</li>
+                <li>Satuan berat = "setengah kilo", "1 kg"</li>
+              </ul>
+            </div>
+
+            <div class="bg-blue-100/50 p-2 rounded-lg border border-blue-200 mt-2">
+              <strong class="text-blue-800 block mb-1">Contoh Multi-Item:</strong>
+              "Beli ayam setengah kilo dan bumbu dan minyak"<br>
+              "Jual bakso 2 dan mie ayam 1"<br>
+              "Basi ayam dan nasi"
+            </div>
+
+            <div class="text-rose-600 font-semibold mt-2">
+              * Jika salah sebut, klik tombol ✕ pada item atau klik "Ulangi".
+            </div>
+          </div>
         </div>
 
         <button type="button" onclick="tutupModalVoice()" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Tutup</button>
@@ -5215,40 +5244,29 @@
 
       // 1. Exact match
       kandidat = listSource.filter(x => x.nama.toLowerCase() === nama);
-      // 2. List contains name
-      if (kandidat.length === 0) kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
-      // 3. Name contains list
-      if (kandidat.length === 0) kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
-
-      // 4. Fallback kata per kata
+      
+      // 2. Jika tidak ada exact, cari yang MENGANDUNG kata kunci dari user
+      // (misal user bilang "ayam", TMP "Ayam Fillet" akan cocok)
       if (kandidat.length === 0) {
-        const kata = nama.split(/\s+/).filter(k => k.length > 2);
-        if (kata.length > 1) {
-          const temp = [];
-          kata.forEach(k => {
-            listSource.forEach(x => {
-              if (x.nama.toLowerCase().includes(k) && !temp.includes(x)) temp.push(x);
-            });
-          });
-          if (temp.length > 0) kandidat = temp;
-        }
+        kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
       }
-
+      
+      // 3. JANGAN cari mundur (user bilang "daging ayam", TMP "ayam"). 
+      // Biarkan gagal (not-found) agar user sadar ucapannya salah.
+      
       let status = 'not-found';
       let selected = null;
+      
       if (kandidat.length === 1) {
         selected = kandidat[0];
         status = 'ok';
-        if (qty === null && (tipe === 'belanja' || tipe === 'rencana') && selected.defaultVal) {
-          qty = selected.defaultVal;
-        }
       } else if (kandidat.length > 1) {
         status = 'ambiguous';
       }
 
       return {
         type: tipe, raw: seg, nama: nama,
-        qty: qty !== null ? qty : 1, 
+        qty: qty !== null ? qty : 1, // Jika tidak sebut angka, WAJIB 1
         qtyExplicit: qty !== null,
         unit: unit,
         candidates: kandidat, selected: selected, status: status,
@@ -5350,9 +5368,6 @@
       if (!item || !item.candidates[candIdx]) return;
       item.selected = item.candidates[candIdx];
       item.status = 'ok';
-      if (!item.qtyExplicit && (item.type === 'belanja' || item.type === 'rencana') && item.selected.defaultVal) {
-        item.qty = item.selected.defaultVal;
-      }
       renderVoiceParsedList();
       if (voiceState.parsedItems.every(i => i.status === 'ok')) {
         document.getElementById('voiceStatus').textContent = 'Semua siap. Klik "Proses Semua".';
@@ -5375,13 +5390,14 @@
       if (tipe === 'belanja') {
         window._pendingBelanjaVoice = items.slice(1).map(i => ({
           nama: i.selected.nama,
-          kemasan: i.selected.kemasan || '',
+          kemasan: i.selected.kemasan || i.unit || '', // Gunakan unit suara jika ada
           mode: i.selected.mode || 'porsi',
           qty: i.qty,
         }));
         const first = items[0];
         document.getElementById('belNamaBahan').value = first.selected.nama;
-        document.getElementById('belKemasan').value = first.selected.kemasan || '';
+        // Prioritas kemasan: dari suara (misal "kilo") > dari TMP
+        document.getElementById('belKemasan').value = first.unit || first.selected.kemasan || ''; 
         document.getElementById('belMode').value = first.selected.mode || 'porsi';
         onUbahModeBelanja();
         if ((first.selected.mode || 'porsi') === 'porsi') {
@@ -5399,13 +5415,13 @@
       } else if (tipe === 'rencana') {
         window._pendingRencanaVoice = items.slice(1).map(i => ({
           nama: i.selected.nama,
-          kemasan: i.selected.kemasan || '',
+          kemasan: i.selected.kemasan || i.unit || '',
           mode: i.selected.mode || 'porsi',
           qty: i.qty,
         }));
         const first = items[0];
         document.getElementById('rencanaNama').value = first.selected.nama;
-        document.getElementById('rencanaKemasan').value = first.selected.kemasan || '';
+        document.getElementById('rencanaKemasan').value = first.unit || first.selected.kemasan || '';
         document.getElementById('rencanaMode').value = first.selected.mode || 'porsi';
         onUbahModeRencana();
         document.getElementById('rencanaJumlah').value = first.qty;
