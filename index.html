@@ -349,13 +349,7 @@
           <div id="tbodyStokBahan" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-            <h2 class="text-sm font-extrabold text-slate-900">🧾 Riwayat Belanja Bahan</h2>
-            <input type="text" id="cariBelanjaInput" oninput="renderSemua()" placeholder="Cari bahan / kategori..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-48 outline-none focus:border-blue-500">
-          </div>
-          <div id="tbodyRiwayatBelanja" class="space-y-3 max-h-[400px] overflow-y-auto pr-1"></div>
-        </div>
+        <!-- Riwayat Belanja Bahan dihilangkan karena sudah tercakup di Stok Bahan Aktif -->  
       </div>
     </section>
 
@@ -4104,40 +4098,7 @@
         }
       }
 
-      const containerBel = document.getElementById('tbodyRiwayatBelanja');
-      const kwBel = (document.getElementById('cariBelanjaInput')?.value || '').trim().toLowerCase();
-      
-      const filteredBel = state.riwayatBelanja.filter(r => {
-        if (kwBel && !r.nama.toLowerCase().includes(kwBel) && !(r.kategori || '').toLowerCase().includes(kwBel)) return false;
-        return true;
-      });
-
-      if (filteredBel.length === 0) {
-        containerBel.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">Belum ada catatan belanja.</div>';
-      } else {
-        containerBel.innerHTML = filteredBel.map(r => `
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3">
-            <div class="flex justify-between items-start mb-2">
-              <div>
-                <div class="font-bold text-slate-800 text-sm">${esc(r.nama)}</div>
-                <div class="text-[10px] text-slate-500 mt-0.5">${esc(r.tanggal)}${r.jam ? ' • ' + esc(r.jam) : ''} • ${esc(r.kemasan || 'Tanpa Kemasan')}</div>
-              </div>
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600">${esc(r.kategori || 'Bahan Baku')}</span>
-            </div>
-            <div class="flex justify-between items-center text-xs mb-2 bg-slate-50 p-2 rounded-lg">
-              <span class="text-slate-500">${r.mode === 'persen' ? 'Sisa Awal' : 'Porsi Awal'}</span>
-              <span class="font-bold">${r.mode === 'persen' ? ((r.persenSisaAwal ?? 100) + '%') : (r.porsiAwal + ' porsi')}</span>
-            </div>
-            <div class="flex justify-between items-center mt-2 pt-2 border-t border-slate-100">
-              <span class="font-extrabold text-amber-700 text-sm">${formatRupiah(r.modal)}</span>
-              <div class="flex gap-2">
-                <button type="button" onclick="editPorsiBelanja('${r.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
-                <button type="button" onclick="hapusRiwayatBelanja('${r.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
-              </div>
-            </div>
-          </div>
-        `).join('');
-      }
+      // Render Riwayat Belanja dihilangkan (fokus ke Stok Bahan Aktif)
     }
 
         function renderLaporanTambahan(rentang) {
