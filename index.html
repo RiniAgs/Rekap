@@ -649,6 +649,23 @@
     <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
 
     <!-- Modal Panduan Dinamis -->
+
+        <!-- Modal Voice Command -->
+    <div id="modalVoice" class="modal-sheet hidden">
+      <div class="modal-sheet-content text-center">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">🎙️ Perintah Suara</h2>
+          <button type="button" onclick="tutupModalVoice()" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="py-6">
+          <div id="voiceAnimation" class="text-6xl mb-4 animate-pulse">🎤</div>
+          <div id="voiceLiveText" class="text-lg font-bold text-slate-800 min-h-[3rem] mb-2">Silakan bicara...</div>
+          <div id="voiceStatus" class="text-xs text-slate-500 italic">Contoh: "Tambah ayam setengah kilo" atau "Jual bakso 2 porsi"</div>
+        </div>
+        <button type="button" onclick="tutupModalVoice()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">Tutup</button>
+      </div>
+    </div>
+
     <div id="modalPanduan" class="modal-sheet hidden">
       <div class="modal-sheet-content w-full">
         <div class="flex justify-between items-center mb-4 w-full">
@@ -1077,6 +1094,12 @@
   </main>
 
   <!-- BOTTOM NAVIGATION -->
+
+  <!-- TOMBOL VOICE COMMAND (Hanya di Beranda) -->
+<button id="btnVoiceMic" onclick="bukaModalVoice()" class="fixed bottom-24 right-6 w-16 h-16 bg-amber-600 hover:bg-amber-700 text-white rounded-full shadow-[0_4px_15px_rgba(217,119,6,0.5)] z-40 hidden items-center justify-center text-3xl transition-transform active:scale-95 border-4 border-white">
+  🎤
+</button>
+
   <nav class="bottom-nav">
     <a class="nav-item active" onclick="bukaHalaman('beranda')" id="navBtn_beranda">
       <span class="nav-icon">🏠</span>
@@ -1196,6 +1219,13 @@
 
       // Scroll ke atas setiap ganti halaman
       window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Tampilkan tombol Mic HANYA di Beranda
+      const btnMic = document.getElementById('btnVoiceMic');
+      if (btnMic) {
+        if (namaHalaman === 'beranda') btnMic.classList.remove('hidden');
+        else btnMic.classList.add('hidden');
+      }
 
       // Panggil render khusus jika ada data yang butuh di-refresh di halaman tsb
       if (namaHalaman === 'beranda') renderAktivitasTerbaru();
@@ -1784,33 +1814,23 @@
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: tempSyncConfig.apiToken })
+          body: JSON.stringify({ token: tempSyncConfig.apiToken }) // Hanya kirim token
         })
         .then(() => {
-          // Anggap berhasil, validasi asli dilakukan otomatis oleh tarikDataDariSheet
           {
-            // JIKA BERHASIL: Baru simpan ke memori & ubah status tombol
             syncConfig = tempSyncConfig;
             try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
-            
             syncQueue = [];
             try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
             pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
             try { localStorage.setItem(DELETED_IDS_KEY, '{}'); } catch (e) {}
-            
             updateStatusSyncUI();
-            showToast('Berhasil tersambung! Menarik data dari Spreadsheet...');
+            showToast('Berhasil tersambung! Menarik data...');
             renderSemua();
-
-            // ⬇️ PENTING: pull data terbaru dari sheet setelah push sukses
-            setTimeout(function() {
-              tarikDataDariSheet(false);
-            }, 400);
+            setTimeout(function() { tarikDataDariSheet(false); }, 400);
           }
         })
-        .catch(err => {
-          showToast('Koneksi gagal. Periksa internet Anda.', 'error');
-        });
+        .catch(err => { showToast('Koneksi gagal. Periksa internet Anda.', 'error'); });
 
       } else {
         showToast('Token terlalu pendek. Periksa kembali.', 'error');
@@ -1924,8 +1944,7 @@
       window[callbackName] = function(data) {
         try {
           if (data && data.success === false) throw new Error(data.message || 'Gagal menarik data.');
-          
-          if (data && data.state && typeof data.state === 'object') {
+          if (data && data.state) {
             state = {
               bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
               riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
@@ -1933,13 +1952,12 @@
               penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
               statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
               masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : [],
-              // Jangan hapus Rencana Belanja lokal jika backend belum punya
               rencanaBelanja: Array.isArray(data.state.rencanaBelanja) ? data.state.rencanaBelanja : (state.rencanaBelanja || [])
             };
             migrasiPersenSisa();
             simpanState();
             renderSemua();
-            if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
+            if (!silent) showToast('Data terbaru berhasil ditarik!');
           }
         } catch (err) {
           if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
@@ -1956,7 +1974,6 @@
         if (script.parentNode) script.parentNode.removeChild(script);
         isSyncRunning = false;
       };
-
       document.body.appendChild(script);
     }
 
@@ -4957,6 +4974,193 @@
         console.log('Service Worker: Aktif (Siap Offline)');
       }).catch(err => console.log('Service Worker gagal:', err));
     }
+
+    // =========================================================
+    // FITUR VOICE COMMAND (TERISOLASI)
+    // =========================================================
+    let voiceRecognition = null;
+    let isVoiceProcessing = false;
+
+    function bukaModalVoice() {
+      if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        showToast('Browser Anda tidak mendukung fitur suara. Gunakan Chrome.', 'error');
+        return;
+      }
+      bukaModalSheet('modalVoice');
+      document.getElementById('voiceLiveText').textContent = "Silakan bicara...";
+      document.getElementById('voiceStatus').textContent = 'Mendengarkan...';
+      document.getElementById('voiceAnimation').classList.add('animate-bounce');
+      
+      mulaiRekamSuara();
+    }
+
+    function tutupModalVoice() {
+      tutupModalSheet('modalVoice');
+      if (voiceRecognition) {
+        voiceRecognition.stop();
+      }
+      document.getElementById('voiceAnimation').classList.remove('animate-bounce');
+    }
+
+    function mulaiRekamSuara() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      voiceRecognition = new SpeechRecognition();
+      voiceRecognition.lang = 'id-ID';
+      voiceRecognition.interimResults = true; // Tampilkan teks real-time
+      voiceRecognition.maxAlternatives = 1;
+
+      voiceRecognition.onresult = function(event) {
+        let interimTranscript = '';
+        let finalTranscript = '';
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          } else {
+            interimTranscript += event.results[i][0].transcript;
+          }
+        }
+
+        // Tampilkan live text
+        const liveText = document.getElementById('voiceLiveText');
+        if (finalTranscript) {
+          liveText.textContent = finalTranscript;
+          liveText.classList.add('text-emerald-600');
+        } else {
+          liveText.textContent = interimTranscript;
+          liveText.classList.remove('text-emerald-600');
+        }
+
+        // Jika sudah final (berhenti bicara), proses
+        if (finalTranscript && !isVoiceProcessing) {
+          isVoiceProcessing = true;
+          document.getElementById('voiceStatus').textContent = 'Memproses...';
+          document.getElementById('voiceAnimation').classList.remove('animate-bounce');
+          prosesPerintahSuara(finalTranscript.toLowerCase());
+        }
+      };
+
+      voiceRecognition.onerror = function(event) {
+        document.getElementById('voiceStatus').textContent = 'Gagal mendengar. Coba lagi.';
+        document.getElementById('voiceAnimation').classList.remove('animate-bounce');
+        isVoiceProcessing = false;
+      };
+
+      voiceRecognition.onend = function() {
+        if (!isVoiceProcessing) {
+          document.getElementById('voiceAnimation').classList.remove('animate-bounce');
+          document.getElementById('voiceStatus').textContent = 'Selesai.';
+        }
+      };
+
+      voiceRecognition.start();
+    }
+
+    function prosesPerintahSuara(teks) {
+      setTimeout(() => {
+        // 1. Normalisasi Angka & Teks
+        let t = teks.replace(/satu setengah/g, '1.5').replace(/setengah|tengah/g, '0.5').replace(/seperempat/g, '0.25');
+        t = t.replace(/satu/g, '1').replace(/dua/g, '2').replace(/tiga/g, '3').replace(/empat/g, '4').replace(/lima/g, '5');
+        
+        // 2. Tentukan Aksi & Modal Target
+        let aksi = '';
+        let modalTarget = '';
+        let statusKeluar = '';
+        
+        if (/tambah|beli|catat|stok/i.test(t)) { aksi = 'belanja'; modalTarget = 'modalBelanja'; }
+        else if (/jual|laku|terjual/i.test(t)) { aksi = 'jual'; modalTarget = 'modalJual'; }
+        else if (/basi|buang|rusak/i.test(t)) { aksi = 'keluar'; modalTarget = 'modalBasi'; statusKeluar = 'Basi'; }
+        else if (/makan|pakai/i.test(t)) { aksi = 'keluar'; modalTarget = 'modalBasi'; statusKeluar = 'Dipakai Sendiri'; }
+        
+        if (!aksi) {
+          balasSuara('Maaf, saya tidak mengerti perintahnya. Coba sebutkan Tambah, Jual, Basi, atau Makan.');
+          return;
+        }
+
+        // 3. Ekstrak Angka (Qty)
+        let qty = 1;
+        const matchAngka = t.match(/(\d+(\.\d+)?)/);
+        if (matchAngka) qty = parseFloat(matchAngka[0]);
+
+        // 4. Ekstrak Nama Bahan (Cari di Master TMP)
+        let bahanDitemukan = null;
+        let namaBahanDitemukan = '';
+        
+        // Cari kata terpanjang di Master TMP yang ada di dalam teks ucapan
+        state.masterTMP.forEach(tmp => {
+          if (t.includes(tmp.nama.toLowerCase())) {
+            if (tmp.nama.length > namaBahanDitemukan.length) {
+              bahanDitemukan = tmp;
+              namaBahanDitemukan = tmp.nama;
+            }
+          }
+        });
+
+        if (!bahanDitemukan) {
+          balasSuara(`Maaf, saya tidak menemukan bahan tersebut di referensi TMP.`);
+          return;
+        }
+
+        // 5. Eksekusi Form
+        if (aksi === 'belanja') {
+          document.getElementById('belNamaBahan').value = bahanDitemukan.nama;
+          document.getElementById('belKemasan').value = bahanDitemukan.kemasan || '';
+          document.getElementById('belJumlahPorsi').value = qty;
+          document.getElementById('belMode').value = 'porsi'; // Default porsi
+          onUbahModeBelanja();
+          balasSuara(`Baik, membuka form belanja untuk ${bahanDitemukan.nama} sebanyak ${qty}.`);
+        } 
+        else if (aksi === 'jual') {
+          // Cari menu yang cocok di state.menuList
+          const menuCocok = state.menuList.find(m => m.nama.toLowerCase().includes(namaBahanDitemukan));
+          if (menuCocok) {
+            document.getElementById('jualMenuSelect').value = menuCocok.id;
+            onPilihMenuTransaksi();
+            document.getElementById('jualQtyInput').value = qty;
+            balasSuara(`Baik, menjual ${bahanDitemukan.nama} sebanyak ${qty} porsi.`);
+          } else {
+            balasSuara(`Maaf, menu ${bahanDitemukan.nama} tidak ada di daftar jualan.`);
+            return;
+          }
+        }
+        else if (aksi === 'keluar') {
+          document.getElementById('keluarStatusSelect').value = statusKeluar;
+          // Masukkan ke list sementara
+          if (!currentBahanKeluar.find(x => x.bahanId === bahanDitemukan.id)) {
+            currentBahanKeluar.push({ bahanId: bahanDitemukan.id, qty: qty });
+            renderBahanKeluarTerpilih();
+          }
+          balasSuara(`Baik, mencatat ${bahanDitemukan.nama} sebanyak ${qty} sebagai ${statusKeluar}.`);
+        }
+
+        // Tutup modal suara, buka modal target
+        setTimeout(() => {
+          tutupModalVoice();
+          bukaModalSheet(modalTarget);
+          isVoiceProcessing = false;
+        }, 1500);
+
+      }, 1000); // Jeda 1 detik agar user melihat teks final
+    }
+
+    function balasSuara(teks) {
+      document.getElementById('voiceStatus').textContent = teks;
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(teks);
+        utterance.lang = 'id-ID';
+        window.speechSynthesis.speak(utterance);
+      }
+      isVoiceProcessing = false; // Reset jika gagal
+    }
+
+    // Tutup mic jika klik di luar atau pindah halaman (pengaman tambahan)
+    document.addEventListener('click', function(e) {
+      const modalVoice = document.getElementById('modalVoice');
+      if (modalVoice && !modalVoice.classList.contains('hidden')) {
+         // Biarkan modal tertutup lewat tombol close
+      }
+    });
+
   </script>
 </body>
 </html>
