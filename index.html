@@ -673,9 +673,10 @@
           <button type="button" onclick="tutupModalSheet('modalRencanaBelanja')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
         <form onsubmit="simpanRencanaBelanja(event)" class="space-y-3 w-full">
-          <div class="w-full">
-            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan</label>
-            <input type="text" id="rencanaNama" required placeholder="Contoh: Ayam Fillet" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:border-blue-500 outline-none">
+          <div class="relative w-full">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan <span class="text-[10px] font-semibold text-blue-600">(Saran TMP)</span></label>
+            <input type="text" id="rencanaNama" autocomplete="off" onfocus="tampilkanSaranTMPRencana()" oninput="tampilkanSaranTMPRencana()" required placeholder="Contoh: Ayam Fillet" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:border-blue-500 outline-none">
+            <div id="saranTMPDropdownRencana" class="hidden absolute left-0 right-0 mt-1 bg-white border border-blue-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
           </div>
           <div class="grid grid-cols-2 gap-2 w-full">
             <div>
@@ -2005,6 +2006,35 @@
         document.getElementById('belJumlahPorsi').value = item.defaultVal;
       }
       document.getElementById('saranTMPDropdown').classList.add('hidden');
+    }
+    
+        function tampilkanSaranTMPRencana() {
+      const inp = document.getElementById('rencanaNama');
+      const drop = document.getElementById('saranTMPDropdownRencana');
+      const q = (inp.value || '').trim().toLowerCase();
+      const matches = state.masterTMP.filter(item => !q || item.nama.toLowerCase().includes(q));
+      if (matches.length === 0) { drop.classList.add('hidden'); return; }
+      drop.innerHTML = matches.map(item => `
+        <button type="button" onclick="pilihSaranTMPRencana('${item.id}')" class="w-full text-left px-3.5 py-2.5 hover:bg-blue-50 flex items-center justify-between gap-2 transition">
+          <div>
+            <div class="text-xs font-bold text-slate-800">${esc(item.nama)} ${item.kemasan ? `<span class="text-slate-500 font-normal">(${esc(item.kemasan)})</span>` : ''}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${item.mode === 'persen' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
+            ${item.mode === 'persen' ? 'Persen' : 'Porsi'}
+          </span>
+        </button>
+      `).join('');
+      drop.classList.remove('hidden');
+    }
+
+    function pilihSaranTMPRencana(tmpId) {
+      const item = state.masterTMP.find(x => x.id === tmpId);
+      if (!item) return;
+      document.getElementById('rencanaNama').value = item.nama;
+      document.getElementById('rencanaKemasan').value = item.kemasan || '';
+      document.getElementById('rencanaMode').value = item.mode;
+      onUbahModeRencana(); // Agar label form (Porsi/Persen) berubah otomatis
+      document.getElementById('saranTMPDropdownRencana').classList.add('hidden');
     }
 
     function simpanMasterTMP(e) {
@@ -4858,6 +4888,11 @@
         const drop = document.getElementById('saranTMPDropdown');
         const inp = document.getElementById('belNamaBahan');
         if (drop && inp && !drop.contains(e.target) && e.target !== inp) drop.classList.add('hidden');
+
+        // Tambahan: Sembunyikan saran TMP Rencana Beli jika klik di luar
+        const dropRencana = document.getElementById('saranTMPDropdownRencana');
+        const inpRencana = document.getElementById('rencanaNama');
+        if (dropRencana && inpRencana && !dropRencana.contains(e.target) && e.target !== inpRencana) dropRencana.classList.add('hidden');
       });
       // Trik Deteksi Keyboard dengan Visual Viewport (Paling Akurat di HP)
       if (window.visualViewport) {
