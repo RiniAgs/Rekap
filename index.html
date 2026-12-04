@@ -316,7 +316,7 @@
     <section id="page-belanja" class="page-section">
       <div class="mb-4 grid grid-cols-2 gap-2">
         <button type="button" onclick="bukaModalSheet('modalBelanja')" class="py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-extrabold transition shadow-sm flex justify-center items-center gap-2">
-          <span>➕</span> Catat Belanja
+          <span>➕</span> Beli Hari ini
         </button>
         <button type="button" onclick="bukaModalSheet('modalRencanaBelanja')" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-extrabold transition shadow-sm flex justify-center items-center gap-2">
           <span>📝</span> Rencana Beli
@@ -678,32 +678,51 @@
           <h2 class="text-sm font-extrabold text-slate-900">📝 Tambah Rencana Belanja</h2>
           <button type="button" onclick="tutupModalSheet('modalRencanaBelanja')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
-        <form onsubmit="simpanRencanaBelanja(event)" class="space-y-3">
-          <div>
+        <form onsubmit="simpanRencanaBelanja(event)" class="space-y-3 w-full">
+          <div class="w-full">
             <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan</label>
             <input type="text" id="rencanaNama" required placeholder="Contoh: Ayam Fillet" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:border-blue-500 outline-none">
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-2 gap-2 w-full">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Mode Perhitungan</label>
+              <select id="rencanaMode" onchange="onUbahModeRencana()" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm font-semibold focus:bg-white focus:border-blue-500 outline-none">
+                <option value="porsi">🍜 Porsi Menu</option>
+                <option value="persen">🔥 Persentase</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
+              <select id="rencanaKategori" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm focus:bg-white focus:border-blue-500 outline-none truncate">
+                <option value="Bahan Baku Utama">🥩 Bahan Utama</option>
+                <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
+                <option value="Minyak, Gas & Energi">🔥 Minyak & Energi</option>
+                <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
+                <option value="Operasional & Lainnya">🧹 Operasional Lainnya</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 w-full">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Satuan <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
+              <input type="text" id="rencanaKemasan" placeholder="Misal: 1 kg" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm focus:bg-white focus:border-blue-500 outline-none">
+            </div>
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Perkiraan Harga</label>
-              <input type="text" id="rencanaHarga" inputmode="numeric" required placeholder="Rp" oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:border-blue-500 outline-none">
+              <input type="text" id="rencanaHarga" inputmode="numeric" required placeholder="Rp" oninput="this.value = formatRibuanInput(this.value)" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
             </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 w-full">
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Rencana Tgl Beli</label>
-              <input type="date" id="rencanaTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:border-blue-500 outline-none">
+              <input type="date" id="rencanaTanggal" required class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm focus:border-blue-500 outline-none">
+            </div>
+            <div id="wrapRencanaJumlah">
+              <label class="block text-xs font-bold text-slate-600 mb-1" id="labelRencanaJumlah">Jumlah Bahan</label>
+              <input type="number" id="rencanaJumlah" value="1" min="1" onfocus="this.select()" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm font-bold focus:border-blue-500 outline-none">
             </div>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
-            <select id="rencanaKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none">
-              <option value="Bahan Baku Utama">🥩 Bahan Baku Utama</option>
-              <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
-              <option value="Minyak, Gas & Energi">🔥 Minyak, Gas & Energi</option>
-              <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
-              <option value="Operasional & Lainnya">🧹 Operasional & Lainnya</option>
-            </select>
-          </div>
-          <div>
+          <div class="w-full">
             <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Opsional)</label>
             <input type="text" id="rencanaCatatan" placeholder="Misal: Beli di pasar pagi" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none">
           </div>
@@ -731,7 +750,7 @@
               <input type="text" inputmode="numeric" id="beliRencanaHarga" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:border-blue-500 outline-none">
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Porsi</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1" id="labelBeliRencanaPorsi">Jumlah Bahan</label>
               <input type="number" id="beliRencanaPorsi" required min="1" value="1" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:border-blue-500 outline-none">
             </div>
           </div>
@@ -1231,11 +1250,16 @@
           document.getElementById('btnSimpanMenu').textContent = '💾 Simpan Menu';
           document.getElementById('btnBatalEditMenu').classList.add('hidden');
         }
-        if (id === 'modalBasi') {
-          currentBahanKeluar = [];
+            if (id === 'modalBasi') {
+              currentBahanKeluar = [];
+            }
+            if (id === 'modalRencanaBelanja') {
+              document.getElementById('rencanaMode').value = 'porsi';
+              document.getElementById('rencanaJumlah').value = 1;
+              document.getElementById('labelRencanaJumlah').textContent = 'Jumlah Bahan';
+            }
+          }
         }
-      }
-    }
 
     // Fungsi untuk Render Aktivitas di Beranda
     function renderAktivitasTerbaru() {
@@ -2030,6 +2054,11 @@
       document.getElementById('labelPersenSisaAwal').textContent = val + '%';
     }
 
+    function onUbahModeRencana() {
+      const mode = document.getElementById('rencanaMode').value;
+      document.getElementById('labelRencanaJumlah').textContent = mode === 'persen' ? 'Sisa Awal (%)' : 'Jumlah Bahan';
+    }
+
     function simpanBelanjaBahan(e) {
       e.preventDefault();
       const tanggal = getTodayYMD(); // Otomatis hari ini
@@ -2116,6 +2145,9 @@
       const tanggal = document.getElementById('rencanaTanggal').value;
       const catatan = document.getElementById('rencanaCatatan').value.trim();
       const kategori = document.getElementById('rencanaKategori').value;
+      const mode = document.getElementById('rencanaMode').value;
+      const kemasan = document.getElementById('rencanaKemasan').value.trim();
+      const jumlah = parseFloat(document.getElementById('rencanaJumlah').value) || 1;
 
       if (!nama || harga <= 0 || !tanggal) return;
 
@@ -2124,6 +2156,7 @@
       state.rencanaBelanja.push({
         id: 'RNC-' + Date.now(),
         nama, harga, tanggal, catatan, kategori,
+        mode, kemasan, jumlah,
         createdAt: new Date().toISOString()
       });
 
@@ -2197,7 +2230,8 @@
       document.getElementById('beliRencanaId').value = item.id;
       document.getElementById('beliRencanaNama').value = item.nama;
       document.getElementById('beliRencanaHarga').value = formatRibuanInput(item.harga);
-      document.getElementById('beliRencanaPorsi').value = 1; // Default 1 porsi
+      document.getElementById('beliRencanaPorsi').value = item.jumlah || 1;
+      document.getElementById('labelBeliRencanaPorsi').textContent = item.mode === 'persen' ? 'Sisa Awal (%)' : 'Jumlah Bahan';
       
       bukaModalSheet('modalBeliRencana');
     }
@@ -2209,7 +2243,9 @@
       if (!item) return;
 
       const hargaRiil = parseRibuanInput(document.getElementById('beliRencanaHarga').value);
-      const porsiRiil = parseInt(document.getElementById('beliRencanaPorsi').value, 10) || 1;
+      const jumlahRiil = parseFloat(document.getElementById('beliRencanaPorsi').value) || 1;
+      const modeRiil = item.mode || 'porsi';
+      const kemasanRiil = item.kemasan || '';
       
       const nowIso = new Date().toISOString();
       const tanggal = getTodayYMD();
@@ -2219,28 +2255,44 @@
       // 1. Masuk ke Riwayat Belanja
       state.riwayatBelanja.unshift({
         id: newRiwayatId, tanggal, jam, 
-        nama: item.nama, kemasan: '', mode: 'porsi', 
-        modal: hargaRiil, porsiAwal: porsiRiil, persenSisaAwal: 100, 
+        nama: item.nama, kemasan: kemasanRiil, mode: modeRiil, 
+        modal: hargaRiil, 
+        porsiAwal: modeRiil === 'porsi' ? jumlahRiil : 0, 
+        persenSisaAwal: modeRiil === 'persen' ? jumlahRiil : 100, 
         kategori: item.kategori || 'Bahan Baku Utama', updatedAt: nowIso
       });
 
       // 2. Masuk ke Stok Bahan
       const newBatch = {
         batchId: 'BAT-' + Date.now(), riwayatId: newRiwayatId, tanggalBeli: tanggal,
-        modal: hargaRiil, porsiAwal: porsiRiil, sisaPorsi: porsiRiil, persenSisaAwal: 100, persenSisa: 100, updatedAt: nowIso
+        modal: hargaRiil, 
+        porsiAwal: modeRiil === 'porsi' ? jumlahRiil : 0, 
+        sisaPorsi: modeRiil === 'porsi' ? jumlahRiil : 0, 
+        persenSisaAwal: modeRiil === 'persen' ? jumlahRiil : 100, 
+        persenSisa: modeRiil === 'persen' ? jumlahRiil : 100, 
+        updatedAt: nowIso
       };
 
-      let stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === 'porsi');
+      let stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === modeRiil);
       if (stok) {
         if (!Array.isArray(stok.batches)) stok.batches = [];
         stok.batches.push(newBatch);
         stok.totalModal += hargaRiil;
-        stok.sisaPorsi += porsiRiil;
+        if (modeRiil === 'porsi') {
+          stok.sisaPorsi = (Number(stok.sisaPorsi) || 0) + jumlahRiil;
+        } else {
+          const nilaiSisa = stok.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
+          stok.persenSisa = stok.totalModal > 0 ? Math.round(nilaiSisa / stok.totalModal * 10000) / 100 : 100;
+        }
+        if (kemasanRiil) stok.kemasan = kemasanRiil;
         stok.updatedAt = nowIso;
       } else {
         state.bahanStok.push({
-          id: 'BHN-' + Date.now(), nama: item.nama, kemasan: '', mode: 'porsi',
-          totalModal: hargaRiil, sisaPorsi: porsiRiil, persenSisa: 100, updatedAt: nowIso, batches: [newBatch]
+          id: 'BHN-' + Date.now(), nama: item.nama, kemasan: kemasanRiil, mode: modeRiil,
+          totalModal: hargaRiil, 
+          sisaPorsi: modeRiil === 'porsi' ? jumlahRiil : 0, 
+          persenSisa: modeRiil === 'persen' ? jumlahRiil : 100, 
+          updatedAt: nowIso, batches: [newBatch]
         });
       }
 
