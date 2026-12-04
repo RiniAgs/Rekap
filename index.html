@@ -685,37 +685,32 @@
             <div>
               <strong class="text-slate-800">Aksi yang didukung:</strong>
               <ul class="list-disc pl-4 mt-1 space-y-0.5">
-                <li><strong>Belanja:</strong> "Beli", "Tambah", "Catat", "Stok"</li>
+                <li><strong>Belanja:</strong> "Beli", "Tambah", "Catat"</li>
                 <li><strong>Rencana:</strong> "Rencana", "Wishlist"</li>
                 <li><strong>Jual:</strong> "Jual", "Laku", "Terjual"</li>
                 <li><strong>Basi:</strong> "Basi", "Buang", "Rusak"</li>
-                <li><strong>Makan:</strong> "Makan", "Pakai", "Dipakai"</li>
+                <li><strong>Makan:</strong> "Makan", "Pakai"</li>
               </ul>
             </div>
 
-            <div>
-              <strong class="text-slate-800">Format:</strong> <br>
-              <span class="italic text-slate-500">[Aksi] [Nama Bahan/Menu] [Jumlah] <strong class="text-blue-600">dan</strong> [Nama] [Jumlah] ...</span>
+            <div class="bg-amber-50 p-2 rounded-lg border border-amber-200">
+              <strong class="text-amber-800 block mb-1">Khusus Belanja & Rencana:</strong>
+              Porsi <strong>otomatis</strong> diambil dari pengaturan TMP. Anda tidak perlu menyebutkan porsi. Anda bisa menambahkan <strong>Satuan/Kemasan</strong> jika ingin (opsional), misal: "1 kg", "setengah kilo", "2 pack", "1 botol".
             </div>
 
             <div>
-              <strong class="text-slate-800">Jumlah (Opsional):</strong>
-              <ul class="list-disc pl-4 mt-1 space-y-0.5">
-                <li>Tanpa angka = 1</li>
-                <li>Angka biasa = "2 porsi", "3"</li>
-                <li>Satuan berat = "setengah kilo", "1 kg"</li>
-              </ul>
+              <strong class="text-slate-800">Khusus Jual & Basi/Makan:</strong> <br>
+              Sebutkan porsi jika perlu (misal: "Jual bakso 2 porsi dan mie ayam").
             </div>
 
-            <div class="bg-blue-100/50 p-2 rounded-lg border border-blue-200 mt-2">
-              <strong class="text-blue-800 block mb-1">Contoh Multi-Item:</strong>
-              "Beli ayam setengah kilo dan bumbu dan minyak"<br>
-              "Jual bakso 2 dan mie ayam 1"<br>
-              "Basi ayam dan nasi"
+            <div>
+              <strong class="text-slate-800">Multi-Item:</strong> <br>
+              Gunakan kata "dan". <br>
+              <span class="italic text-slate-500">"Beli ayam setengah kilo dan bumbu dan minyak"</span>
             </div>
 
             <div class="text-rose-600 font-semibold mt-2">
-              * Jika salah sebut, klik tombol ✕ pada item atau klik "Ulangi".
+              * Jika nama ambigu (ada beberapa yang mirip), klik tombol pilihan yang muncul.
             </div>
           </div>
         </div>
@@ -5218,19 +5213,26 @@
       t = t.replace(/beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist|nanti|besok/g, ' ');
       t = t.replace(/\b(dan|sama|terus)\b/g, ' ');
 
-      let qty = null;
+      // 1. Ekstrak Satuan/Kemasan (misal "1 kg", "0.5 kilo", "2 pack", "1 bungkus")
       let unit = '';
-      const regexSatuan = t.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan)/);
-      if (regexSatuan) {
-        qty = parseFloat(regexSatuan[1].replace(',', '.'));
-        unit = regexSatuan[3];
-        t = t.replace(regexSatuan[0], ' ');
+      const unitRegex = /(\d+(?:[.,]\d+)?)\s*(kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan|pack|bungkus|pcs|box|dus|sachet|botol|kaleng|karung)/i;
+      const unitMatch = t.match(unitRegex);
+      if (unitMatch) {
+        unit = unitMatch[0].trim();
+        t = t.replace(unitMatch[0], ' ');
+      }
+
+      // 2. Ekstrak Angka Porsi (HANYA untuk Jual, Basi, Makan)
+      let qtyVoice = null;
+      if (tipe === 'jual' || tipe === 'keluar-basi' || tipe === 'keluar-sendiri') {
+         const angkaMatch = t.match(/(\d+(?:[.,]\d+)?)/);
+         if (angkaMatch) {
+             qtyVoice = parseFloat(angkaMatch[1].replace(',', '.'));
+             t = t.replace(angkaMatch[0], ' ');
+         }
       } else {
-        const regexAngka = t.match(/(\d+(?:[.,]\d+)?)/);
-        if (regexAngka) {
-          qty = parseFloat(regexAngka[1].replace(',', '.'));
-          t = t.replace(regexAngka[0], ' ');
-        }
+         // Untuk belanja/rencana, buang semua angka sisa (karena porsi 100% dari TMP)
+         t = t.replace(/(\d+(?:[.,]\d+)?)/g, ' ');
       }
 
       const nama = t.replace(/\s+/g, ' ').trim();
@@ -5242,21 +5244,31 @@
         tipe === 'jual' ? state.menuList : 
         state.bahanStok;
 
-      // 1. Exact match
-      kandidat = listSource.filter(x => x.nama.toLowerCase() === nama);
+      // 3. Pencocokan Cerdas (Ambigu)
+      // A. Cari yang namanya MENGANDUNG kata kunci (misal "plastik" -> "Plastik", "Plastik HDPE")
+      kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
       
-      // 2. Jika tidak ada exact, cari yang MENGANDUNG kata kunci dari user
-      // (misal user bilang "ayam", TMP "Ayam Fillet" akan cocok)
+      // B. Jika kosong, cari yang kata kuncinya MENGANDUNG nama bahan (misal "bumbu ayam" -> "bumbu", "ayam")
       if (kandidat.length === 0) {
-        kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
+          kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
       }
       
-      // 3. JANGAN cari mundur (user bilang "daging ayam", TMP "ayam"). 
-      // Biarkan gagal (not-found) agar user sadar ucapannya salah.
-      
+      // C. Fallback token (jika belum ketemu)
+      if (kandidat.length === 0) {
+        const tokens = nama.split(/\s+/).filter(k => k.length > 2);
+        if (tokens.length > 0) {
+          const temp = [];
+          listSource.forEach(x => {
+            if (tokens.some(tk => x.nama.toLowerCase().includes(tk))) {
+              temp.push(x);
+            }
+          });
+          if (temp.length > 0) kandidat = temp;
+        }
+      }
+
       let status = 'not-found';
       let selected = null;
-      
       if (kandidat.length === 1) {
         selected = kandidat[0];
         status = 'ok';
@@ -5266,8 +5278,7 @@
 
       return {
         type: tipe, raw: seg, nama: nama,
-        qty: qty !== null ? qty : 1, // Jika tidak sebut angka, WAJIB 1
-        qtyExplicit: qty !== null,
+        qtyVoice: qtyVoice,
         unit: unit,
         candidates: kandidat, selected: selected, status: status,
       };
@@ -5320,9 +5331,17 @@
 
       container.innerHTML = voiceState.parsedItems.map((item, idx) => {
         let html = '';
-        const qtyUnit = item.unit || (item.selected && item.selected.mode === 'persen' ? '%' : 'porsi');
+        
         if (item.status === 'ok') {
-          html = `<div class="text-[10px] text-emerald-700 font-bold mt-1">✓ ${esc(item.selected.nama)} — ${item.qty} ${qtyUnit}</div>`;
+          let detailText = '';
+          if (item.type === 'belanja' || item.type === 'rencana') {
+             const porsiAuto = item.selected.defaultVal || 1;
+             detailText = `Porsi: ${porsiAuto} (TMP)`;
+             if (item.unit) detailText += ` | Satuan: ${item.unit}`;
+          } else {
+             detailText = `${item.qtyVoice || 1} porsi`;
+          }
+          html = `<div class="text-[10px] text-emerald-700 font-bold mt-1">✓ ${esc(item.selected.nama)} — ${detailText}</div>`;
         } else if (item.status === 'ambiguous') {
           html = `
             <div class="text-[10px] text-amber-700 font-bold mt-1 mb-1">⚠️ ${item.candidates.length} pilihan untuk "${esc(item.nama)}". Klik:</div>
@@ -5390,22 +5409,24 @@
       if (tipe === 'belanja') {
         window._pendingBelanjaVoice = items.slice(1).map(i => ({
           nama: i.selected.nama,
-          kemasan: i.selected.kemasan || i.unit || '', // Gunakan unit suara jika ada
+          kemasan: i.unit || i.selected.kemasan || '',
           mode: i.selected.mode || 'porsi',
-          qty: i.qty,
+          qty: i.selected.defaultVal || 1 // Ambil dari TMP
         }));
         const first = items[0];
         document.getElementById('belNamaBahan').value = first.selected.nama;
-        // Prioritas kemasan: dari suara (misal "kilo") > dari TMP
-        document.getElementById('belKemasan').value = first.unit || first.selected.kemasan || ''; 
+        document.getElementById('belKemasan').value = first.unit || first.selected.kemasan || '';
         document.getElementById('belMode').value = first.selected.mode || 'porsi';
         onUbahModeBelanja();
+        
+        const autoQty = first.selected.defaultVal || 1;
         if ((first.selected.mode || 'porsi') === 'porsi') {
-          document.getElementById('belJumlahPorsi').value = first.qty;
+          document.getElementById('belJumlahPorsi').value = autoQty;
         } else {
-          document.getElementById('belPersenSisaAwal').value = first.qty;
+          document.getElementById('belPersenSisaAwal').value = autoQty;
           updateLabelPersenSisaAwal();
         }
+        
         document.getElementById('belModal').value = '';
         tutupModalVoice();
         bukaModalSheet('modalBelanja');
@@ -5415,16 +5436,16 @@
       } else if (tipe === 'rencana') {
         window._pendingRencanaVoice = items.slice(1).map(i => ({
           nama: i.selected.nama,
-          kemasan: i.selected.kemasan || i.unit || '',
+          kemasan: i.unit || i.selected.kemasan || '',
           mode: i.selected.mode || 'porsi',
-          qty: i.qty,
+          qty: i.selected.defaultVal || 1
         }));
         const first = items[0];
         document.getElementById('rencanaNama').value = first.selected.nama;
         document.getElementById('rencanaKemasan').value = first.unit || first.selected.kemasan || '';
         document.getElementById('rencanaMode').value = first.selected.mode || 'porsi';
         onUbahModeRencana();
-        document.getElementById('rencanaJumlah').value = first.qty;
+        document.getElementById('rencanaJumlah').value = first.selected.defaultVal || 1;
         document.getElementById('rencanaHarga').value = '';
         document.getElementById('rencanaTanggal').value = getTodayYMD();
         document.getElementById('rencanaCatatan').value = '';
@@ -5438,7 +5459,7 @@
         items.forEach(i => {
           document.getElementById('jualMenuSelect').value = i.selected.id;
           onPilihMenuTransaksi();
-          document.getElementById('jualQtyInput').value = i.qty;
+          document.getElementById('jualQtyInput').value = i.qtyVoice || 1;
           hitungRingkasanTransaksi();
           tambahKeKeranjang();
           count++;
@@ -5450,7 +5471,7 @@
       } else if (tipe === 'keluar-basi' || tipe === 'keluar-sendiri') {
         currentBahanKeluar = [];
         items.forEach(i => {
-          currentBahanKeluar.push({ bahanId: i.selected.id, qty: i.qty });
+          currentBahanKeluar.push({ bahanId: i.selected.id, qty: i.qtyVoice || 1 });
         });
         document.getElementById('keluarStatusSelect').value = (tipe === 'keluar-basi' ? 'Basi' : 'Dipakai Sendiri');
         tutupModalVoice();
