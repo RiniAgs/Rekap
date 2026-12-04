@@ -679,14 +679,15 @@
         </div>
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-left mb-3 max-h-40 overflow-y-auto">
-          <h3 class="text-[10px] font-extrabold text-slate-800 mb-1 border-b border-slate-200 pb-1">💡 Contoh Kalimat:</h3>
+          <h3 class="text-[10px] font-extrabold text-slate-800 mb-1 border-b border-slate-200 pb-1">💡 Contoh Kalimat (Bisa Multi):</h3>
           <ul class="text-[10px] text-slate-600 space-y-1 leading-relaxed">
-            <li>🛒 "Tambah ayam dan bumbu dan minyak"</li>
-            <li>🧾 "Jual bakso 2 porsi dan mie ayam"</li>
-            <li>🥀 "Basi ayam 1 dan nasi"</li>
-            <li>🍽️ "Makan nasi 1 porsi"</li>
-            <li>Jika nama ambigu, klik salah satu tombol yang muncul.</li>
-            <li>Klik ⏹ untuk berhenti merekam.</li>
+            <li>🛒 <strong>Beli:</strong> "Tambah ayam dan bumbu dan minyak"</li>
+            <li>📝 <strong>Rencana:</strong> "Rencana beli ayam dan bumbu"</li>
+            <li>🧾 <strong>Jual:</strong> "Jual bakso 2 porsi dan mie ayam"</li>
+            <li>🥀 <strong>Basi:</strong> "Basi ayam 1 dan nasi"</li>
+            <li>🍽️ <strong>Makan:</strong> "Makan nasi 1 porsi dan ayam"</li>
+            <li class="pt-1 text-amber-700 font-semibold">Gunakan kata "dan" untuk multi-item.</li>
+            <li class="text-rose-600 font-semibold">Klik ✕ jika salah sebut, atau Ulangi.</li>
           </ul>
         </div>
 
@@ -2286,6 +2287,23 @@
       document.getElementById('rencanaCatatan').value = '';
       tutupModalSheet('modalRencanaBelanja');
       showToast('Rencana belanja ditambahkan!');
+
+      // Antrean voice rencana multi: munculkan item berikutnya otomatis
+      if (Array.isArray(window._pendingRencanaVoice) && window._pendingRencanaVoice.length > 0) {
+        const next = window._pendingRencanaVoice.shift();
+        setTimeout(() => {
+          document.getElementById('rencanaNama').value = next.nama;
+          document.getElementById('rencanaKemasan').value = next.kemasan || '';
+          document.getElementById('rencanaMode').value = next.mode || 'porsi';
+          onUbahModeRencana();
+          document.getElementById('rencanaJumlah').value = next.qty;
+          document.getElementById('rencanaHarga').value = '';
+          document.getElementById('rencanaTanggal').value = getTodayYMD();
+          document.getElementById('rencanaCatatan').value = '';
+          bukaModalSheet('modalRencanaBelanja');
+          showToast(`Item berikutnya: ${next.nama}. Sisa antrean: ${window._pendingRencanaVoice.length}.`);
+        }, 450);
+      }
     }
 
     function renderRencanaBelanja() {
@@ -5158,6 +5176,7 @@
 
     function tentukanTipePerintah(text) {
       const t = text.toLowerCase();
+      if (/rencana|wishlist|beli nanti/i.test(t)) return 'rencana';
       if (/beli|tambah|beliin|tambahin|catat|stok/i.test(t)) return 'belanja';
       if (/jual|jualin|laku|terjual/i.test(t)) return 'jual';
       if (/basi|buang|buangin|rusak/i.test(t)) return 'keluar-basi';
@@ -5167,7 +5186,7 @@
 
     function parseSatuItem(seg, tipe) {
       let t = normalisasiAngka(seg.toLowerCase());
-      t = t.replace(/beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin/g, ' ');
+      t = t.replace(/beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist|nanti|besok/g, ' ');
       t = t.replace(/\b(dan|sama|terus)\b/g, ' ');
 
       let qty = null;
@@ -5189,18 +5208,49 @@
       if (!nama) return null;
 
       let kandidat = [];
-      if (tipe === 'belanja') kandidat = state.masterTMP.filter(x => x.nama.toLowerCase().includes(nama));
-      else if (tipe === 'jual') kandidat = state.menuList.filter(x => x.nama.toLowerCase().includes(nama));
-      else kandidat = state.bahanStok.filter(x => x.nama.toLowerCase().includes(nama));
+      const listSource = 
+        tipe === 'belanja' || tipe === 'rencana' ? state.masterTMP : 
+        tipe === 'jual' ? state.menuList : 
+        state.bahanStok;
+
+      // 1. Exact match
+      kandidat = listSource.filter(x => x.nama.toLowerCase() === nama);
+      // 2. List contains name
+      if (kandidat.length === 0) kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
+      // 3. Name contains list
+      if (kandidat.length === 0) kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
+
+      // 4. Fallback kata per kata
+      if (kandidat.length === 0) {
+        const kata = nama.split(/\s+/).filter(k => k.length > 2);
+        if (kata.length > 1) {
+          const temp = [];
+          kata.forEach(k => {
+            listSource.forEach(x => {
+              if (x.nama.toLowerCase().includes(k) && !temp.includes(x)) temp.push(x);
+            });
+          });
+          if (temp.length > 0) kandidat = temp;
+        }
+      }
 
       let status = 'not-found';
       let selected = null;
-      if (kandidat.length === 1) { selected = kandidat[0]; status = 'ok'; }
-      else if (kandidat.length > 1) { status = 'ambiguous'; }
+      if (kandidat.length === 1) {
+        selected = kandidat[0];
+        status = 'ok';
+        if (qty === null && (tipe === 'belanja' || tipe === 'rencana') && selected.defaultVal) {
+          qty = selected.defaultVal;
+        }
+      } else if (kandidat.length > 1) {
+        status = 'ambiguous';
+      }
 
       return {
         type: tipe, raw: seg, nama: nama,
-        qty: qty || 1, unit: unit,
+        qty: qty !== null ? qty : 1, 
+        qtyExplicit: qty !== null,
+        unit: unit,
         candidates: kandidat, selected: selected, status: status,
       };
     }
@@ -5248,12 +5298,13 @@
     function renderVoiceParsedList() {
       const container = document.getElementById('voiceParsedList');
       if (!container) return;
-      const label = { 'belanja': '🛒 Beli', 'jual': '🧾 Jual', 'keluar-basi': '🥀 Basi', 'keluar-sendiri': '🍽️ Makan' };
+      const label = { 'belanja': '🛒 Beli', 'rencana': '📝 Rencana', 'jual': '🧾 Jual', 'keluar-basi': '🥀 Basi', 'keluar-sendiri': '🍽️ Makan' };
 
       container.innerHTML = voiceState.parsedItems.map((item, idx) => {
         let html = '';
+        const qtyUnit = item.unit || (item.selected && item.selected.mode === 'persen' ? '%' : 'porsi');
         if (item.status === 'ok') {
-          html = `<div class="text-[10px] text-emerald-700 font-bold mt-1">✓ ${esc(item.selected.nama)} — ${item.qty} ${item.unit || 'porsi'}</div>`;
+          html = `<div class="text-[10px] text-emerald-700 font-bold mt-1">✓ ${esc(item.selected.nama)} — ${item.qty} ${qtyUnit}</div>`;
         } else if (item.status === 'ambiguous') {
           html = `
             <div class="text-[10px] text-amber-700 font-bold mt-1 mb-1">⚠️ ${item.candidates.length} pilihan untuk "${esc(item.nama)}". Klik:</div>
@@ -5268,9 +5319,10 @@
           html = `<div class="text-[10px] text-rose-700 font-bold mt-1">✗ "${esc(item.nama)}" tidak ditemukan</div>`;
         }
         return `
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-left">
-            <div class="flex justify-between items-center">
-              <div class="text-[10px] font-extrabold text-slate-700">${label[item.type]} #${idx + 1}</div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-left relative">
+            <button type="button" onclick="hapusItemVoice(${idx})" class="absolute top-2 right-2 text-rose-500 hover:text-rose-700 font-bold text-xs p-1 bg-white rounded shadow-sm z-10">✕</button>
+            <div class="flex justify-between items-center pr-6">
+              <div class="text-[10px] font-extrabold text-slate-700">${label[item.type] || item.type} #${idx + 1}</div>
               <div class="text-[9px] text-slate-400">"${esc(item.raw)}"</div>
             </div>
             ${html}
@@ -5278,11 +5330,29 @@
       }).join('');
     }
 
+    function hapusItemVoice(idx) {
+      voiceState.parsedItems.splice(idx, 1);
+      if (voiceState.parsedItems.length === 0) {
+        resetVoiceParsed();
+        document.getElementById('voiceStatus').textContent = 'Semua item dihapus. Ketuk mic untuk mulai lagi.';
+      } else {
+        renderVoiceParsedList();
+        if (voiceState.parsedItems.every(i => i.status === 'ok')) {
+          document.getElementById('voiceStatus').textContent = 'Semua siap. Klik "Proses Semua".';
+        } else {
+          document.getElementById('voiceStatus').textContent = 'Cek kembali item Anda.';
+        }
+      }
+    }
+
     function pilihKandidatVoice(itemIdx, candIdx) {
       const item = voiceState.parsedItems[itemIdx];
       if (!item || !item.candidates[candIdx]) return;
       item.selected = item.candidates[candIdx];
       item.status = 'ok';
+      if (!item.qtyExplicit && (item.type === 'belanja' || item.type === 'rencana') && item.selected.defaultVal) {
+        item.qty = item.selected.defaultVal;
+      }
       renderVoiceParsedList();
       if (voiceState.parsedItems.every(i => i.status === 'ok')) {
         document.getElementById('voiceStatus').textContent = 'Semua siap. Klik "Proses Semua".';
@@ -5325,6 +5395,27 @@
         bukaModalSheet('modalBelanja');
         const sisa = window._pendingBelanjaVoice.length;
         if (sisa > 0) showToast(`Item 1/${items.length}. ${sisa} item lain menunggu.`);
+
+      } else if (tipe === 'rencana') {
+        window._pendingRencanaVoice = items.slice(1).map(i => ({
+          nama: i.selected.nama,
+          kemasan: i.selected.kemasan || '',
+          mode: i.selected.mode || 'porsi',
+          qty: i.qty,
+        }));
+        const first = items[0];
+        document.getElementById('rencanaNama').value = first.selected.nama;
+        document.getElementById('rencanaKemasan').value = first.selected.kemasan || '';
+        document.getElementById('rencanaMode').value = first.selected.mode || 'porsi';
+        onUbahModeRencana();
+        document.getElementById('rencanaJumlah').value = first.qty;
+        document.getElementById('rencanaHarga').value = '';
+        document.getElementById('rencanaTanggal').value = getTodayYMD();
+        document.getElementById('rencanaCatatan').value = '';
+        tutupModalVoice();
+        bukaModalSheet('modalRencanaBelanja');
+        const sisa = window._pendingRencanaVoice.length;
+        if (sisa > 0) showToast(`Item 1/${items.length}. ${sisa} item rencana menunggu.`);
 
       } else if (tipe === 'jual') {
         let count = 0;
