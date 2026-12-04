@@ -4978,8 +4978,8 @@
       }).catch(err => console.log('Service Worker gagal:', err));
     }
 
-    // =========================================================
-    // FITUR VOICE COMMAND (TERISOLASI)
+        // =========================================================
+    // FITUR VOICE COMMAND (TERISOLASI & LENGKAP)
     // =========================================================
     let voiceRecognition = null;
     let isVoiceProcessing = false;
@@ -5009,7 +5009,7 @@
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       voiceRecognition = new SpeechRecognition();
       voiceRecognition.lang = 'id-ID';
-      voiceRecognition.interimResults = true; // Tampilkan teks real-time
+      voiceRecognition.interimResults = true;
       voiceRecognition.maxAlternatives = 1;
 
       voiceRecognition.onresult = function(event) {
@@ -5024,7 +5024,6 @@
           }
         }
 
-        // Tampilkan live text
         const liveText = document.getElementById('voiceLiveText');
         if (finalTranscript) {
           liveText.textContent = finalTranscript;
@@ -5034,7 +5033,6 @@
           liveText.classList.remove('text-emerald-600');
         }
 
-        // Jika sudah final (berhenti bicara), proses
         if (finalTranscript && !isVoiceProcessing) {
           isVoiceProcessing = true;
           document.getElementById('voiceStatus').textContent = 'Memproses...';
@@ -5059,6 +5057,18 @@
       voiceRecognition.start();
     }
 
+    // FUNGSI PEMBALAS SUARA (TTS)
+    function balasSuara(teks) {
+      document.getElementById('voiceStatus').textContent = teks;
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel(); // Hentikan suara sebelumnya jika ada
+        const utterance = new SpeechSynthesisUtterance(teks);
+        utterance.lang = 'id-ID';
+        window.speechSynthesis.speak(utterance);
+      }
+      isVoiceProcessing = false; // Reset
+    }
+
     function prosesPerintahSuara(teks) {
       setTimeout(() => {
         let t = teks.toLowerCase();
@@ -5067,11 +5077,10 @@
         t = t.replace(/satu setengah/g, '1.5').replace(/setengah|tengah/g, '0.5').replace(/seperempat/g, '0.25');
         t = t.replace(/satu/g, '1').replace(/dua/g, '2').replace(/tiga/g, '3').replace(/empat/g, '4').replace(/lima/g, '5');
         
-        // 2. Tentukan Aksi berdasarkan Kamus
+        // 2. Tentukan Aksi
         let aksi = '';
         let statusKeluar = '';
         
-        // Kata kunci lengkap
         if (/tambah|tambahin|beli|beliin|catat|stok/i.test(t)) { aksi = 'belanja'; }
         else if (/jual|jualin|laku|terjual/i.test(t)) { aksi = 'jual'; }
         else if (/basi|buang|buangin|rusak/i.test(t)) { aksi = 'keluar'; statusKeluar = 'Basi'; }
@@ -5081,73 +5090,98 @@
           return balasSuara('Maaf, perintah tidak dikenali. Coba sebutkan Tambah, Jual, Basi, atau Makan.');
         }
 
-        // 3. Ekstrak Jumlah (Angka)
-        let qty = 1;
-        const matchAngka = t.match(/(\d+(\.\d+)?)/);
-        if (matchAngka) qty = parseFloat(matchAngka[0]);
+        // 3. Ekstraksi Cerdas: PISAHKAN Angka Porsi dengan Satuan Kemasan
+        let qty = null;
+        let satuanSebutan = '';
+        let matchSatuan = false;
+        let matchPorsi = false;
 
-        // 4. Ekstrak Nama (Buang kata kerja, angka, dan satuan agar dapat kata kunci murni)
+        // Cek apakah ada pola "1 kg", "0.5 kilo", "500 gram"
+        const regexSatuan = t.match(/(\d+(\.\d+)?)\s*(kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan)/);
+        if (regexSatuan) {
+          qty = parseFloat(regexSatuan[1]);
+          satuanSebutan = regexSatuan[1] + ' ' + regexSatuan[3];
+          matchSatuan = true;
+        } else {
+          // Cek apakah ada pola "2 porsi", "3 mangkok"
+          const regexPorsi = t.match(/(\d+(\.\d+)?)\s*(porsi|mangkok|piring|biji|buah|butir)/);
+          if (regexPorsi) {
+            qty = parseFloat(regexPorsi[1]);
+            matchPorsi = true;
+          } else {
+            // Angka berdiri sendiri (misal "Tambah ayam 2")
+            const matchAngka = t.match(/(\d+(\.\d+)?)/);
+            if (matchAngka) qty = parseFloat(matchAngka[1]);
+          }
+        }
+
+        // 4. Ekstrak Nama Bahan/Menu
         let kataKunci = t.replace(/tambah|tambahin|beli|beliin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin/g, '')
                           .replace(/(\d+(\.\d+)?)/g, '')
-                          .replace(/kilo|kage|kg|gram|gr|liter|ltr|porsi|mangkok|piring|biji|buah|butir/g, '')
+                          .replace(/kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan|porsi|mangkok|piring|biji|buah|butir/g, '')
                           .trim();
 
         if (!kataKunci) return balasSuara('Maaf, nama menu atau bahan tidak jelas.');
 
-        // 5. EKSEKUSI BERDASARKAN AKSI
+        // 5. EKSEKUSI
         if (aksi === 'jual') {
-          // KHUSUS JUAL: Cari di daftar Menu List
           const menuDitemukan = state.menuList.find(m => m.nama.toLowerCase().includes(kataKunci));
-          if (!menuDitemukan) {
-            return balasSuara(`Maaf, menu ${kataKunci} tidak ada di daftar jualan.`);
-          }
+          if (!menuDitemukan) return balasSuara(`Maaf, menu ${kataKunci} tidak ada di daftar jualan.`);
           
           document.getElementById('jualMenuSelect').value = menuDitemukan.id;
-          onPilihMenuTransaksi(); // Memunculkan bahan resep
-          document.getElementById('jualQtyInput').value = qty;
+          onPilihMenuTransaksi();
+          document.getElementById('jualQtyInput').value = qty || 1; // Jika tidak sebut angka, default 1
           hitungRingkasanTransaksi();
           
-          balasSuara(`Baik, menjual ${menuDitemukan.nama} sebanyak ${qty} porsi.`);
+          balasSuara(`Baik, menjual ${menuDitemukan.nama} sebanyak ${qty || 1} porsi.`);
           setTimeout(() => { tutupModalVoice(); bukaModalSheet('modalJual'); }, 1500);
           
         } else {
-          // KHUSUS BELANJA / BASI / MAKAN: Cari di Master TMP
           const kandidat = state.masterTMP.filter(tmp => tmp.nama.toLowerCase().includes(kataKunci));
-          
-          if (kandidat.length === 0) {
-            return balasSuara(`Maaf, bahan ${kataKunci} tidak ditemukan di referensi TMP.`);
-          }
+          if (kandidat.length === 0) return balasSuara(`Maaf, bahan ${kataKunci} tidak ditemukan di referensi TMP.`);
 
-          // LOGIKA PEMILIHAN CERDAS (Jika ada lebih dari 1 Ayam beda satuan)
+          // Logika beda satuan (misal ada Ayam 1kg & Ayam 500g)
           let targetObj = kandidat[0];
           if (kandidat.length > 1) {
-            // Cari yang kemasannya (misal "500 gram") disebutkan persis di ucapan
             const cocokKemasan = kandidat.find(k => k.kemasan && t.includes(k.kemasan.toLowerCase()));
             if (cocokKemasan) targetObj = cocokKemasan;
           }
 
           if (aksi === 'belanja') {
             document.getElementById('belNamaBahan').value = targetObj.nama;
-            document.getElementById('belKemasan').value = targetObj.kemasan || '';
-            document.getElementById('belJumlahPorsi').value = qty;
+            
+            // Terapkan hasil ekstraksi cerdas
+            let finalQty = targetObj.defaultVal || 1;
+            let finalKemasan = targetObj.kemasan || '';
+
+            if (matchSatuan) {
+              // Jika user sebut "1 kg", Qty ikut TMP (misal 20), Kemasan jadi "1 kg"
+              finalKemasan = satuanSebutan;
+              finalQty = targetObj.defaultVal || 1; 
+            } else if (matchPorsi || qty !== null) {
+              // Jika user sebut "5 porsi" atau "5", Qty jadi 5
+              finalQty = qty;
+            }
+
+            document.getElementById('belKemasan').value = finalKemasan;
+            document.getElementById('belJumlahPorsi').value = finalQty;
             document.getElementById('belMode').value = targetObj.mode || 'porsi';
             onUbahModeBelanja();
             
-            balasSuara(`Baik, membuka form belanja untuk ${targetObj.nama}.`);
+            balasSuara(`Baik, membuka form belanja untuk ${targetObj.nama} sebanyak ${finalQty} porsi.`);
             setTimeout(() => { tutupModalVoice(); bukaModalSheet('modalBelanja'); }, 1500);
             
           } else if (aksi === 'keluar') {
-            // Cari bahan asli di Stok (karena butuh ID)
             const bahanAsli = state.bahanStok.find(b => b.nama.toLowerCase() === targetObj.nama.toLowerCase());
-            if (!bahanAsli) {
-              return balasSuara(`Maaf, stok ${targetObj.nama} saat ini kosong.`);
-            }
+            if (!bahanAsli) return balasSuara(`Maaf, stok ${targetObj.nama} saat ini kosong.`);
             
-            // Set data dan PAKSA render ulang tampilannya
-            currentBahanKeluar = [{ bahanId: bahanAsli.id, qty: qty }];
+            // Set qty default 1 jika user tidak sebut angka
+            let finalQtyKeluar = (matchPorsi || qty !== null) ? qty : 1;
+
+            currentBahanKeluar = [{ bahanId: bahanAsli.id, qty: finalQtyKeluar }];
             document.getElementById('keluarStatusSelect').value = statusKeluar;
             
-            balasSuara(`Baik, mencatat ${statusKeluar} untuk ${bahanAsli.nama} sebanyak ${qty}.`);
+            balasSuara(`Baik, mencatat ${statusKeluar} untuk ${bahanAsli.nama} sebanyak ${finalQtyKeluar}.`);
             setTimeout(() => { 
                 tutupModalVoice(); 
                 bukaModalSheet('modalBasi'); 
@@ -5158,7 +5192,6 @@
         }
       }, 1000);
     }
-
   </script>
 </body>
 </html>
