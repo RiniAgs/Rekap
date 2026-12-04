@@ -1798,39 +1798,41 @@
       const tokenInput = document.getElementById('syncTokenInput').value.trim();
       
       if (tokenInput.length >= 3) {
-        // 1. JANGAN simpan ke memori (localStorage) dulu
-        // syncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
-        // try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
-
-        // 2. Simpan sementara di variabel untuk dites
         const tempSyncConfig = { webAppUrl: DEFAULT_WEBAPP_URL, apiToken: tokenInput };
-
         tutupModalSync();
         showToast('Mengecek Token...');
 
-        // 3. Tes kirim ke Google (Hanya kirim token, mode no-cors)
+        // Gunakan POST standar (mode no-cors agar tidak diblokir)
         fetch(tempSyncConfig.webAppUrl, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: tempSyncConfig.apiToken }) // Hanya kirim token
+          body: JSON.stringify({ token: tempSyncConfig.apiToken })
         })
         .then(() => {
-          {
-            syncConfig = tempSyncConfig;
-            try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
-            syncQueue = [];
-            try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
-            pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
-            try { localStorage.setItem(DELETED_IDS_KEY, '{}'); } catch (e) {}
-            updateStatusSyncUI();
-            showToast('Berhasil tersambung! Menarik data...');
-            renderSemua();
-            setTimeout(function() { tarikDataDariSheet(false); }, 400);
-          }
+          // Karena mode no-cors tidak bisa baca respon, kita asumsikan sukses,
+          // lalu kita uji kebenarannya saat tarik data.
+          syncConfig = tempSyncConfig;
+          try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
+          
+          syncQueue = [];
+          try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
+          pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
+          try { localStorage.setItem(DELETED_IDS_KEY, '{}'); } catch (e) {}
+          
+          updateStatusSyncUI();
+          showToast('Menarik data dari Spreadsheet...');
+          
+          // Tarik data untuk memastikan token benar
+          setTimeout(function() {
+            tarikDataDariSheet(false);
+          }, 400);
         })
-        .catch(err => { showToast('Koneksi gagal. Periksa internet Anda.', 'error'); });
-
+        .catch(err => {
+          showToast('Koneksi gagal. Periksa internet Anda.', 'error');
+          syncConfig = { webAppUrl: '', apiToken: '' };
+          updateStatusSyncUI();
+        });
       } else {
         showToast('Token terlalu pendek. Periksa kembali.', 'error');
       }
@@ -1933,46 +1935,50 @@
       if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
       isSyncRunning = true;
       
-      const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
-      const callbackName = 'gasCallback_' + Date.now();
-      const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}&callback=${callbackName}&_t=${Date.now()}`;
-
-      window[callbackName] = function(data) {
-        try {
-          if (data && data.success === false) throw new Error(data.message || 'Gagal menarik data.');
-          if (data && data.state) {
-            state = {
-              bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
-              riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
-              menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
-              penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
-              statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
-              masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : [],
-              rencanaBelanja: Array.isArray(data.state.rencanaBelanja) ? data.state.rencanaBelanja : (state.rencanaBelanja || [])
-            };
-            migrasiPersenSisa();
-            simpanState();
-            renderSemua();
-            if (!silent) showToast('Data terbaru berhasil ditarik!');
-          }
-        } catch (err) {
-          if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
-        } finally {
-          delete window[callbackName];
-          if (script.parentNode) script.parentNode.removeChild(script);
-          isSyncRunning = false;
+      try {
+        // Tembak lewat POST (body.action = 'get')
+        const resp = await fetch(syncConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ 
+            token: syncConfig.apiToken, 
+            action: 'get' 
+          })
+        });
+        
+        const data = await resp.json().catch(() => ({}));
+        
+        if (!resp.ok || data.success === false) {
+          throw new Error(data.message || 'Gagal terhubung ke Spreadsheet.');
         }
-      };
 
-      const script = document.createElement('script');
-      script.src = endpoint;
-      script.onerror = function() {
-        if (!silent) showToast('Gagal terhubung ke Spreadsheet. Periksa URL atau Deployment.', 'error');
-        delete window[callbackName];
-        if (script.parentNode) script.parentNode.removeChild(script);
+        if (data.state && typeof data.state === 'object') {
+          state = {
+            bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
+            riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
+            menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
+            penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
+            statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
+            masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : [],
+            rencanaBelanja: Array.isArray(data.state.rencanaBelanja) ? data.state.rencanaBelanja : (state.rencanaBelanja || [])
+          };
+          migrasiPersenSisa();
+          simpanState();
+          renderSemua();
+          if (!silent) showToast('Data terbaru berhasil ditarik!');
+        }
+      } catch (err) {
+        if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
+        
+        // Jika token ternyata salah, otomatis lepas sync agar tidak nyangkut
+        if (err.message.includes('Token') || err.message.includes('valid')) {
+          syncConfig = { webAppUrl: '', apiToken: '' };
+          try { localStorage.removeItem(SYNC_CONFIG_KEY); } catch (e) {}
+          updateStatusSyncUI();
+        }
+      } finally {
         isSyncRunning = false;
-      };
-      document.body.appendChild(script);
+      }
     }
 
     function mulaiAutoSyncBerkala() {
