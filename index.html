@@ -314,10 +314,22 @@
 
     <!-- ================= HALAMAN BELANJA ================= -->
     <section id="page-belanja" class="page-section">
-      <div class="mb-4">
-        <button type="button" onclick="bukaModalSheet('modalBelanja')" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold transition shadow-sm flex justify-center items-center gap-2">
-          <span>➕</span> Tambah Belanja Bahan
+      <div class="mb-4 grid grid-cols-2 gap-2">
+        <button type="button" onclick="bukaModalSheet('modalBelanja')" class="py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-extrabold transition shadow-sm flex justify-center items-center gap-2">
+          <span>➕</span> Catat Belanja
         </button>
+        <button type="button" onclick="bukaModalSheet('modalRencanaBelanja')" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-extrabold transition shadow-sm flex justify-center items-center gap-2">
+          <span>📝</span> Rencana Beli
+        </button>
+      </div>
+
+      <!-- Daftar Rencana Belanja -->
+      <div id="wrapRencanaBelanja" class="hidden mb-4 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-sm font-extrabold text-slate-900">🛒 Rencana Belanja (Wishlist)</h2>
+          <button onclick="tutupRencana()" class="text-xs text-slate-400 hover:text-rose-600 font-bold">Sembunyikan</button>
+        </div>
+        <div id="listRencanaBelanja" class="space-y-3"></div>
       </div>
 
       <div class="space-y-4">
@@ -659,6 +671,65 @@
       </div>
     </div>
 
+    <!-- Modal Rencana Belanja -->
+    <div id="modalRencanaBelanja" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full">
+        <div class="flex justify-between items-center mb-4 w-full">
+          <h2 class="text-sm font-extrabold text-slate-900">📝 Tambah Rencana Belanja</h2>
+          <button type="button" onclick="tutupModalSheet('modalRencanaBelanja')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <form onsubmit="simpanRencanaBelanja(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan</label>
+            <input type="text" id="rencanaNama" required placeholder="Contoh: Ayam Fillet" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:border-blue-500 outline-none">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Perkiraan Harga</label>
+              <input type="text" id="rencanaHarga" inputmode="numeric" required placeholder="Rp" oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:border-blue-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Rencana Tgl Beli</label>
+              <input type="date" id="rencanaTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:border-blue-500 outline-none">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Opsional)</label>
+            <input type="text" id="rencanaCatatan" placeholder="Misal: Beli di pasar pagi" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none">
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-extrabold transition mt-2">💾 Simpan ke Rencana</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Konfirmasi Beli Rencana -->
+    <div id="modalBeliRencana" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full">
+        <div class="flex justify-between items-center mb-4 w-full">
+          <h2 class="text-sm font-extrabold text-slate-900">✅ Konfirmasi Pembelian</h2>
+          <button type="button" onclick="tutupModalSheet('modalBeliRencana')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <form onsubmit="simpanBeliRencana(event)" class="space-y-3">
+          <input type="hidden" id="beliRencanaId">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan</label>
+            <input type="text" id="beliRencanaNama" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-sm font-bold outline-none">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Harga Riil (Rp)</label>
+              <input type="text" inputmode="numeric" id="beliRencanaHarga" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:border-blue-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Porsi</label>
+              <input type="number" id="beliRencanaPorsi" required min="1" value="1" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:border-blue-500 outline-none">
+            </div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition mt-2">🛒 Masukkan ke Stok & KPI</button>
+        </form>
+      </div>
+    </div>
+
     <!-- Modal Semua Aktivitas -->
     <div id="modalSemuaAktivitas" class="modal-sheet hidden">
       <div class="modal-sheet-content">
@@ -716,6 +787,38 @@
       </div>
     </div>
 
+    <!-- Modal Edit Stok -->
+    <div id="modalEditStok" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full">
+        <div class="flex justify-between items-center mb-4 w-full">
+          <h2 class="text-sm font-extrabold text-slate-900">✏️ Edit Stok Bahan</h2>
+          <button type="button" onclick="tutupModalSheet('modalEditStok')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <form onsubmit="simpanEditStok(event)" class="space-y-3">
+          <input type="hidden" id="editStokId">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan</label>
+            <input type="text" id="editStokNama" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:border-blue-500 outline-none">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Satuan / Kemasan</label>
+              <input type="text" id="editStokKemasan" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Total Modal (Rp)</label>
+              <input type="text" inputmode="numeric" id="editStokModal" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
+            </div>
+          </div>
+          <div id="wrapEditPorsi">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Sisa Porsi Saat Ini</label>
+            <input type="number" id="editStokPorsi" min="0" step="0.1" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition mt-2">💾 Simpan Perubahan</button>
+        </form>
+      </div>
+    </div>
+
     <!-- Modal Belanja -->
     <div id="modalBelanja" class="modal-sheet hidden">
       <div class="modal-sheet-content">
@@ -724,19 +827,18 @@
           <button type="button" onclick="tutupModalSheet('modalBelanja')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
         <form id="formBelanjaBahan" onsubmit="simpanBelanjaBahan(event); tutupModalSheet('modalBelanja');" class="space-y-3.5">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Belanja</label>
-            <input type="date" id="belTanggal" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
+          <!-- Tanggal otomatis hari ini (disembunyikan) -->
+          <input type="hidden" id="belTanggal">
+          <div class="bg-blue-50 border border-blue-100 rounded-xl p-2.5 text-xs text-blue-800 font-semibold flex justify-between">
+             <span>Tanggal Belanja:</span>
+             <span id="labelTglBelanja">Hari Ini</span>
           </div>
           <div class="relative">
             <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan <span class="text-[10px] font-semibold text-blue-600">(Saran TMP)</span></label>
             <input type="text" id="belNamaBahan" autocomplete="off" onfocus="tampilkanSaranTMP()" oninput="tampilkanSaranTMP()" placeholder="Contoh: Ayam / Pangsit / Gas" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none">
             <div id="saranTMPDropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-blue-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Kemasan / Ukuran Beli <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
-            <input type="text" id="belKemasan" placeholder="Contoh: 1 kg / 1 pack" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:border-blue-500 outline-none">
-          </div>
+          
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Mode Perhitungan</label>
@@ -756,14 +858,22 @@
               </select>
             </div>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Modal Belanja (Rp)</label>
-            <input type="text" inputmode="numeric" id="belModal" placeholder="Contoh: 150.000" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Satuan <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
+              <input type="text" id="belKemasan" placeholder="Misal: 1 kg / 1 pack" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm focus:bg-white focus:border-blue-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Harga Beli (Rp)</label>
+              <input type="text" inputmode="numeric" id="belModal" placeholder="Contoh: 150.000" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
+            </div>
           </div>
+
           <div id="wrapInputPorsiBahan">
-            <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Porsi Bahan</label>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Bahan</label>
             <input type="number" id="belJumlahPorsi" min="1" value="1" onfocus="this.select()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
-            <p class="text-[11px] text-slate-400 mt-1">Otomatis masuk ke pilihan bahan menu & menambah stok porsi.</p>
+            <p class="text-[11px] text-slate-400 mt-1">Otomatis masuk ke pilihan bahan menu & menambah stok.</p>
           </div>
           <div id="wrapInputPersenSisaAwal" class="hidden">
             <label class="block text-xs font-bold text-slate-600 mb-1">Sisa Awal Pemakaian (%)</label>
@@ -848,7 +958,7 @@
               <label class="block text-xs font-bold text-slate-600 mb-1">Porsi Terjual</label>
               <div class="flex items-center gap-1">
                 <button type="button" onclick="ubahQtyTransaksi(-1)" class="px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-extrabold text-xs">-</button>
-                <input type="number" id="jualQtyInput" min="1" value="1" onfocus="this.select()" oninput="hitungRingkasanTransaksi()" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-center outline-none">
+                <input type="number" id="jualQtyInput" min="0.01" step="0.01" value="1" onfocus="this.select()" oninput="hitungRingkasanTransaksi()" required class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-center outline-none">
                 <button type="button" onclick="ubahQtyTransaksi(1)" class="px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-extrabold text-xs">+</button>
               </div>
             </div>
@@ -1180,7 +1290,8 @@
         menuList: [],
         penjualanList: [],
         statusKeluarList: [],
-        masterTMP: []
+        masterTMP: [],
+        rencanaBelanja: [] // <-- Fitur Daftar Belanja Rencana
       };
     }
 
@@ -1231,7 +1342,8 @@
             menuList: Array.isArray(parsed.menuList) ? parsed.menuList : [],
             penjualanList: Array.isArray(parsed.penjualanList) ? parsed.penjualanList : [],
             statusKeluarList: Array.isArray(parsed.statusKeluarList) ? parsed.statusKeluarList : [],
-            masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : []
+            masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : [],
+            rencanaBelanja: Array.isArray(parsed.rencanaBelanja) ? parsed.rencanaBelanja : []
           };
           migrasiPersenSisa();
           migrasiBatches();
@@ -1898,7 +2010,7 @@
 
     function simpanBelanjaBahan(e) {
       e.preventDefault();
-      const tanggal = document.getElementById('belTanggal').value;
+      const tanggal = getTodayYMD(); // Otomatis hari ini
       const jam = new Date().toTimeString().slice(0, 5);
       const nama = document.getElementById('belNamaBahan').value.trim();
       const kemasan = document.getElementById('belKemasan').value.trim();
@@ -1972,6 +2084,163 @@
       showToast(`Belanja "${nama}" tersimpan & stok terbarui!`);
     }
 
+    // ==========================================
+    // FITUR RENCANA BELANJA (WISHLIST)
+    // ==========================================
+    function simpanRencanaBelanja(e) {
+      e.preventDefault();
+      const nama = document.getElementById('rencanaNama').value.trim();
+      const harga = parseRibuanInput(document.getElementById('rencanaHarga').value);
+      const tanggal = document.getElementById('rencanaTanggal').value;
+      const catatan = document.getElementById('rencanaCatatan').value.trim();
+
+      if (!nama || harga <= 0 || !tanggal) return;
+
+      if (!Array.isArray(state.rencanaBelanja)) state.rencanaBelanja = [];
+      
+      state.rencanaBelanja.push({
+        id: 'RNC-' + Date.now(),
+        nama, harga, tanggal, catatan,
+        createdAt: new Date().toISOString()
+      });
+
+      simpanState();
+      renderRencanaBelanja();
+      
+      // Buka panel jika masih tertutup
+      document.getElementById('wrapRencanaBelanja').classList.remove('hidden');
+      
+      // Reset form & tutup modal
+      document.getElementById('rencanaNama').value = '';
+      document.getElementById('rencanaHarga').value = '';
+      document.getElementById('rencanaCatatan').value = '';
+      tutupModalSheet('modalRencanaBelanja');
+      showToast('Rencana belanja ditambahkan!');
+    }
+
+    function renderRencanaBelanja() {
+      const container = document.getElementById('listRencanaBelanja');
+      const wrap = document.getElementById('wrapRencanaBelanja');
+      if (!container || !wrap) return;
+
+      if (!Array.isArray(state.rencanaBelanja) || state.rencanaBelanja.length === 0) {
+        wrap.classList.add('hidden');
+        return;
+      }
+
+      // Urutkan berdasarkan tanggal terdekat
+      const list = [...state.rencanaBelanja].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+      
+      // Buka panel otomatis jika ada isinya
+      wrap.classList.remove('hidden');
+
+      const today = getTodayYMD();
+
+      container.innerHTML = list.map(r => {
+        const isDue = r.tanggal <= today;
+        const statusColor = isDue ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600';
+        const statusText = isDue ? '🔥 Waktunya Beli' : `📅 ${formatTanggalSingkat(r.tanggal)}`;
+
+        return `
+          <div class="flex justify-between items-center p-3 rounded-xl border ${isDue ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200 bg-slate-50'}">
+            <div>
+              <div class="text-xs font-bold text-slate-800">${esc(r.nama)}</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">${esc(r.catatan || 'Tanpa catatan')}</div>
+              <div class="mt-1 flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${statusColor}">${statusText}</span>
+                <span class="text-[10px] font-bold text-amber-700">${formatRupiah(r.harga)}</span>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1 items-end">
+              <button type="button" onclick="bukaModalBeliRencana('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition">✅ Beli</button>
+              <button type="button" onclick="hapusRencana('${r.id}')" class="text-[10px] text-rose-500 font-bold hover:underline">Batal</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function hapusRencana(id) {
+      state.rencanaBelanja = state.rencanaBelanja.filter(r => r.id !== id);
+      simpanState();
+      renderRencanaBelanja();
+      showToast('Rencana dihapus.');
+    }
+
+    function bukaModalBeliRencana(id) {
+      const item = state.rencanaBelanja.find(r => r.id === id);
+      if (!item) return;
+      
+      document.getElementById('beliRencanaId').value = item.id;
+      document.getElementById('beliRencanaNama').value = item.nama;
+      document.getElementById('beliRencanaHarga').value = formatRibuanInput(item.harga);
+      document.getElementById('beliRencanaPorsi').value = 1; // Default 1 porsi
+      
+      bukaModalSheet('modalBeliRencana');
+    }
+
+    function simpanBeliRencana(e) {
+      e.preventDefault();
+      const id = document.getElementById('beliRencanaId').value;
+      const item = state.rencanaBelanja.find(r => r.id === id);
+      if (!item) return;
+
+      const hargaRiil = parseRibuanInput(document.getElementById('beliRencanaHarga').value);
+      const porsiRiil = parseInt(document.getElementById('beliRencanaPorsi').value, 10) || 1;
+      
+      const nowIso = new Date().toISOString();
+      const tanggal = getTodayYMD();
+      const jam = new Date().toTimeString().slice(0, 5);
+      const newRiwayatId = 'BEL-' + Date.now();
+
+      // 1. Masuk ke Riwayat Belanja
+      state.riwayatBelanja.unshift({
+        id: newRiwayatId, tanggal, jam, 
+        nama: item.nama, kemasan: '', mode: 'porsi', 
+        modal: hargaRiil, porsiAwal: porsiRiil, persenSisaAwal: 100, 
+        kategori: 'Bahan Baku Utama', updatedAt: nowIso
+      });
+
+      // 2. Masuk ke Stok Bahan
+      const newBatch = {
+        batchId: 'BAT-' + Date.now(), riwayatId: newRiwayatId, tanggalBeli: tanggal,
+        modal: hargaRiil, porsiAwal: porsiRiil, sisaPorsi: porsiRiil, persenSisaAwal: 100, persenSisa: 100, updatedAt: nowIso
+      };
+
+      let stok = state.bahanStok.find(b => b.nama.toLowerCase() === item.nama.toLowerCase() && b.mode === 'porsi');
+      if (stok) {
+        if (!Array.isArray(stok.batches)) stok.batches = [];
+        stok.batches.push(newBatch);
+        stok.totalModal += hargaRiil;
+        stok.sisaPorsi += porsiRiil;
+        stok.updatedAt = nowIso;
+      } else {
+        state.bahanStok.push({
+          id: 'BHN-' + Date.now(), nama: item.nama, kemasan: '', mode: 'porsi',
+          totalModal: hargaRiil, sisaPorsi: porsiRiil, persenSisa: 100, updatedAt: nowIso, batches: [newBatch]
+        });
+      }
+
+      // 3. Masuk ke TMP
+      const existingTmp = state.masterTMP.find(t => t.nama.toLowerCase() === item.nama.toLowerCase());
+      if (!existingTmp) {
+        state.masterTMP.push({ id: 'TMP-' + Date.now(), nama: item.nama, kemasan: '', mode: 'porsi', defaultVal: porsiRiil, updatedAt: nowIso });
+      }
+
+      // 4. Hapus dari Rencana
+      state.rencanaBelanja = state.rencanaBelanja.filter(r => r.id !== id);
+      
+      simpanState();
+      simpanAntreanSync('belanjaDariRencana', { nama: item.nama });
+      renderSemua();
+      tutupModalSheet('modalBeliRencana');
+      showToast(`Berhasil dibeli & masuk stok!`);
+    }
+
+    function tutupRencana() {
+      document.getElementById('wrapRencanaBelanja').classList.add('hidden');
+    }
+    
     function simpanQuickAddBahan() {
       const nama = document.getElementById('quickAddNama').value.trim();
       const porsi = parseInt(document.getElementById('quickAddPorsi').value, 10) || 1;
@@ -2083,6 +2352,90 @@
       document.getElementById('inputEditPorsi').value = nilaiSekarang;
       
       bukaModalSheet('modalEditPorsi');
+    }
+
+    function bukaEditStok(id) {
+      const bahan = state.bahanStok.find(b => b.id === id);
+      if (!bahan) return;
+      
+      document.getElementById('editStokId').value = bahan.id;
+      document.getElementById('editStokNama').value = bahan.nama;
+      document.getElementById('editStokKemasan').value = bahan.kemasan || '';
+      document.getElementById('editStokModal').value = formatRibuanInput(bahan.totalModal);
+      
+      const wrapPorsi = document.getElementById('wrapEditPorsi');
+      const inputPorsi = document.getElementById('editStokPorsi');
+      
+      if (bahan.mode === 'porsi') {
+        wrapPorsi.classList.remove('hidden');
+        inputPorsi.value = bahan.sisaPorsi;
+      } else {
+        wrapPorsi.classList.add('hidden');
+      }
+      
+      bukaModalSheet('modalEditStok');
+    }
+
+    function simpanEditStok(e) {
+      e.preventDefault();
+      const id = document.getElementById('editStokId').value;
+      const namaBaru = document.getElementById('editStokNama').value.trim();
+      const kemasanBaru = document.getElementById('editStokKemasan').value.trim();
+      const modalBaru = parseRibuanInput(document.getElementById('editStokModal').value);
+      
+      const bahan = state.bahanStok.find(b => b.id === id);
+      if (!bahan) return;
+
+      const namaLama = bahan.nama;
+      const modalLama = bahan.totalModal;
+      
+      bahan.nama = namaBaru;
+      bahan.kemasan = kemasanBaru;
+      bahan.totalModal = modalBaru;
+      
+      // Update sisa porsi jika mode porsi
+      if (bahan.mode === 'porsi') {
+        const sisaBaru = parseFloat(document.getElementById('editStokPorsi').value) || 0;
+        const selisih = sisaBaru - bahan.sisaPorsi;
+        bahan.sisaPorsi = sisaBaru;
+        
+        // Sesuaikan batch terakhir agar sinkron
+        if (bahan.batches && bahan.batches.length > 0) {
+          bahan.batches[bahan.batches.length - 1].sisaPorsi += selisih;
+        }
+      }
+
+      // SINKRONISASI:
+      // 1. Update semua riwayat belanja yang namanya sama
+      state.riwayatBelanja.forEach(r => {
+        if (r.nama.toLowerCase() === namaLama.toLowerCase() && r.mode === bahan.mode) {
+          r.nama = namaBaru;
+          r.kemasan = kemasanBaru;
+          if (r.modal === modalLama) r.modal = modalBaru; // update modal jika sama persis
+        }
+      });
+
+      // 2. Update TMP
+      const tmp = state.masterTMP.find(t => t.nama.toLowerCase() === namaLama.toLowerCase());
+      if (tmp) {
+        tmp.nama = namaBaru;
+        tmp.kemasan = kemasanBaru;
+      }
+
+      // 3. Update Resep Menu yang memakai bahan ini
+      state.menuList.forEach(m => {
+        m.resep.forEach(res => {
+          if (res.bahanId === bahan.id || (res.bahanNama && res.bahanNama.toLowerCase() === namaLama.toLowerCase())) {
+            res.bahanNama = namaBaru;
+          }
+        });
+      });
+
+      simpanState();
+      simpanAntreanSync('editStok', { id: bahan.id });
+      renderSemua();
+      tutupModalSheet('modalEditStok');
+      showToast(`Data "${namaBaru}" berhasil diperbarui!`);
     }
 
     function simpanEditPorsi() {
@@ -2300,7 +2653,7 @@
             </div>
             <div class="flex items-center gap-1 shrink-0">
               <button type="button" onclick="ubahQtyBahanMenu(${idx}, -1)" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-xs font-bold">-</button>
-              <input type="number" min="0" step="${isPersen ? '0.5' : '1'}" value="${r.takaran}" onfocus="this.select()" onchange="ubahQtyBahanMenu(${idx}, this.value, true)" class="w-12 text-center text-xs font-bold border-none outline-none bg-slate-50 rounded">
+              <input type="number" min="0" step="0.01" value="${r.takaran}" onfocus="this.select()" onchange="ubahQtyBahanMenu(${idx}, this.value, true)" class="w-14 text-center text-xs font-bold border-none outline-none bg-slate-50 rounded">
               <button type="button" onclick="ubahQtyBahanMenu(${idx}, 1)" class="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-xs font-bold">+</button>
               <button type="button" onclick="hapusBahanMenu(${idx})" class="ml-1 text-rose-500 hover:text-rose-700 text-xs font-bold px-1">✕</button>
             </div>
@@ -2344,7 +2697,7 @@
       if (isDirect) {
         currentResepMenu[idx].takaran = Math.max(0, parseFloat(val) || 0);
       } else {
-        currentResepMenu[idx].takaran = Math.max(0, (currentResepMenu[idx].takaran || 0) + val);
+        currentResepMenu[idx].takaran = Math.max(0, (parseFloat(currentResepMenu[idx].takaran) || 0) + val);
       }
       renderBahanMenuResep();
     }
@@ -2357,8 +2710,8 @@
 
     function ambilResepDariForm() {
       return currentResepMenu
-        .filter(r => r.takaran > 0)
-        .map(r => ({ bahanId: r.bahanId, bahanNama: r.bahanNama, takaran: r.takaran }));
+        .filter(r => parseFloat(r.takaran) > 0)
+        .map(r => ({ bahanId: r.bahanId, bahanNama: r.bahanNama, takaran: parseFloat(r.takaran) }));
     }
 
     function updateEstimasiKapasitasForm() {
@@ -2533,7 +2886,7 @@
 
     function ubahQtyTransaksi(delta) {
       const inp = document.getElementById('jualQtyInput');
-      const next = Math.max(1, (parseInt(inp.value, 10) || 1) + delta);
+      const next = Math.max(0.01, (parseFloat(inp.value) || 1) + delta);
       inp.value = next;
       hitungRingkasanTransaksi();
     }
@@ -2676,15 +3029,21 @@
       const orderId = generateOrderId(); // ID unik struk: INV-YYMMDD-XXXX
       const catatan = document.getElementById('jualCatatanInput') ? document.getElementById('jualCatatanInput').value.trim() : '-';
       
-      // 1. VALIDASI STOK (Sama seperti sebelumnya)
+      // 1. VALIDASI STOK
       for (const item of keranjangPenjualan) {
         for (const r of item.resepAsli) {
           const butuhTotal = (parseFloat(r.takaran) || 0) * item.qty;
           if (butuhTotal <= 0) continue;
           const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
           if (!bahan) { showToast(`Bahan "${r.bahanNama}" tidak ditemukan di stok.`, 'error'); return; }
-          if (bahan.mode === 'persen' && Number(bahan.persenSisa) < butuhTotal) { showToast(`Gagal: Stok ${bahan.nama} tidak cukup.`, 'error'); return; }
-          if (bahan.mode === 'porsi' && bahan.sisaPorsi < butuhTotal) { showToast(`Gagal: Stok ${bahan.nama} tidak cukup.`, 'error'); return; }
+          
+          const sisaStok = Number(bahan.sisaPorsi) || 0; // Pastikan jadi angka
+          if (bahan.mode === 'persen' && Number(bahan.persenSisa) < butuhTotal) { 
+            showToast(`Gagal: Stok ${bahan.nama} tidak cukup.`, 'error'); return; 
+          }
+          if (bahan.mode === 'porsi' && sisaStok < butuhTotal) { 
+            showToast(`Gagal: Stok ${bahan.nama} tidak cukup.`, 'error'); return; 
+          }
         }
       }
 
@@ -2715,16 +3074,26 @@
             return;
           }
 
-          if (!Array.isArray(bahan.batches) || bahan.batches.length === 0) { bahan.sisaPorsi -= butuhTotal; bahan.updatedAt = nowIso; return; }
+          if (!Array.isArray(bahan.batches) || bahan.batches.length === 0) { 
+            bahan.sisaPorsi = Number(bahan.sisaPorsi) - butuhTotal; 
+            bahan.updatedAt = nowIso; 
+            return; 
+          }
           
           let sisa = butuhTotal;
           const sorted = [...bahan.batches].sort((a, b) => (a.tanggalBeli || '').localeCompare(b.tanggalBeli || ''));
           for (const batch of sorted) {
             if (sisa <= 0) break;
             const take = Math.min(sisa, Number(batch.sisaPorsi) || 0);
-            if (take > 0) { batch.sisaPorsi -= take; batch.updatedAt = nowIso; consumedBatches.push({ bahanId: bahan.id, batchId: batch.batchId, qty: take }); sisa -= take; }
+            if (take > 0) { 
+              batch.sisaPorsi = Number(batch.sisaPorsi) - take; 
+              batch.updatedAt = nowIso; 
+              consumedBatches.push({ bahanId: bahan.id, batchId: batch.batchId, qty: take }); 
+              sisa -= take; 
+            }
           }
-          bahan.sisaPorsi -= butuhTotal; bahan.updatedAt = nowIso;
+          bahan.sisaPorsi = Number(bahan.sisaPorsi) - butuhTotal; 
+          bahan.updatedAt = nowIso;
         });
 
         state.penjualanList.unshift({ 
@@ -2917,9 +3286,10 @@
           let sisaQty = qty;
           for (const batch of sortedBatches) {
             if (sisaQty <= 0) break;
-            const take = Math.min(sisaQty, Number(bahanMode === 'porsi' ? batch.sisaPorsi : batch.persenSisa) || 0);
+            const sisaBatch = Number(bahanMode === 'porsi' ? batch.sisaPorsi : batch.persenSisa) || 0;
+            const take = Math.min(sisaQty, sisaBatch);
             if (take > 0) {
-              if (bahanMode === 'porsi') batch.sisaPorsi -= take;
+              if (bahanMode === 'porsi') batch.sisaPorsi = Number(batch.sisaPorsi) - take;
               else batch.persenSisa = Math.max(0, Number(batch.persenSisa) - take);
               batch.updatedAt = nowIso;
               consumedBatches.push({ batchId: batch.batchId, qty: take });
@@ -2927,8 +3297,8 @@
             }
           }
         }
-
-        if (bahanMode === 'porsi') bahan.sisaPorsi -= qty;
+        
+        if (bahanMode === 'porsi') bahan.sisaPorsi = Number(bahan.sisaPorsi) - qty;
         else bahan.persenSisa = Math.max(0, Number(bahan.persenSisa) - qty);
         bahan.updatedAt = nowIso;
 
@@ -3002,6 +3372,7 @@
       renderRiwayatTransaksi(rentang);
       renderLaporanTambahan(rentang);
       renderMasterTMP();
+      renderRencanaBelanja();
     }
     function renderRekapTambahan(rentang) {
       // 1. Render Rekap Porsi Per Menu
@@ -3582,8 +3953,11 @@
                         <div class="text-indigo-600 font-semibold">Sisa Nilai: ${formatRupiah(nilaiSisa)}</div>
                       </div>
 
-                      <div class="mt-2 text-right">
-                        ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>` : ''}
+                      <div class="mt-2 flex justify-end gap-1.5">
+                        ${total === 1 ? `
+                          <button type="button" onclick="bukaEditStok('${b.id}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
+                          <button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+                        ` : ''}
                       </div>
                     </div>
                   `;
@@ -3612,7 +3986,9 @@
 
                       <div class="bg-slate-50 p-2 rounded-lg mb-2 border border-slate-100 flex justify-between items-center">
                         <span class="text-[11px] font-bold text-slate-600">Sisa Stok:</span>
-                        <span class="px-2.5 py-1 rounded-lg ${sisa > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'} font-extrabold text-xs">${sisa} / ${pAwal} porsi</span>
+                        <span class="px-2.5 py-1 rounded-lg ${sisa > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'} font-extrabold text-xs">
+                          ${Number(sisa.toFixed(2))} / ${Number(pAwal.toFixed(2))} porsi
+                        </span>
                       </div>
                       
                       <div class="flex justify-between items-center text-[11px] border-t border-slate-100 pt-2">
@@ -3620,8 +3996,11 @@
                         <div class="text-indigo-600 font-semibold">Sisa Nilai: ${formatRupiah(nilaiSisa)}</div>
                       </div>
 
-                      <div class="mt-2 text-right">
-                        ${total === 1 ? `<button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>` : ''}
+                      <div class="mt-2 flex justify-end gap-1.5">
+                        ${total === 1 ? `
+                          <button type="button" onclick="bukaEditStok('${b.id}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
+                          <button type="button" onclick="hapusStokBahan('${b.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+                        ` : ''}
                       </div>
                     </div>
                   `;
@@ -4084,7 +4463,7 @@
                 <div class="font-bold text-slate-800 text-sm">${isMulti ? 'Pesanan Gabungan' : g.items[0].namaMenu}</div>
                 <div class="text-[10px] text-slate-500 mt-0.5">${esc(g.tanggal)} ${g.jam ? '• ' + g.jam : ''}</div>
               </div>
-              <span class="px-2 py-1 rounded-lg bg-blue-100 text-blue-800 font-extrabold text-xs">${isMulti ? g.items.length + ' Menu' : g.items[0].qty + ' porsi'}</span>
+              <span class="px-2 py-1 rounded-lg bg-blue-100 text-blue-800 font-extrabold text-xs">${isMulti ? g.items.length + ' Menu' : Number(g.items[0].qty.toFixed(2)) + ' porsi'}</span>
             </div>
             
             <div class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mb-2">
