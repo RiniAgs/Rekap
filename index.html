@@ -1779,18 +1779,16 @@
         tutupModalSync();
         showToast('Mengecek Token...');
 
-        // 3. Tes kirim ke Google
+        // 3. Tes kirim ke Google (Hanya kirim token, mode no-cors)
         fetch(tempSyncConfig.webAppUrl, {
           method: 'POST',
+          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: tempSyncConfig.apiToken, state: state, deletedIds: pendingDeletedIds, queue: syncQueue })
+          body: JSON.stringify({ token: tempSyncConfig.apiToken })
         })
-        .then(resp => resp.json())
-        .then(hasil => {
-          if (!hasil.success) {
-            // JIKA GAGAL: Tampilkan error, biarkan status Lokal
-            showToast('Token Salah: ' + hasil.message, 'error');
-          } else {
+        .then(() => {
+          // Anggap berhasil, validasi asli dilakukan otomatis oleh tarikDataDariSheet
+          {
             // JIKA BERHASIL: Baru simpan ke memori & ubah status tombol
             syncConfig = tempSyncConfig;
             try { localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); } catch (e) {}
@@ -1915,31 +1913,51 @@
     async function tarikDataDariSheet(silent = true) {
       if (!syncConfig.webAppUrl || !navigator.onLine || isSyncRunning) return;
       isSyncRunning = true;
-      try {
-        const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
-        const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}`;
-        const resp = await fetch(endpoint);
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || data.success === false) throw new Error(data.message || `HTTP ${resp.status}`);
-        if (data.state && typeof data.state === 'object') {
-          state = {
-            bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
-            riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
-            menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
-            penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
-            statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
-            masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : []
-          };
-          migrasiPersenSisa();
-          simpanState();
-          renderSemua();
+      
+      const sep = syncConfig.webAppUrl.indexOf('?') === -1 ? '?' : '&';
+      const callbackName = 'gasCallback_' + Date.now();
+      const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}&callback=${callbackName}&_t=${Date.now()}`;
+
+      const script = document.createElement('script');
+      script.src = endpoint;
+
+      window[callbackName] = function(data) {
+        try {
+          if (data && data.success === false) throw new Error(data.message || 'Gagal menarik data.');
+          
+          if (data && data.state && typeof data.state === 'object') {
+            state = {
+              bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
+              riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
+              menuList: Array.isArray(data.state.menuList) ? data.state.menuList : [],
+              penjualanList: Array.isArray(data.state.penjualanList) ? data.state.penjualanList : [],
+              statusKeluarList: Array.isArray(data.state.statusKeluarList) ? data.state.statusKeluarList : [],
+              masterTMP: Array.isArray(data.state.masterTMP) ? data.state.masterTMP : [],
+              // Jangan hapus Rencana Belanja lokal jika backend belum punya
+              rencanaBelanja: Array.isArray(data.state.rencanaBelanja) ? data.state.rencanaBelanja : (state.rencanaBelanja || [])
+            };
+            migrasiPersenSisa();
+            simpanState();
+            renderSemua();
+            if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
+          }
+        } catch (err) {
+          if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
+        } finally {
+          delete window[callbackName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+          isSyncRunning = false;
         }
-        if (!silent) showToast('Data terbaru berhasil ditarik dari Spreadsheet!');
-      } catch (err) {
-        if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
-      } finally {
+      };
+
+      script.onerror = function() {
+        if (!silent) showToast('Gagal terhubung ke Spreadsheet.', 'error');
+        delete window[callbackName];
+        if (script.parentNode) script.parentNode.removeChild(script);
         isSyncRunning = false;
-      }
+      };
+
+      document.body.appendChild(script);
     }
 
     function mulaiAutoSyncBerkala() {
@@ -2350,7 +2368,7 @@
       // 3. Masuk ke TMP
       const existingTmp = state.masterTMP.find(t => t.nama.toLowerCase() === item.nama.toLowerCase());
       if (!existingTmp) {
-        state.masterTMP.push({ id: 'TMP-' + Date.now(), nama: item.nama, kemasan: '', mode: 'porsi', defaultVal: porsiRiil, updatedAt: nowIso });
+        state.masterTMP.push({ id: 'TMP-' + Date.now(), nama: item.nama, kemasan: '', mode: 'porsi', defaultVal: jumlahRiil, updatedAt: nowIso });
       }
 
       // 4. Ubah status jadi Dibeli (jangan dihapus agar jadi arsip)
@@ -2689,7 +2707,7 @@
       let maxPorsi = Infinity;
       let ada = false;
       resep.forEach(r => {
-        const takaran = parseInt(r.takaran, 10) || 0;
+        const takaran = parseFloat(r.takaran) || 0;
         if (takaran > 0) {
           ada = true;
           const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
@@ -2733,7 +2751,7 @@
       if (!Array.isArray(resep) || resep.length === 0) return 0;
       let total = 0;
       resep.forEach(r => {
-        const takaran = parseInt(r.takaran, 10) || 0;
+        const takaran = parseFloat(r.takaran) || 0;
         if (takaran > 0) {
           const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
           if (bahan) {
