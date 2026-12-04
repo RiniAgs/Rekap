@@ -650,35 +650,34 @@
 
     <!-- Modal Panduan Dinamis -->
 
-        <!-- Modal Voice Command -->
+    <!-- Modal Voice Command -->
     <div id="modalVoice" class="modal-sheet hidden">
-      <div class="modal-sheet-content text-center">
+      <div class="modal-sheet-content text-center w-full max-w-md">
         <div class="flex justify-between items-center mb-4">
           <h2 class="text-sm font-extrabold text-slate-900">🎙️ Perintah Suara</h2>
           <button type="button" onclick="tutupModalVoice()" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
-        <div class="py-6">
+        
+        <div class="py-4">
           <div id="voiceAnimation" class="text-6xl mb-4 animate-pulse">🎤</div>
-          <div id="voiceLiveText" class="text-lg font-bold text-slate-800 min-h-[3rem] mb-2">Silakan bicara...</div>
-          <div id="voiceStatus" class="text-xs text-slate-500 italic">Contoh: "Tambah ayam setengah kilo" atau "Jual bakso 2 porsi"</div>
+          <div id="voiceLiveText" class="text-lg font-bold text-slate-800 min-h-[3rem] mb-2 leading-relaxed">Silakan bicara...</div>
+          <div id="voiceStatus" class="text-xs text-emerald-600 font-semibold italic">Mendengarkan...</div>
         </div>
-        <button type="button" onclick="tutupModalVoice()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">Tutup</button>
-      </div>
-    </div>
 
-    <div id="modalPanduan" class="modal-sheet hidden">
-      <div class="modal-sheet-content w-full">
-        <div class="flex justify-between items-center mb-4 w-full">
-          <h2 class="text-sm font-extrabold text-slate-900">🧭 Panduan & Penjelasan Angka</h2>
-          <button type="button" onclick="tutupModalSheet('modalPanduan')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        <!-- PANDUAN KAMUS BAHASA -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-left mb-4 max-h-48 overflow-y-auto">
+          <h3 class="text-xs font-extrabold text-slate-800 mb-2 border-b border-slate-200 pb-1">💡 Contoh Perintah:</h3>
+          <ul class="text-[10px] text-slate-600 space-y-2 leading-relaxed">
+            <li><strong class="text-blue-700">Belanja:</strong> "Tambah ayam setengah kilo" atau "Beli beras dua kilo"</li>
+            <li><strong class="text-emerald-700">Jual:</strong> "Jual bakso 2 porsi" atau "Laku es teh 1"</li>
+            <li><strong class="text-rose-700">Basi:</strong> "Basi ayam 1 porsi" atau "Buang sayur"</li>
+            <li><strong class="text-amber-700">Dimakan:</strong> "Makan nasi 1 porsi" atau "Pakai telur 2"</li>
+            <li class="pt-1 border-t border-slate-200 mt-1"><strong>Angka:</strong> Bisa sebut "setengah", "seperempat", atau "1.5".</li>
+            <li><strong>Satuan:</strong> Sebutkan nama bahan dengan jelas sesuai di TMP.</li>
+          </ul>
         </div>
-        <p class="text-[11px] text-slate-500 mb-3 leading-relaxed">
-          Semua angka di bawah ini dihitung <strong>otomatis dari data Anda</strong> pada periode <strong id="panduanPeriode">—</strong>. Formula ditampilkan dengan angka nyata agar bisa diverifikasi.
-        </p>
-        <div id="panduanContent" class="pb-6"></div>
-        <div class="pt-2 border-t border-slate-200">
-          <button type="button" onclick="tutupModalSheet('modalPanduan')" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-extrabold transition">Mengerti</button>
-        </div>
+
+        <button type="button" onclick="tutupModalVoice()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">Tutup</button>
       </div>
     </div>
 
@@ -1938,9 +1937,6 @@
       const callbackName = 'gasCallback_' + Date.now();
       const endpoint = `${syncConfig.webAppUrl}${sep}token=${encodeURIComponent(syncConfig.apiToken || '')}&callback=${callbackName}&_t=${Date.now()}`;
 
-      const script = document.createElement('script');
-      script.src = endpoint;
-
       window[callbackName] = function(data) {
         try {
           if (data && data.success === false) throw new Error(data.message || 'Gagal menarik data.');
@@ -1968,8 +1964,10 @@
         }
       };
 
+      const script = document.createElement('script');
+      script.src = endpoint;
       script.onerror = function() {
-        if (!silent) showToast('Gagal terhubung ke Spreadsheet.', 'error');
+        if (!silent) showToast('Gagal terhubung ke Spreadsheet. Periksa URL atau Deployment.', 'error');
         delete window[callbackName];
         if (script.parentNode) script.parentNode.removeChild(script);
         isSyncRunning = false;
