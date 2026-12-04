@@ -694,6 +694,16 @@
             </div>
           </div>
           <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
+            <select id="rencanaKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none">
+              <option value="Bahan Baku Utama">🥩 Bahan Baku Utama</option>
+              <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
+              <option value="Minyak, Gas & Energi">🔥 Minyak, Gas & Energi</option>
+              <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
+              <option value="Operasional & Lainnya">🧹 Operasional & Lainnya</option>
+            </select>
+          </div>
+          <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">Catatan (Opsional)</label>
             <input type="text" id="rencanaCatatan" placeholder="Misal: Beli di pasar pagi" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none">
           </div>
@@ -810,9 +820,21 @@
               <input type="text" inputmode="numeric" id="editStokModal" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
             </div>
           </div>
-          <div id="wrapEditPorsi">
-            <label class="block text-xs font-bold text-slate-600 mb-1">Sisa Porsi Saat Ini</label>
-            <input type="number" id="editStokPorsi" min="0" step="0.1" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
+          <div class="grid grid-cols-2 gap-2">
+            <div id="wrapEditPorsi">
+              <label class="block text-xs font-bold text-slate-600 mb-1">Porsi Pembelian</label>
+              <input type="number" id="editStokPorsi" min="0" step="0.1" onfocus="this.select()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Kategori</label>
+              <select id="editStokKategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-sm outline-none truncate">
+                <option value="Bahan Baku Utama">🥩 Bahan Utama</option>
+                <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
+                <option value="Minyak, Gas & Energi">🔥 Minyak & Energi</option>
+                <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
+                <option value="Operasional & Lainnya">🧹 Operasional Lainnya</option>
+              </select>
+            </div>
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition mt-2">💾 Simpan Perubahan</button>
         </form>
@@ -2093,6 +2115,7 @@
       const harga = parseRibuanInput(document.getElementById('rencanaHarga').value);
       const tanggal = document.getElementById('rencanaTanggal').value;
       const catatan = document.getElementById('rencanaCatatan').value.trim();
+      const kategori = document.getElementById('rencanaKategori').value;
 
       if (!nama || harga <= 0 || !tanggal) return;
 
@@ -2100,7 +2123,7 @@
       
       state.rencanaBelanja.push({
         id: 'RNC-' + Date.now(),
-        nama, harga, tanggal, catatan,
+        nama, harga, tanggal, catatan, kategori,
         createdAt: new Date().toISOString()
       });
 
@@ -2198,7 +2221,7 @@
         id: newRiwayatId, tanggal, jam, 
         nama: item.nama, kemasan: '', mode: 'porsi', 
         modal: hargaRiil, porsiAwal: porsiRiil, persenSisaAwal: 100, 
-        kategori: 'Bahan Baku Utama', updatedAt: nowIso
+        kategori: item.kategori || 'Bahan Baku Utama', updatedAt: nowIso
       });
 
       // 2. Masuk ke Stok Bahan
@@ -2363,12 +2386,19 @@
       document.getElementById('editStokKemasan').value = bahan.kemasan || '';
       document.getElementById('editStokModal').value = formatRibuanInput(bahan.totalModal);
       
+      // Cari kategori terbaru dari riwayat belanja untuk bahan ini
+      const riwayatTerakhir = state.riwayatBelanja.find(r => r.nama.toLowerCase() === bahan.nama.toLowerCase());
+      const kategori = riwayatTerakhir ? (riwayatTerakhir.kategori || 'Bahan Baku Utama') : 'Bahan Baku Utama';
+      document.getElementById('editStokKategori').value = kategori;
+      
       const wrapPorsi = document.getElementById('wrapEditPorsi');
       const inputPorsi = document.getElementById('editStokPorsi');
       
       if (bahan.mode === 'porsi') {
         wrapPorsi.classList.remove('hidden');
-        inputPorsi.value = bahan.sisaPorsi;
+        // Ambil porsiAwal dari batch pertama (karena edit stok hanya 1 batch)
+        const batch = (bahan.batches && bahan.batches.length > 0) ? bahan.batches[0] : null;
+        inputPorsi.value = batch ? batch.porsiAwal : bahan.sisaPorsi;
       } else {
         wrapPorsi.classList.add('hidden');
       }
@@ -2382,6 +2412,7 @@
       const namaBaru = document.getElementById('editStokNama').value.trim();
       const kemasanBaru = document.getElementById('editStokKemasan').value.trim();
       const modalBaru = parseRibuanInput(document.getElementById('editStokModal').value);
+      const kategoriBaru = document.getElementById('editStokKategori').value;
       
       const bahan = state.bahanStok.find(b => b.id === id);
       if (!bahan) return;
@@ -2392,16 +2423,25 @@
       bahan.nama = namaBaru;
       bahan.kemasan = kemasanBaru;
       bahan.totalModal = modalBaru;
+      bahan.kategori = kategoriBaru;
       
-      // Update sisa porsi jika mode porsi
+      // Update porsi awal & sisa porsi jika mode porsi
       if (bahan.mode === 'porsi') {
-        const sisaBaru = parseFloat(document.getElementById('editStokPorsi').value) || 0;
-        const selisih = sisaBaru - bahan.sisaPorsi;
-        bahan.sisaPorsi = sisaBaru;
+        const porsiAwalBaru = parseFloat(document.getElementById('editStokPorsi').value) || 0;
         
-        // Sesuaikan batch terakhir agar sinkron
         if (bahan.batches && bahan.batches.length > 0) {
-          bahan.batches[bahan.batches.length - 1].sisaPorsi += selisih;
+          const batch = bahan.batches[0];
+          const porsiAwalLama = Number(batch.porsiAwal) || 0;
+          const sisaLama = Number(batch.sisaPorsi) || 0;
+          const selisih = porsiAwalBaru - porsiAwalLama;
+          
+          batch.porsiAwal = porsiAwalBaru;
+          batch.sisaPorsi = Math.max(0, sisaLama + selisih);
+          
+          // Update agregat di bahan
+          bahan.sisaPorsi = batch.sisaPorsi;
+        } else {
+          bahan.sisaPorsi = porsiAwalBaru;
         }
       }
 
@@ -2411,10 +2451,11 @@
         if (r.nama.toLowerCase() === namaLama.toLowerCase() && r.mode === bahan.mode) {
           r.nama = namaBaru;
           r.kemasan = kemasanBaru;
-          if (r.modal === modalLama) r.modal = modalBaru; // update modal jika sama persis
+          r.kategori = kategoriBaru;
+          if (r.modal === modalLama) r.modal = modalBaru; 
         }
       });
-
+      
       // 2. Update TMP
       const tmp = state.masterTMP.find(t => t.nama.toLowerCase() === namaLama.toLowerCase());
       if (tmp) {
