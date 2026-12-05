@@ -607,7 +607,26 @@
           <button type="button" onclick="exportCSV()" class="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm w-full">📥 Export CSV</button>
           <button type="button" onclick="bukaModalTrash()" class="px-3.5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold transition w-full">🔄 Tong Sampah</button>
         </div>
-        <button type="button" onclick="konfirmasiKosongkanSemua()" class="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">🗑️ Kosongkan Data Lokal</button>
+        <button type="button" onclick="konfirmasiKosongkanSemua()" class="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition mb-4">🗑️ Kosongkan Data Lokal</button>
+        
+        <!-- Card Kesehatan Data & Cache -->
+        <div class="border-t border-slate-200 pt-4 mt-2">
+          <h3 class="text-xs font-extrabold text-slate-800 mb-2">🩺 Status Cache & Sinkronisasi</h3>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-[11px] text-slate-600 font-semibold">Antrean Belum Terkirim:</span>
+              <span id="labelAntreanCache" class="text-xs font-extrabold text-amber-600">0 Data</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-[11px] text-slate-600 font-semibold">Sinkronisasi Terakhir:</span>
+              <span id="labelWaktuSync" class="text-xs font-bold text-slate-800">Belum pernah</span>
+            </div>
+          </div>
+          <button type="button" onclick="paksaTarikDataServer()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center justify-center gap-2">
+            <span>🔄</span> Bersihkan Antrean & Paksa Tarik Data
+          </button>
+          <p class="text-[9px] text-slate-400 mt-2 text-center">Gunakan ini jika HP ini tertinggal jauh dan Anda ingin mengambil data terbaru dari Spreadsheet.</p>
+        </div>
       </div>
 
       <!-- Master TMP -->
@@ -1169,6 +1188,7 @@
     const SYNC_QUEUE_KEY = 'REKAP_KULINER_SYNC_QUEUE_V1';
     const DELETED_IDS_KEY = 'REKAP_KULINER_DELETED_IDS_V1';
     const TRASH_KEY = 'REKAP_KULINER_TRASH_V1';
+    const LAST_SYNC_KEY = 'REKAP_KULINER_LAST_SYNC';
 
     function generateOrderId() {
       const now = new Date();
@@ -1769,6 +1789,24 @@
         }
       }
 
+      // UPDATE UI CACHE DI HALAMAN PENGATURAN
+      const lblAntrean = document.getElementById('labelAntreanCache');
+      const lblWaktu = document.getElementById('labelWaktuSync');
+      if (lblAntrean) {
+        const totalPending = syncQueue.length + Object.values(pendingDeletedIds).flat().length;
+        lblAntrean.textContent = totalPending + ' Data';
+        lblAntrean.className = totalPending > 0 ? 'text-xs font-extrabold text-amber-600' : 'text-xs font-extrabold text-emerald-600';
+      }
+      if (lblWaktu) {
+        const lastSync = localStorage.getItem(LAST_SYNC_KEY);
+        if (lastSync) {
+          const d = new Date(parseInt(lastSync));
+          lblWaktu.textContent = d.toLocaleTimeString('id-ID') + ' - ' + d.toLocaleDateString('id-ID');
+        } else {
+          lblWaktu.textContent = 'Belum pernah';
+        }
+      }
+
       // LOGIKA TOMBOL GANTI WARNA (SYNC <-> LEPAS)
       const btnSync = document.getElementById('btnSyncSekarang');
       if (btnSync) {
@@ -1798,86 +1836,178 @@
     function bukaModalKonflik() {
       if (daftarKonflik.length === 0) return;
       
-      const k = daftarKonflik[0]; 
-      let namaItem = k.id;
-      
-      // Cari nama asli berdasarkan ID
-      if (k.sheet === 'Bahan') { const b = state.bahanStok.find(x => x.id === k.id); if (b) namaItem = b.nama; }
-      else if (k.sheet === 'Menu') { const m = state.menuList.find(x => x.id === k.id); if (m) namaItem = m.nama; }
-      else if (k.sheet === 'Penjualan') { const j = state.penjualanList.find(x => x.id === k.id); if (j) namaItem = j.namaMenu; }
-      else if (k.sheet === 'Basi/Sendiri') { const s = state.statusKeluarList.find(x => x.id === k.id); if (s) namaItem = s.namaBahan; }
-      else if (k.sheet === 'Riwayat Belanja') { const r = state.riwayatBelanja.find(x => x.id === k.id); if (r) namaItem = r.nama; }
-      
-      // Format waktu agar rapi (hanya ambil YYYY-MM-DD HH:mm:ss jika ada string aneh)
-      const cleanTime = (ts) => {
-        if (!ts) return '-';
-        if (ts.includes('T')) return new Date(ts).toLocaleString('id-ID');
-        return ts;
-      };
+      const tbody = document.getElementById('tbodyKonflikData');
+      if (!tbody) return;
 
-      const localTime = cleanTime(k.localTs);
-      const serverTime = cleanTime(k.serverTs);
-      
-      let pesan = `<div class="text-sm">Data <strong>${namaItem}</strong> di HP Anda berbeda dengan di Spreadsheet.</div>`;
-      pesan += `<div class="mt-2 bg-slate-100 p-2 rounded text-xs border border-slate-200">`;
-      pesan += `<div>💻 Waktu HP: <strong>${localTime}</strong></div>`;
-      pesan += `<div>☁️ Waktu Sheet: <strong>${serverTime}</strong></div>`;
-      pesan += `</div>`;
-      pesan += `<div class="mt-3 text-[11px] text-slate-500">Pilih tindakan:</div>`;
+      tbody.innerHTML = daftarKonflik.map((k, index) => {
+        let namaItem = k.id;
+        let tanggal = '-';
+        let satuan = '-';
+        let harga = '-';
+        
+        // Ambil data dari state berdasarkan ID
+        if (k.sheet === 'Bahan') { 
+          const b = state.bahanStok.find(x => x.id === k.id); 
+          if (b) { namaItem = b.nama; satuan = b.kemasan || '-'; harga = formatRupiah(b.totalModal); } 
+        } else if (k.sheet === 'Menu') { 
+          const m = state.menuList.find(x => x.id === k.id); 
+          if (m) { namaItem = m.nama; harga = formatRupiah(m.harga); } 
+        } else if (k.sheet === 'Penjualan') { 
+          const j = state.penjualanList.find(x => x.id === k.id); 
+          if (j) { namaItem = j.namaMenu; tanggal = j.tanggal; } 
+        } else if (k.sheet === 'Basi/Sendiri') { 
+          const s = state.statusKeluarList.find(x => x.id === k.id); 
+          if (s) { namaItem = s.namaBahan; tanggal = s.tanggal; } 
+        } else if (k.sheet === 'Riwayat Belanja') { 
+          const r = state.riwayatBelanja.find(x => x.id === k.id); 
+          if (r) { namaItem = r.nama; tanggal = r.tanggal; satuan = r.kemasan || '-'; harga = formatRupiah(r.modal); } 
+        } else if (k.sheet === 'TMP') { 
+          const t = state.masterTMP.find(x => x.id === k.id); 
+          if (t) { namaItem = t.nama; satuan = t.kemasan || '-'; } 
+        } else if (k.sheet === 'Rencana') {
+          const r = state.rencanaBelanja.find(x => x.id === k.id);
+          if (r) { namaItem = r.nama; tanggal = r.tanggal; satuan = r.kemasan || '-'; harga = formatRupiah(r.harga); }
+        }
 
-      // Suntikkan HTML tombol baru (Kembali, Abaikan, Timpa)
-      const footerHtml = `
-        <div class="mt-5 flex flex-col gap-2">
-          <div class="flex gap-2">
-            <button type="button" id="btnKonflikAbaikan" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Abaikan (Pakai Sheet)</button>
-            <button type="button" id="btnKonflikTimpa" class="flex-1 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition">Timpa Data</button>
-          </div>
-          <button type="button" id="btnKonflikTutup" class="w-full py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 transition">Tutup & Cek Dulu</button>
-        </div>
-      `;
+        // Hitung selisih waktu
+        const parseWaktu = (ts) => {
+          if (!ts) return new Date();
+          return ts.includes('T') ? new Date(ts) : new Date(ts.replace(' ', 'T'));
+        };
+        const timeLocal = parseWaktu(k.localTs);
+        const timeServer = parseWaktu(k.serverTs);
+        const diffMs = Math.abs(timeServer - timeLocal);
+        const diffMins = Math.floor(diffMs / 60000);
+        let selisihTeks = '';
+        if (diffMins < 60) selisihTeks = `${diffMins}m`;
+        else if (diffMins < 1440) selisihTeks = `${Math.floor(diffMins / 60)}j`;
+        else selisihTeks = `${Math.floor(diffMins / 1440)}h`;
 
-      // Gunakan modal konfirmasi yang ada
-      document.getElementById('confirmTitle').textContent = '⚠️ Konflik Data';
-      document.getElementById('confirmMessage').innerHTML = pesan;
-      document.getElementById('confirmModal').classList.remove('hidden');
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2">
+              <div class="font-bold text-slate-800">${esc(namaItem)}</div>
+              <div class="text-[9px] text-slate-400">${esc(k.sheet)}</div>
+            </td>
+            <td class="px-3 py-2 text-center text-slate-600">${tanggal}</td>
+            <td class="px-3 py-2 text-center text-slate-600">${esc(satuan)}</td>
+            <td class="px-3 py-2 text-right font-bold text-amber-700">${harga}</td>
+            <td class="px-3 py-2 text-center font-extrabold text-rose-600">${selisihTeks}</td>
+            <td class="px-3 py-2 text-center">
+              <div class="flex justify-center gap-1">
+                <button type="button" onclick="aksiKonflik(${index}, 'abaikan')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[10px]">Abaikan</button>
+                <button type="button" onclick="aksiKonflik(${index}, 'timpa')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[10px]">Timpa</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
 
-      // Sembunyikan tombol bawaan modal konfirmasi
-      const defaultFooter = document.getElementById('confirmYesBtn').parentElement;
-      defaultFooter.style.display = 'none';
-
-      // Buat container untuk tombol baru
-      let customFooter = document.getElementById('customConflictFooter');
-      if (!customFooter) {
-        customFooter = document.createElement('div');
-        customFooter.id = 'customConflictFooter';
-        defaultFooter.parentElement.appendChild(customFooter);
-      }
-      customFooter.innerHTML = footerHtml;
-
-      // Aksi tombol
-      document.getElementById('btnKonflikTutup').onclick = function() {
-        defaultFooter.style.display = 'flex'; // Kembalikan tombol asli
-        tutupModalKonfirmasi();
-        // Jangan hapus daftarKonflik, biarkan menumpuk. User bisa buka lagi nanti.
-      };
-
-      document.getElementById('btnKonflikAbaikan').onclick = function() {
-        defaultFooter.style.display = 'flex';
-        tutupModalKonfirmasi();
-        tarikDataDariSheet(false); // Tarik data server (timpa lokal)
-        daftarKonflik.shift(); // Hapus dari antrean konflik
-        if (daftarKonflik.length > 0) setTimeout(bukaModalKonflik, 500); // Buka konflik berikutnya jika ada
-      };
-
-      document.getElementById('btnKonflikTimpa').onclick = function() {
-        defaultFooter.style.display = 'flex';
-        tutupModalKonfirmasi();
-        showToast('Memaksa timpa data ke Spreadsheet...');
-        jalankanSyncOtomatis(false, true); // Kirim paksa (isForceOverwrite = true)
-        daftarKonflik.shift(); 
-        if (daftarKonflik.length > 0) setTimeout(bukaModalKonflik, 500);
-      };
+      document.getElementById('modalKonflikData').classList.remove('hidden');
     }
+
+    function tutupModalKonflik() {
+      document.getElementById('modalKonflikData').classList.add('hidden');
+    }
+
+    // Fungsi Tombol Aksi per Baris
+    function aksiKonflik(index, aksi) {
+      const k = daftarKonflik[index];
+      if (!k) return;
+
+      if (aksi === 'abaikan') {
+        // Hapus dari antrean konflik, biarkan data sheet yang menang
+        daftarKonflik.splice(index, 1);
+        showToast('Data lokal diabaikan.');
+      } else if (aksi === 'timpa') {
+        // Ubah timestamp lokal menjadi waktu sekarang agar menang saat sync
+        const nowIso = getWaktuLokal();
+        if (k.sheet === 'Bahan') { const b = state.bahanStok.find(x => x.id === k.id); if (b) b.updatedAt = nowIso; }
+        else if (k.sheet === 'Menu') { const m = state.menuList.find(x => x.id === k.id); if (m) m.updatedAt = nowIso; }
+        else if (k.sheet === 'Penjualan') { const j = state.penjualanList.find(x => x.id === k.id); if (j) j.updatedAt = nowIso; }
+        else if (k.sheet === 'Basi/Sendiri') { const s = state.statusKeluarList.find(x => x.id === k.id); if (s) s.updatedAt = nowIso; }
+        else if (k.sheet === 'Riwayat Belanja') { const r = state.riwayatBelanja.find(x => x.id === k.id); if (r) r.updatedAt = nowIso; }
+        else if (k.sheet === 'TMP') { const t = state.masterTMP.find(x => x.id === k.id); if (t) t.updatedAt = nowIso; }
+        else if (k.sheet === 'Rencana') { const r = state.rencanaBelanja.find(x => x.id === k.id); if (r) r.updatedAt = nowIso; }
+        
+        simpanState();
+        daftarKonflik.splice(index, 1);
+        showToast('Data lokal disiapkan untuk ditimpa paksa.');
+        jalankanSyncOtomatis(false, true); // Kirim paksa
+      }
+
+      // Jika masih ada konflik, render ulang. Jika habis, tutup modal.
+      if (daftarKonflik.length > 0) {
+        bukaModalKonflik();
+      } else {
+        tutupModalKonflik();
+        document.getElementById('badgeKonflik').classList.add('hidden');
+        daftarKonflik = [];
+      }
+    }
+
+    // Fungsi Tombol Global
+    function abaikanSemuaKonflik() {
+      daftarKonflik = [];
+      tutupModalKonflik();
+      document.getElementById('badgeKonflik').classList.add('hidden');
+      showToast('Semua konflik diabaikan. Menarik data terbaru...');
+      tarikDataDariSheet(false); // Timpa state lokal dengan data server
+    }
+
+    function timpaSemuaKonflik() {
+      const nowIso = getWaktuLokal();
+      daftarKonflik.forEach(k => {
+        if (k.sheet === 'Bahan') { const b = state.bahanStok.find(x => x.id === k.id); if (b) b.updatedAt = nowIso; }
+        else if (k.sheet === 'Menu') { const m = state.menuList.find(x => x.id === k.id); if (m) m.updatedAt = nowIso; }
+        else if (k.sheet === 'Penjualan') { const j = state.penjualanList.find(x => x.id === k.id); if (j) j.updatedAt = nowIso; }
+        else if (k.sheet === 'Basi/Sendiri') { const s = state.statusKeluarList.find(x => x.id === k.id); if (s) s.updatedAt = nowIso; }
+        else if (k.sheet === 'Riwayat Belanja') { const r = state.riwayatBelanja.find(x => x.id === k.id); if (r) r.updatedAt = nowIso; }
+        else if (k.sheet === 'TMP') { const t = state.masterTMP.find(x => x.id === k.id); if (t) t.updatedAt = nowIso; }
+        else if (k.sheet === 'Rencana') { const r = state.rencanaBelanja.find(x => x.id === k.id); if (r) r.updatedAt = nowIso; }
+      });
+      
+      simpanState();
+      daftarKonflik = [];
+      tutupModalKonflik();
+      document.getElementById('badgeKonflik').classList.add('hidden');
+      showToast('Memaksa timpa SEMUA data ke Spreadsheet...');
+      jalankanSyncOtomatis(false, true); 
+    }
+
+        <!-- Modal Daftar Konflik -->
+    <div id="modalKonflikData" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl border border-slate-100 flex flex-col max-h-[85vh]">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">⚠️ Daftar Konflik Data</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Data di HP ini diabaikan karena data di Spreadsheet lebih baru.</p>
+          </div>
+          <button type="button" onclick="tutupModalKonflik()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl flex-1 mb-3">
+          <table class="w-full text-left border-collapse text-[11px] min-w-[500px]">
+            <thead class="bg-slate-800 text-white sticky top-0">
+              <tr>
+                <th class="px-3 py-2 font-bold">Nama Item</th>
+                <th class="px-3 py-2 font-bold text-center">Tanggal</th>
+                <th class="px-3 py-2 font-bold text-center">Satuan</th>
+                <th class="px-3 py-2 font-bold text-right">Harga Baru</th>
+                <th class="px-3 py-2 font-bold text-center">Selisih Waktu</th>
+                <th class="px-3 py-2 font-bold text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyKonflikData" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button type="button" onclick="abaikanSemuaKonflik()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Abaikan Semua (Pakai Sheet)</button>
+          <button type="button" onclick="timpaSemuaKonflik()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition shadow-xs">Timpa Semua Data HP ke Sheet</button>
+        </div>
+      </div>
+    </div>
 
     function tutupModalSync() {
       document.getElementById('syncConfigModal').classList.add('hidden');
@@ -2011,6 +2141,7 @@
           pendingDeletedIds[k] = pendingDeletedIds[k].filter(id => !(sendingDeleted[k] || []).includes(id));
         });
         try { localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(pendingDeletedIds)); } catch (e) {}
+        localStorage.setItem(LAST_SYNC_KEY, Date.now().toString());
         updateStatusSyncUI();
         if (!silent) showToast('Sync berhasil ke Spreadsheet!');
         
@@ -2055,6 +2186,7 @@
           };
           migrasiPersenSisa();
           simpanState();
+          localStorage.setItem(LAST_SYNC_KEY, Date.now().toString());
           renderSemua();
           if (!silent) showToast('Data terbaru berhasil ditarik!');
         }
@@ -2086,6 +2218,23 @@
       if (!navigator.onLine || !syncConfig.webAppUrl) return;
       // Skip auto-pull 5 menit setelah reset lokal (hindari data lama muncul kembali)
       if (Date.now() - localResetAt < 5 * 60 * 1000) return;
+
+      // Cek Stale Data (Lebih dari 24 Jam belum sync tapi ada antrean)
+      const lastSync = localStorage.getItem(LAST_SYNC_KEY);
+      const isStale = lastSync && (Date.now() - parseInt(lastSync)) > 24 * 60 * 60 * 1000;
+      const adaAntrean = syncQueue.length > 0 || Object.values(pendingDeletedIds).flat().length > 0;
+
+      if (isStale && adaAntrean) {
+        bukaModalKonfirmasi(
+          '⚠️ Peringatan Data Tertinggal',
+          'HP ini memiliki data yang belum dikirim ke Spreadsheet sejak lebih dari 24 jam yang lalu. Untuk mencegah data bentrok/berantakan, disarankan untuk mengambil data terbaru dari server. Kosongkan data lokal yang tertinggal ini?',
+          function() {
+            paksaTarikDataServer(); // Fungsi dari langkah 5
+          }
+        );
+        return; // Hentikan auto-sync agar user memilih dulu
+      }
+
       if (syncQueue.length > 0) {
         jalankanSyncOtomatis(true);
       } else {
@@ -5637,6 +5786,37 @@
         showToast(`${currentBahanKeluar.length} bahan siap dicatat.`);
       }
     }
+
+    function paksaTarikDataServer() {
+      if (!syncConfig.webAppUrl) {
+        showToast('Anda belum terhubung ke Spreadsheet.', 'error');
+        return;
+      }
+      
+      bukaModalKonfirmasi(
+        'Paksa Tarik Data Server',
+        'Semua data lokal (termasuk yang belum terkirim) akan DIHAPUS, dan aplikasi akan mengambil data 100% dari Spreadsheet. Lanjutkan?',
+        function() {
+          // Hapus antrean dan data lokal
+          syncQueue = [];
+          pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
+          state = getStateKosong();
+          
+          try {
+            localStorage.setItem(SYNC_QUEUE_KEY, '[]');
+            localStorage.setItem(DELETED_IDS_KEY, '{}');
+            simpanState();
+          } catch (e) {}
+          
+          updateStatusSyncUI();
+          renderSemua();
+          
+          showToast('Menarik data terbaru dari server...');
+          tarikDataDariSheet(false);
+        }
+      );
+    }
+
   </script>
 </body>
 </html>
