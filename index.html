@@ -5648,14 +5648,14 @@
         }
       }
 
-      return {
-        type: tipe, raw: seg, nama: nama,
-        qtyVoice: qtyVoice,
-        unit: unit,
-        hargaVoice: hargaVoice,
-        kategori: selected.kategori || 'Bahan Baku Utama', // <-- TAMBAHKAN INI
-        candidates: kandidat, selected: selected, status: status,
-      };
+        return {
+          type: tipe, raw: seg, nama: nama,
+          qtyVoice: qtyVoice,
+          unit: unit,
+          hargaVoice: hargaVoice,
+          kategori: (selected && selected.kategori) ? selected.kategori : 'Bahan Baku Utama', // <-- Sudah diperbaiki
+          candidates: kandidat, selected: selected, status: status,
+        };
     }
 
     function prosesTeksKeDaftar(teksMentah) {
