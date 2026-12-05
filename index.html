@@ -173,7 +173,7 @@
         <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate text-left" id="pageTitle">Rekap Kuliner</h1>
         <div id="headerBadges" class="flex items-center gap-2 mt-0.5 justify-start">
           <span id="badgeKoneksi" class="text-[9px] font-extrabold text-emerald-600">● Online</span>
-          <span id="badgeAntrean" class="hidden text-[9px] font-bold text-amber-600">⏳ Antrean</span>
+          <span id="badgeAntrean" onclick="bukaModalSyncStatus()" class="hidden cursor-pointer text-[9px] font-bold text-amber-600 hover:underline"></span>
           <span id="badgeKonflik" class="hidden text-[9px] font-bold text-rose-600 cursor-pointer hover:underline" onclick="bukaModalKonflik()">⚠️ Konflik</span>
         </div>
       </div>
@@ -609,6 +609,8 @@
         </div>
         <button type="button" onclick="konfirmasiKosongkanSemua()" class="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition mb-4">🗑️ Kosongkan Data Lokal</button>
         
+        <!-- Card Kesehatan Data & Cache -->        <button type="button" onclick="konfirmasiKosongkanSemua()" class="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition mb-4">🗑️ Kosongkan Data Lokal</button>
+        
         <!-- Card Kesehatan Data & Cache -->
         <div class="border-t border-slate-200 pt-4 mt-2">
           <h3 class="text-xs font-extrabold text-slate-800 mb-2">🩺 Status Cache & Sinkronisasi</h3>
@@ -627,7 +629,6 @@
           </button>
           <p class="text-[9px] text-slate-400 mt-2 text-center">Gunakan ini jika HP ini tertinggal jauh dan Anda ingin mengambil data terbaru dari Spreadsheet.</p>
         </div>
-      </div>
 
       <!-- Master TMP -->
       <div class="space-y-4">
@@ -682,6 +683,36 @@
     </section>
 
     <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
+
+    <!-- Modal Status Sinkronisasi -->
+    <div id="modalSyncStatus" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">⏳ Detail Antrean Sinkronisasi</h2>
+          <button type="button" onclick="tutupModalSheet('modalSyncStatus')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="space-y-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-slate-600">Jumlah Antrean:</span>
+              <span id="syncStatusCount" class="text-sm font-extrabold text-amber-600">0 Item</span>
+            </div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-slate-600">Status:</span>
+              <span id="syncStatusRetryInfo" class="text-xs font-bold text-slate-800">Menunggu...</span>
+            </div>
+            <div class="mt-3">
+              <span class="text-xs font-bold text-slate-600 block mb-1">Pesan Error Terakhir (Jika Ada):</span>
+              <div id="syncStatusError" class="text-xs text-rose-600 bg-rose-50 border border-rose-100 p-2 rounded-lg font-mono break-words">Tidak ada error.</div>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="tutupModalSheet('modalSyncStatus')" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">Tutup</button>
+            <button type="button" onclick="paksaSyncManual()" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-sm">🔄 Coba Sync Ulang</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal Panduan Dinamis -->
     <div id="modalPanduan" class="modal-sheet hidden">
@@ -1269,6 +1300,9 @@
     let state = getStateKosong();
     let syncConfig = { webAppUrl: '', apiToken: '' };
     let syncQueue = [];
+    let syncRetryCount = 0;
+    let syncRetryTimer = null;
+    let lastSyncError = "";
     let isSyncRunning = false;
     let periodeAktif = 'harian';
     let pendingConfirmFn = null;
@@ -1860,9 +1894,14 @@
       }
       
       if (badgeAntrean) {
-        if (syncQueue.length > 0) {
+        if (syncQueue.length > 0 || syncRetryCount >= 3) {
           badgeAntrean.textContent = `⏳ ${syncQueue.length} Antrean`;
           badgeAntrean.classList.remove('hidden');
+          if (syncRetryCount >= 3) {
+            badgeAntrean.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200 cursor-pointer animate-pulse';
+          } else {
+            badgeAntrean.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer';
+          }
         } else {
           badgeAntrean.classList.add('hidden');
         }
@@ -1877,7 +1916,7 @@
         lblAntrean.className = totalPending > 0 ? 'text-xs font-extrabold text-amber-600' : 'text-xs font-extrabold text-emerald-600';
       }
       if (lblWaktu) {
-        const lastSync = localStorage.getItem(LAST_SYNC_KEY);
+        const lastSync = localStorage.getItem('REKAP_KULINER_LAST_SYNC');
         if (lastSync) {
           const d = new Date(parseInt(lastSync));
           lblWaktu.textContent = d.toLocaleTimeString('id-ID') + ' - ' + d.toLocaleDateString('id-ID');
@@ -1886,7 +1925,6 @@
         }
       }
 
-      // LOGIKA TOMBOL GANTI WARNA (SYNC <-> LEPAS)
       const btnSync = document.getElementById('btnSyncSekarang');
       if (btnSync) {
         const isConnected = !!(syncConfig && syncConfig.webAppUrl && syncConfig.apiToken);
@@ -2132,10 +2170,8 @@
       const teksAsli = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing...'; }
       
-      // Snapshot apa yang akan dikirim
       const sendingDeleted = JSON.parse(JSON.stringify(pendingDeletedIds));
       
-      // Pastikan state yang dikirim sudah bersih dan siap
       try {
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
@@ -2145,17 +2181,23 @@
         
         const hasil = await resp.json().catch(() => ({}));
         
-        // JIKA TOKEN SALAH, KODE.GS AKAN MENGEMBALIKAN success: false
         if (!resp.ok || hasil.success === false) {
           throw new Error(hasil.message || `HTTP ${resp.status}`);
         }
+
+        // JIKA SUKSES, RESET ERROR DAN SIMPAN WAKTU SYNC
+        syncRetryCount = 0;
+        lastSyncError = "";
+        clearTimeout(syncRetryTimer);
+        syncRetryTimer = null;
+        localStorage.setItem('REKAP_KULINER_LAST_SYNC', Date.now().toString());
 
         // Cek apakah ada data yang ditolak (konflik)
         if (hasil.rejected) {
           let adaKonflik = false;
           const namaSheet = {
             bahanStok: 'Bahan', riwayatBelanja: 'Riwayat Belanja', menuList: 'Menu',
-            penjualanList: 'Penjualan', statusKeluarList: 'Basi/Sendiri', masterTMP: 'TMP'
+            penjualanList: 'Penjualan', statusKeluarList: 'Basi/Sendiri', masterTMP: 'TMP', rencanaBelanja: 'Rencana Belanja'
           };
           
           Object.keys(hasil.rejected).forEach(key => {
@@ -2182,16 +2224,31 @@
         syncQueue = [];
         try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
         
-        // Buang dari pendingDeletedIds hanya yang sudah sukses terkirim
         Object.keys(pendingDeletedIds).forEach(k => {
           pendingDeletedIds[k] = pendingDeletedIds[k].filter(id => !(sendingDeleted[k] || []).includes(id));
         });
         try { localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(pendingDeletedIds)); } catch (e) {}
-        localStorage.setItem(LAST_SYNC_KEY, Date.now().toString());
+        
         updateStatusSyncUI();
         if (!silent) showToast('Sync berhasil ke Spreadsheet!');
         
       } catch (err) {
+        lastSyncError = err.message;
+        syncRetryCount++;
+        
+        if (syncRetryCount >= 3) {
+          clearTimeout(syncRetryTimer);
+          syncRetryTimer = null;
+          if (!silent) showToast('Gagal sync 3x. Cek detail antrean.', 'error');
+        } else {
+          if (!syncRetryTimer) {
+            syncRetryTimer = setTimeout(() => {
+              syncRetryTimer = null;
+              jalankanSyncOtomatis(true);
+            }, 30000);
+          }
+        }
+        updateStatusSyncUI();
         if (!silent) showToast('Gagal sync: ' + err.message, 'error');
       } finally {
         isSyncRunning = false;
@@ -2857,15 +2914,32 @@
 
       bukaModalKonfirmasi(
         'Hapus Stok Bahan',
-        `Hapus bahan "${bahan.nama}" dari tabel stok?${pesanSisa} Catatan riwayat belanja TIDAK ikut terhapus.${pesanMenu}`,
+        `Hapus bahan "${bahan.nama}" dari tabel stok?${pesanSisa}\n\nCatatan: Riwayat Belanja (pengeluaran uang) untuk bahan ini juga akan ikut dihapus agar laporan keuangan kembali akurat.${pesanMenu}`,
         function() {
+          // 1. Hapus riwayat belanja yang terhubung dengan batch stok ini
+          if (Array.isArray(bahan.batches) && bahan.batches.length > 0) {
+            bahan.batches.forEach(batch => {
+              if (batch.riwayatId) {
+                const riwayatIdx = state.riwayatBelanja.findIndex(r => r.id === batch.riwayatId);
+                if (riwayatIdx !== -1) {
+                  const riwayatData = state.riwayatBelanja[riwayatIdx];
+                  trashBin.push({ sheetKey: 'riwayatBelanja', data: riwayatData, deletedAt: getWaktuLokal() });
+                  state.riwayatBelanja.splice(riwayatIdx, 1);
+                  catatHapus('riwayatBelanja', riwayatData.id);
+                }
+              }
+            });
+          }
+
+          // 2. Masukkan stok ke tong sampah & hapus dari state
           trashBin.push({ sheetKey: 'bahanStok', data: bahan, deletedAt: getWaktuLokal() });
           simpanTrash();
           state.bahanStok = state.bahanStok.filter(b => b.id !== bahanId);
-          simpanState();
           catatHapus('bahanStok', bahanId);
+          
+          simpanState();
           renderSemua();
-          showToast(`Bahan "${bahan.nama}" dihapus dari stok.`);
+          showToast(`Bahan "${bahan.nama}" & catatan belanjanya berhasil dihapus.`);
         }
       );
     }
@@ -5619,17 +5693,27 @@
 
       let kandidat = [];
       const listSource = tipe === 'belanja' || tipe === 'rencana' ? state.masterTMP : tipe === 'jual' ? state.menuList : state.bahanStok;
-      kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
       
-      if (kandidat.length === 0) kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
-      
-      if (kandidat.length === 0) {
-        const tokens = nama.split(/\s+/).filter(k => k.length > 2);
-        if (tokens.length > 0) {
-          const temp = [];
-          listSource.forEach(x => { if (tokens.some(tk => x.nama.toLowerCase().includes(tk))) temp.push(x); });
-          if (temp.length > 0) kandidat = temp;
-        }
+      // 1. Cek EXACT MATCH dulu (huruf persis sama)
+      let exactMatch = listSource.find(x => x.nama.toLowerCase() === nama);
+      if (exactMatch) {
+          kandidat = [exactMatch];
+      } else {
+          // 2. Cek yang mengandung kata
+          kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
+          if (kandidat.length === 0) kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
+          
+          // 3. Cek per kata (harus mengandung SEMUA kata yang diucapkan)
+          if (kandidat.length === 0) {
+            const tokens = nama.split(/\s+/).filter(k => k.length > 2);
+            if (tokens.length > 0) {
+              const temp = [];
+              listSource.forEach(x => { 
+                  if (tokens.every(tk => x.nama.toLowerCase().includes(tk))) temp.push(x); 
+              });
+              if (temp.length > 0) kandidat = temp;
+            }
+          }
       }
 
       let status = 'not-found';
