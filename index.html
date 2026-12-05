@@ -6248,8 +6248,8 @@
         cek("Stok Ayam terhapus dari layar", state.bahanStok.length === panjangAwalStok - 1);
         cek("Data masuk ke Tong Sampah", trashBin.length > 0);
 
-        // Pulihkan dari tong sampah
-        pulihkanDariTrash(0);
+        // Pulihkan dari tong sampah (ambil index terakhir, karena Ayam baru saja dihapus)
+        pulihkanDariTrash(trashBin.length - 1);
         await tunggu(50);
         cek("Stok Ayam berhasil dipulihkan", state.bahanStok.some(b => b.nama === "Ayam Potong"));
 
