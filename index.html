@@ -5564,14 +5564,23 @@
         voiceState.listening = false;
         updateMicButton();
         if (voiceState.userStopped) return;
+        
         if (voiceState.finalTranscript.trim()) {
-          prosesTeksKeDaftar(voiceState.finalTranscript.trim());
+          // LOGIKA LAMA: Potong teks yang sudah pernah diproses sebelumnya
+          const parsedTexts = voiceState.parsedItems.map(i => i.raw);
+          let newText = voiceState.finalTranscript.trim();
           
-          // Reset transcript agar tidak double saat lanjut bicara
-          voiceState.finalTranscript = '';
-          document.getElementById('voiceTranscriptFinal').textContent = '';
-          document.getElementById('voiceTranscriptBox').classList.add('hidden');
-          document.getElementById('voiceLiveText').textContent = '';
+          if (parsedTexts.length > 0) {
+             const joined = parsedTexts.join(' dan ');
+             // Buang teks lama, sisakan teks baru
+             newText = newText.replace(joined, '').replace(/^dan\s+/i, '').trim();
+          }
+          
+          if (newText) {
+            prosesTeksKeDaftar(newText);
+          } else {
+             document.getElementById('voiceStatus').textContent = 'Berhasil ditambahkan. Klik "Proses Semua" atau rekam lagi.';
+          }
         } else {
           document.getElementById('voiceStatus').textContent = 'Belum ada suara. Ketuk mikrofon lagi.';
         }
@@ -5694,27 +5703,25 @@
 
       let kandidat = [];
       const listSource = tipe === 'belanja' || tipe === 'rencana' ? state.masterTMP : tipe === 'jual' ? state.menuList : state.bahanStok;
+
+      // LOGIKA VERSI LAMA: Pencocokan Cerdas (Selalu munculkan pilihan jika ada kata yang sama)
+      kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
       
-      // 1. Cek EXACT MATCH dulu (huruf persis sama)
-      let exactMatch = listSource.find(x => x.nama.toLowerCase() === nama);
-      if (exactMatch) {
-          kandidat = [exactMatch];
-      } else {
-          // 2. Cek yang mengandung kata
-          kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
-          if (kandidat.length === 0) kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
-          
-          // 3. Cek per kata (harus mengandung SEMUA kata yang diucapkan)
-          if (kandidat.length === 0) {
-            const tokens = nama.split(/\s+/).filter(k => k.length > 2);
-            if (tokens.length > 0) {
-              const temp = [];
-              listSource.forEach(x => { 
-                  if (tokens.every(tk => x.nama.toLowerCase().includes(tk))) temp.push(x); 
-              });
-              if (temp.length > 0) kandidat = temp;
+      if (kandidat.length === 0) {
+          kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
+      }
+      
+      if (kandidat.length === 0) {
+        const tokens = nama.split(/\s+/).filter(k => k.length > 2);
+        if (tokens.length > 0) {
+          const temp = [];
+          listSource.forEach(x => {
+            if (tokens.some(tk => x.nama.toLowerCase().includes(tk))) {
+              temp.push(x);
             }
-          }
+          });
+          if (temp.length > 0) kandidat = temp;
+        }
       }
 
       let status = 'not-found';
@@ -5789,7 +5796,13 @@
 
       let segs = [];
       if (tipe === 'buat-menu') segs = [text];
-      else segs = text.replace(/\bterus\b/g, ' dan ').replace(/\bsama\b/g, ' dan ').replace(/,/g, ' dan ').split(/\s+dan\s+/).map(s => s.trim()).filter(s => s);
+      else segs = text
+          .replace(/\bterus\b/g, ' dan ')
+          .replace(/\bsama\b/g, ' dan ')
+          .replace(/,/g, ' dan ')
+          .split(/\s+dan\s+/) // Cuma pecah pakai "dan"
+          .map(s => s.trim())
+          .filter(s => s);
 
       let adaItemBaru = false;
       segs.forEach(seg => {
