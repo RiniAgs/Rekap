@@ -5258,9 +5258,20 @@
     }
 
     function ekstrakHarga(teks) {
-      // 1. Menangkap "50 ribu", "50rb", "1.5 juta", dll.
-      const regexHarga = /\b(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt)\b/i;
-      const match = teks.match(regexHarga);
+      const units = "kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan|pack|pak|pax|pek|peck|bag|bungkus|bks|pcs|box|dus|sachet|botol|kaleng|karung";
+      
+      // 1. Format Ribuan (Menangkap "Rp 10.000", "10.000", "Rp10.000" tanpa spasi)
+      // Menggunakan negative lookahead agar "1.000 gram" tidak dianggap harga
+      const regexFormatRibuan = new RegExp(`(?:rp\\.?\\s*)?(\\d{1,3}(?:[.,]\\d{3})+)(?!\\s*(?:${units}))`, 'i');
+      let match = teks.match(regexFormatRibuan);
+      if (match) {
+        const num = parseFloat(match[1].replace(/[.,]/g, ''));
+        return { nominal: num, sisaTeks: teks.replace(match[0], ' ').trim() };
+      }
+
+      // 2. Format Kata (Menangkap "50 ribu", "1.5 juta", "Rp50rb")
+      const regexHargaKata = /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt)/i;
+      match = teks.match(regexHargaKata);
       if (match) {
         let num = parseFloat(match[1].replace(',', '.'));
         const satuan = match[2].toLowerCase();
@@ -5268,23 +5279,14 @@
         else num *= 1000;
         return { nominal: num, sisaTeks: teks.replace(match[0], ' ').trim() };
       }
-      
-      // 2. Menangkap angka mentah 4 digit ke atas TANPA pemisah (contoh: 10500, 20000)
-      // Sengaja \d{4,} agar "1.5" atau "10" tidak dianggap harga.
-      const regexAngkaBesar = /\b(\d{4,})\b/;
-      const matchBesar = teks.match(regexAngkaBesar);
-      if (matchBesar) {
-        return { nominal: parseFloat(matchBesar[1]), sisaTeks: teks.replace(matchBesar[0], ' ').trim() };
+
+      // 3. Format Angka Besar Mentah (Menangkap "Rp10000", "10500" tanpa titik)
+      const regexAngkaBesar = new RegExp(`(?:rp\\.?\\s*)?(\\d{4,})(?!\\s*(?:${units}))`, 'i');
+      match = teks.match(regexAngkaBesar);
+      if (match) {
+        return { nominal: parseFloat(match[1]), sisaTeks: teks.replace(match[0], ' ').trim() };
       }
-      
-      // 3. Menangkap angka dengan titik/koma pemisah ribuan (contoh: 10.500 atau 10,500)
-      const regexRibuan = /\b(\d{1,3}(?:[.,]\d{3})+)\b/;
-      const matchRibuan = teks.match(regexRibuan);
-      if (matchRibuan) {
-        const num = parseFloat(matchRibuan[1].replace(/[.,]/g, ''));
-        return { nominal: num, sisaTeks: teks.replace(matchRibuan[0], ' ').trim() };
-      }
-      
+
       return { nominal: null, sisaTeks: teks };
     }
 
