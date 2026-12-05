@@ -1985,10 +1985,12 @@
           Object.keys(hasil.rejected).forEach(key => {
             if (hasil.rejected[key].length > 0) {
               adaKonflik = true;
-              hasil.rejected[key].forEach(id => {
+              hasil.rejected[key].forEach(item => {
                 daftarKonflik.push({
                   sheet: namaSheet[key] || key,
-                  id: id,
+                  id: item.id,
+                  localTs: item.localTs,
+                  serverTs: item.serverTs,
                   waktu: getWaktuLokal()
                 });
               });
