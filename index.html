@@ -5677,7 +5677,8 @@
           if (hargaExtract.nominal) { hargaVoice = hargaExtract.nominal; t = hargaExtract.sisaTeks; }
       }
 
-      t = t.replace(/buat|bikin|baru|beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist|nanti|besok/g, ' ');
+      // Tambahkan 'bahan' dan 'menu' agar tidak ikut menjadi nama barang
+      t = t.replace(/buat|bikin|baru|bahan|menu|beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist|nanti|besok/g, ' ');
       t = t.replace(/\b(dan|sama|terus)\b/g, ' ');
 
       let unit = '';
@@ -6256,7 +6257,7 @@
         cek("Menu Ayam Geprek masuk ke Keranjang", keranjangPenjualan.length === 1);
         
         tutupModalSheet('modalJual'); await tunggu(350);
-          
+
         // ==========================================
         // TES 9: KALKULASI LAPORAN KPI
         // ==========================================
