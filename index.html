@@ -1761,14 +1761,29 @@
       syncQueue.push({ id: 'DEL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), aksi: 'hapus-' + sheetKey, detail: { id }, waktu: new Date().toISOString() });
       try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
       updateStatusSyncUI();
-      if (navigator.onLine && syncConfig.webAppUrl) jalankanSyncOtomatis(true);
+      
+      // DEBOUNCE: Tunda sync 2 detik
+      if (navigator.onLine && syncConfig.webAppUrl) {
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => {
+          jalankanSyncOtomatis(true);
+        }, 2000);
+      }
     }
 
+    let syncDebounceTimer = null;
     function simpanAntreanSync(aksi, detail) {
       syncQueue.push({ id: 'SYNC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), aksi, detail: detail || {}, waktu: new Date().toISOString() });
       try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
       updateStatusSyncUI();
-      if (navigator.onLine && syncConfig.webAppUrl) jalankanSyncOtomatis(true);
+      
+      // Debounce: Tunda sync 2 detik agar tidak menumpuk jika ada multi-aksi
+      if (navigator.onLine && syncConfig.webAppUrl) {
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => {
+          jalankanSyncOtomatis(true);
+        }, 10000); 
+      }
     }
 
     function updateStatusSyncUI() {
@@ -1933,6 +1948,8 @@
         if (!silent) showToast('Sedang offline. Antrean otomatis sync saat online.', 'error');
         return;
       }
+      
+      // Jika sedang sync, jangan batalkan, biarkan yang sedang berjalan selesai
       if (isSyncRunning) return;
       
       isSyncRunning = true;
@@ -5410,7 +5427,8 @@
           nama: namaRapi,
           kemasan: unit || '',
           mode: 'porsi',
-          defaultVal: 1
+          defaultVal: 1,
+          updatedAt: new Date().toISOString()
         };
         status = 'ok';
       } else if (tipe === 'buat-menu') {
@@ -5460,7 +5478,7 @@
              } else {
                // JIKA TIDAK KETEMU SAMA SEKALI: Baru buat TMP baru
                const newTmpId = 'TMP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
-               state.masterTMP.push({ id: newTmpId, nama: namaBahanRapi, kemasan: '', mode: 'porsi', defaultVal: 1 });
+               state.masterTMP.push({ id: newTmpId, nama: namaBahanRapi, kemasan: '', mode: 'porsi', defaultVal: 1, updatedAt: new Date().toISOString() });
                arrayResep.push({ bahanId: newTmpId, bahanNama: namaBahanRapi, takaran: 1 });
              }
            });
@@ -5470,7 +5488,8 @@
           id: 'MN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
           nama: namaMenuSaja,
           harga: hargaVoice || 0,
-          resep: arrayResep
+          resep: arrayResep,
+          updatedAt: new Date().toISOString()
         };
         status = 'ok';
       } else {
