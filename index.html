@@ -1280,7 +1280,7 @@
     let currentBahanKeluar = []; // Bahan sementara saat catat bahan keluar
     let keranjangPenjualan = []; // Menyimpan list item yang akan dibeli
     let autoSyncTimer = null;
-    let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
+    let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
     let trashBin = [];
     let daftarKonflik = []; // Menyimpan history konflik terakhir
     // =========================================================
@@ -1910,40 +1910,52 @@
     function bukaModalKonflik() {
       if (daftarKonflik.length === 0) return;
       
-      let pesan = "Beberapa data di HP ini gagal disimpan karena data di Spreadsheet sudah lebih baru (diubah dari HP lain):\n\n";
+      // Ambil 1 konflik pertama untuk ditampilkan detailnya (bisa di-loop jika mau)
+      const k = daftarKonflik[0]; 
+      let namaItem = k.id;
       
-      const recent = daftarKonflik.slice(-5).reverse(); 
-      recent.forEach(k => {
-        let namaItem = k.id;
-        // Mencari nama asli berdasarkan ID
-        if (k.sheet === 'Bahan') {
-          const b = state.bahanStok.find(x => x.id === k.id); if (b) namaItem = b.nama;
-        } else if (k.sheet === 'Menu') {
-          const m = state.menuList.find(x => x.id === k.id); if (m) namaItem = m.nama;
-        } else if (k.sheet === 'Penjualan') {
-          const j = state.penjualanList.find(x => x.id === k.id); if (j) namaItem = j.namaMenu;
-        } else if (k.sheet === 'Basi/Sendiri') {
-          const s = state.statusKeluarList.find(x => x.id === k.id); if (s) namaItem = s.namaBahan;
-        } else if (k.sheet === 'Riwayat Belanja') {
-          const r = state.riwayatBelanja.find(x => x.id === k.id); if (r) namaItem = r.nama;
-        } else if (k.sheet === 'Rencana Belanja') {
-          const r = state.rencanaBelanja.find(x => x.id === k.id); if (r) namaItem = r.nama;
-        }
-        
-        pesan += `• ${k.sheet}: ${namaItem}\n`;
-      });
+      // Cari nama asli
+      if (k.sheet === 'Bahan') { const b = state.bahanStok.find(x => x.id === k.id); if (b) namaItem = b.nama; }
+      else if (k.sheet === 'Menu') { const m = state.menuList.find(x => x.id === k.id); if (m) namaItem = m.nama; }
+      else if (k.sheet === 'Penjualan') { const j = state.penjualanList.find(x => x.id === k.id); if (j) namaItem = j.namaMenu; }
       
-      if (daftarKonflik.length > 5) {
-         pesan += `\n...dan ${daftarKonflik.length - 5} data lainnya.`;
-      }
-      pesan += "\n\nData di HP Anda sudah otomatis disesuaikan dengan data terbaru dari Spreadsheet.";
+      const localTime = k.localTs || '-';
+      const serverTime = k.serverTs || '-';
       
-      bukaModalKonfirmasi('⚠️ Data Bentrok (Diperbarui)', pesan, function() {
-        daftarKonflik = [];
-        document.getElementById('badgeKonflik').classList.add('hidden');
-      });
-      document.getElementById('confirmYesBtn').textContent = 'Mengerti';
-      document.getElementById('confirmYesBtn').className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white transition';
+      let pesan = `Data <strong>${namaItem}</strong> telah diubah di HP lain.\n\n`;
+      pesan += `<span class="text-xs">Waktu HP Anda: ${localTime}</span><br>`;
+      pesan += `<span class="text-xs">Waktu Spreadsheet: ${serverTime}</span><br><br>`;
+      pesan += `Pilih tindakan:`;
+
+      // Panggil modal konfirmasi khusus
+      document.getElementById('confirmTitle').textContent = '⚠️ Konflik Data';
+      document.getElementById('confirmMessage').innerHTML = pesan; // Pakai innerHTML untuk format teks
+      
+      // Ubah tombol Batal menjadi "Abaikan"
+      const btnNo = document.querySelector('#confirmModal button[onclick="tutupModalKonfirmasi()"]');
+      btnNo.textContent = 'Abaikan (Pakai Sheet)';
+      btnNo.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
+      
+      // Ubah tombol Ya menjadi "Timpa"
+      const btnYes = document.getElementById('confirmYesBtn');
+      btnYes.textContent = 'Timpa Data';
+      btnYes.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition';
+      
+      btnYes.onclick = function() {
+        // LOGIKA TIMPA: Kirim ulang semua data dengan paksa
+        showToast('Menimpa data ke Spreadsheet...');
+        jalankanSyncOtomatis(false, true); // true = isForceOverwrite
+        tutupModalKonfirmasi();
+      };
+      
+      // Jika abaikan, biarkan tutupModalKonfirmasi berjalan (memanggil tarikDataDariSheet)
+      btnNo.onclick = function() {
+        tutupModalKonfirmasi();
+        tarikDataDariSheet(false); // Tarik ulang data server
+        daftarKonflik = []; // Bersihkan antrean konflik
+      };
+      
+      document.getElementById('confirmModal').classList.remove('hidden');
     }
 
     function tutupModalSync() {
@@ -2007,7 +2019,7 @@
       );
     }
 
-    async function jalankanSyncOtomatis(silent = true) {
+    async function jalankanSyncOtomatis(silent = true, isForceOverwrite = false) {
       updateStatusSyncUI();
       if (!syncConfig.webAppUrl) {
         if (!silent) showToast('Atur Token dulu di tombol "Sync Sekarang".', 'error');
@@ -2030,7 +2042,7 @@
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue })
+          body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue, isForceOverwrite: isForceOverwrite })
         });
         
         const hasil = await resp.json().catch(() => ({}));
@@ -2050,8 +2062,15 @@
           Object.keys(hasil.rejected).forEach(key => {
             if (hasil.rejected[key].length > 0) {
               adaKonflik = true;
-              hasil.rejected[key].forEach(id => {
-                daftarKonflik.push({ sheet: namaSheet[key] || key, id: id, waktu: new Date().toISOString() });
+              hasil.rejected[key].forEach(conflictData => {
+                // conflictData sekarang berisi { id, localTs, serverTs, localData, serverData }
+                daftarKonflik.push({ 
+                  sheet: namaSheet[key] || key, 
+                  id: conflictData.id, 
+                  localTs: conflictData.localTs,
+                  serverTs: conflictData.serverTs,
+                  waktu: new Date().toISOString() 
+                });
               });
             }
           });
