@@ -1259,7 +1259,8 @@
     let currentBahanKeluar = []; // Bahan sementara saat catat bahan keluar
     let keranjangPenjualan = []; // Menyimpan list item yang akan dibeli
     let autoSyncTimer = null;
-    let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
+    let syncDebounceTimer = null;
+    let pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
     let trashBin = [];
     let daftarKonflik = []; // Menyimpan history konflik terakhir
     // =========================================================
@@ -1774,7 +1775,8 @@
             menuList: Array.isArray(parsed.menuList) ? parsed.menuList : [],
             penjualanList: Array.isArray(parsed.penjualanList) ? parsed.penjualanList : [],
             statusKeluarList: Array.isArray(parsed.statusKeluarList) ? parsed.statusKeluarList : [],
-            masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : []
+            masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : [],
+            rencanaBelanja: Array.isArray(parsed.rencanaBelanja) ? parsed.rencanaBelanja : []
           };
         }
         const rawT = localStorage.getItem(TRASH_KEY);
@@ -1782,7 +1784,7 @@
       } catch (e) {
         syncConfig = { webAppUrl: '', apiToken: '' };
         syncQueue = [];
-        pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
+        pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
       }
       updateStatusSyncUI();
     }
@@ -1792,17 +1794,29 @@
       if (!pendingDeletedIds[sheetKey].includes(id)) pendingDeletedIds[sheetKey].push(id);
       try { localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(pendingDeletedIds)); } catch (e) {}
       // Tetap masuk ke syncQueue untuk badge counter
+            // Tetap masuk ke syncQueue untuk badge counter
       syncQueue.push({ id: 'DEL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), aksi: 'hapus-' + sheetKey, detail: { id }, waktu: getWaktuLokal() });
       try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
       updateStatusSyncUI();
-      if (navigator.onLine && syncConfig.webAppUrl) jalankanSyncOtomatis(true);
+      // Debounce: tunda 1 detik (batching kalau user hapus multi-item cepat)
+      if (navigator.onLine && syncConfig.webAppUrl) {
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => {
+          jalankanSyncOtomatis(true);
+        }, 1000);
+      }
     }
-
     function simpanAntreanSync(aksi, detail) {
       syncQueue.push({ id: 'SYNC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), aksi, detail: detail || {}, waktu: getWaktuLokal() });
       try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
       updateStatusSyncUI();
-      if (navigator.onLine && syncConfig.webAppUrl) jalankanSyncOtomatis(true);
+      // Debounce: tunda 3 detik (batching multi-aksi → hemat request ke Spreadsheet)
+      if (navigator.onLine && syncConfig.webAppUrl) {
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => {
+          jalankanSyncOtomatis(true);
+        }, 3000);
+      }
     }
 
     function updateStatusSyncUI() {
@@ -2044,7 +2058,7 @@
           
           syncQueue = [];
           try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
-          pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [] };
+          pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
           try { localStorage.setItem(DELETED_IDS_KEY, '{}'); } catch (e) {}
           
           updateStatusSyncUI();
@@ -2215,13 +2229,14 @@
     function mulaiAutoSyncBerkala() {
       if (autoSyncTimer) clearInterval(autoSyncTimer);
       autoSyncTimer = setInterval(function() {
-        // Jangan auto-pull jika dalam periode 24 jam setelah reset lokal
+        // Jangan tarik data dalam 24 jam setelah reset lokal (cegah data lama balik sendiri)
         if (localResetAt > 0 && (Date.now() - localResetAt) < 24 * 60 * 60 * 1000) return;
-        
+
+        // Hanya tarik data jika: Online, sudah punya token, tidak sedang sync, DAN tidak ada antrean data lokal yang belum terkirim
         if (navigator.onLine && syncConfig.webAppUrl && !isSyncRunning && syncQueue.length === 0) {
-          tarikDataDariSheet(true);
+          tarikDataDariSheet(true); // Tarik secara diam-diam (silent = true)
         }
-      }, 60000);
+      }, 60000); // 60000 ms = 1 Menit
     }
 
     function sinkronAwal() {
@@ -5116,12 +5131,13 @@
           simpanState();
           syncQueue = [];
           try { localStorage.setItem(SYNC_QUEUE_KEY, '[]'); } catch (e) {}
+          // PENTING: hapus juga antrean hapus supaya Sheet tidak ikut terhapus
+          pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
+          try { localStorage.setItem(DELETED_IDS_KEY, '{}'); } catch (e) {}
           updateStatusSyncUI();
           renderSemua();
           showToast('Data lokal dikosongkan. Auto-tarik dimatikan 24 jam.');
         }
-      );
-    }
 
     // =========================================================
     // PWA & INIT
@@ -5202,13 +5218,13 @@
     // =========================================================
     window.onload = function() {
       muatState();
-      
+
       // RESTORE localResetAt supaya auto-pull tetap mati setelah app ditutup-buka
       try {
         const savedReset = localStorage.getItem('REKAP_KULINER_LOCAL_RESET_AT');
         if (savedReset) localResetAt = parseInt(savedReset, 10) || 0;
       } catch (e) {}
-      
+
       muatKonfigurasiSync();
       setupModeAplikasiPWA();
       
