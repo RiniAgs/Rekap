@@ -2561,18 +2561,13 @@
         if (!Array.isArray(stok.batches)) stok.batches = [];
         stok.batches.push(newBatch);
         stok.totalModal += modal;
-        if (mode === 'porsi') {
-          stok.sisaPorsi += porsiAwal;
-        } else {
-          // Recompute weighted persenSisa (info agregat untuk dashboard)
-          const nilaiSisa = stok.batches.reduce((s, b) => s + (b.modal * (b.persenSisa ?? 100) / 100), 0);
-          stok.persenSisa = stok.totalModal > 0 ? Math.round(nilaiSisa / stok.totalModal * 10000) / 100 : 100;
-        }
+        // ... (kode persen/porsi) ...
         if (kemasan) stok.kemasan = kemasan;
+        stok.kategori = kategori; // <-- Tambahan
         stok.updatedAt = nowIso;
       } else {
         stok = {
-          id: 'BHN-' + Date.now(), nama, kemasan, mode,
+          id: 'BHN-' + Date.now(), nama, kemasan, mode, kategori, // <-- Tambahan
           totalModal: modal,
           sisaPorsi: mode === 'porsi' ? porsiAwal : 0,
           persenSisa: mode === 'persen' ? persenSisaAwal : 100,
@@ -4553,7 +4548,10 @@
                       <div class="flex justify-between items-start mb-2">
                         <div>
                           <div class="font-bold text-slate-800 text-sm">${esc(b.nama)}${labelBatch}</div>
-                          ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
+                          <div class="text-[11px] text-slate-500 mt-0.5">
+                            ${b.kemasan ? `Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span>` : ''}
+                            ${b.kategori ? ` • Kategori: <span class="font-semibold text-slate-700">${esc(b.kategori)}</span>` : ''}
+                          </div>
                           ${tglLabel}
                         </div>
                         <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800">Persen (%)</span>
@@ -4598,7 +4596,10 @@
                       <div class="flex justify-between items-start mb-2">
                         <div>
                           <div class="font-bold text-slate-800 text-sm">${esc(b.nama)}${labelBatch}</div>
-                          ${b.kemasan ? `<div class="text-[11px] text-slate-500 mt-0.5">Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span></div>` : ''}
+                          <div class="text-[11px] text-slate-500 mt-0.5">
+                            ${b.kemasan ? `Kemasan: <span class="font-semibold text-slate-700">${esc(b.kemasan)}</span>` : ''}
+                            ${b.kategori ? ` • Kategori: <span class="font-semibold text-slate-700">${esc(b.kategori)}</span>` : ''}
+                          </div>
                           ${tglLabel}
                         </div>
                         <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-100 text-blue-800">Porsi</span>
