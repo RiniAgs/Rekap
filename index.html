@@ -6147,8 +6147,7 @@
         // Edit Stok
         bukaEditStok(stokAyam.id);
         document.getElementById('editStokNama').value = "Ayam Super";
-        document.getElementById('formEditStok').dispatchEvent(new Event('submit')); // Jika ada id form, else pakai simpanEditStok
-        // Karena form edit stok menggunakan onsubmit="simpanEditStok(event)"
+        // Panggil fungsi langsung tanpa dispatchEvent form (karena form tidak punya ID)
         simpanEditStok({ preventDefault: () => {} }); await tunggu(50);
         cek("Edit Stok berhasil ganti nama", state.bahanStok.some(b => b.nama === "Ayam Super"));
 
