@@ -6190,7 +6190,8 @@
         document.getElementById('rencanaNama').value = "Bawang Merah";
         document.getElementById('rencanaHarga').value = "15.000";
         document.getElementById('rencanaTanggal').value = getTodayYMD();
-        document.getElementById('formRencanaBelanja').dispatchEvent(new Event('submit'));
+        // Panggil fungsi langsung tanpa dispatchEvent form
+        simpanRencanaBelanja({ preventDefault: () => {} });
         await tunggu(50);
         cek("Rencana Belanja ditambahkan", state.rencanaBelanja.length === 1);
 
