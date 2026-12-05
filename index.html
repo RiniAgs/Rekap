@@ -173,7 +173,7 @@
         <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate text-left" id="pageTitle">Rekap Kuliner</h1>
         <div id="headerBadges" class="flex items-center gap-2 mt-0.5 justify-start">
           <span id="badgeKoneksi" class="text-[9px] font-extrabold text-emerald-600">● Online</span>
-          <span id="badgeAntrean" class="hidden text-[9px] font-bold text-amber-600">⏳ Antrean</span>
+          <span id="badgeAntrean" onclick="bukaModalSyncStatus()" class="hidden cursor-pointer text-[9px] font-bold text-amber-600 hover:underline"></span>
           <span id="badgeKonflik" class="hidden text-[9px] font-bold text-rose-600 cursor-pointer hover:underline" onclick="bukaModalKonflik()">⚠️ Konflik</span>
         </div>
       </div>
@@ -616,6 +616,7 @@
           <h2 class="text-sm font-extrabold text-slate-900 mb-1">💡 Tambah Referensi TMP</h2>
           <p class="text-xs text-slate-500 mb-4">Referensi muncul sebagai kotak saran saat mengetik nama bahan</p>
           <form id="formMasterTMP" onsubmit="simpanMasterTMP(event)" class="space-y-3">
+            <input type="hidden" id="tmpEditId">
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Nama Bahan Rapi</label>
               <input type="text" id="tmpNamaInput" placeholder="Nama bahan..." required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none">
@@ -624,18 +625,33 @@
               <label class="block text-xs font-bold text-slate-600 mb-1">Kemasan (Opsional)</label>
               <input type="text" id="tmpKemasanInput" placeholder="Contoh: 1 kg" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none">
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Mode Default</label>
-              <select id="tmpModeSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
-                <option value="porsi">Bahan Berporsi Menu</option>
-                <option value="persen">Mode Persentase Pemakaian</option>
-              </select>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Mode Perhitungan</label>
+                <select id="tmpModeSelect" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-xs font-bold outline-none">
+                  <option value="porsi">🍜 Porsi</option>
+                  <option value="persen">🔥 Persen (%)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Belanja</label>
+                <select id="tmpKategoriSelect" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-xs font-bold outline-none truncate">
+                  <option value="Bahan Baku Utama">🥩 Bahan Utama</option>
+                  <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
+                  <option value="Minyak, Gas & Energi">🔥 Minyak & Energi</option>
+                  <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
+                  <option value="Operasional & Lainnya">🧹 Operasional Lainnya</option>
+                </select>
+              </div>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Nilai Acuan (Porsi / % Sisa Awal)</label>
               <input type="number" id="tmpDefaultValInput" min="0" value="1" required onfocus="this.select()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
             </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition">💾 Simpan ke Referensi TMP</button>
+            <div class="flex gap-2">
+              <button type="submit" id="btnSimpanTMP" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition">💾 Simpan ke Referensi TMP</button>
+              <button type="button" id="btnBatalEditTMP" onclick="batalEditMasterTMP()" class="hidden px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-extrabold transition">Batal</button>
+            </div>
           </form>
         </div>
         
@@ -647,6 +663,36 @@
     </section>
 
     <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
+    
+    <!-- Modal Status Sinkronisasi -->
+    <div id="modalSyncStatus" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">⏳ Detail Antrean Sinkronisasi</h2>
+          <button type="button" onclick="tutupModalSheet('modalSyncStatus')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="space-y-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-slate-600">Jumlah Antrean:</span>
+              <span id="syncStatusCount" class="text-sm font-extrabold text-amber-600">0 Item</span>
+            </div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-slate-600">Status:</span>
+              <span id="syncStatusRetryInfo" class="text-xs font-bold text-slate-800">Menunggu...</span>
+            </div>
+            <div class="mt-3">
+              <span class="text-xs font-bold text-slate-600 block mb-1">Pesan Error Terakhir (Jika Ada):</span>
+              <div id="syncStatusError" class="text-xs text-rose-600 bg-rose-50 border border-rose-100 p-2 rounded-lg font-mono break-words">Tidak ada error.</div>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="tutupModalSheet('modalSyncStatus')" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">Tutup</button>
+            <button type="button" onclick="paksaSyncManual()" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition shadow-sm">🔄 Coba Sync Ulang</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal Panduan Dinamis -->
     <div id="modalPanduan" class="modal-sheet hidden">
@@ -1218,6 +1264,9 @@
     let state = getStateKosong();
     let syncConfig = { webAppUrl: '', apiToken: '' };
     let syncQueue = [];
+    let syncRetryCount = 0;
+    let syncRetryTimer = null;
+    let lastSyncError = "";
     let isSyncRunning = false;
     let periodeAktif = 'harian';
     let pendingConfirmFn = null;
@@ -1804,15 +1853,19 @@
       }
       
       if (badgeAntrean) {
-        if (syncQueue.length > 0) {
+        if (syncQueue.length > 0 || syncRetryCount >= 3) {
           badgeAntrean.textContent = `⏳ ${syncQueue.length} Antrean`;
           badgeAntrean.classList.remove('hidden');
+          if (syncRetryCount >= 3) {
+            badgeAntrean.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200 cursor-pointer animate-pulse';
+          } else {
+            badgeAntrean.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer';
+          }
         } else {
           badgeAntrean.classList.add('hidden');
         }
       }
 
-      // LOGIKA TOMBOL GANTI WARNA (SYNC <-> LEPAS)
       const btnSync = document.getElementById('btnSyncSekarang');
       if (btnSync) {
         const isConnected = !!(syncConfig && syncConfig.webAppUrl && syncConfig.apiToken);
@@ -1826,6 +1879,22 @@
           btnSync.setAttribute('onclick', 'bukaModalSync()');
         }
       }
+    }
+
+    function bukaModalSyncStatus() {
+      document.getElementById('syncStatusCount').textContent = `${syncQueue.length} Item`;
+      document.getElementById('syncStatusError').textContent = lastSyncError || 'Tidak ada error.';
+      document.getElementById('syncStatusRetryInfo').textContent = syncRetryTimer ? 'Menunggu jadwal sync otomatis (30 dtk)...' : (syncRetryCount >= 3 ? 'Gagal (Batas percobaan habis)' : 'Siap.');
+      bukaModalSheet('modalSyncStatus');
+    }
+
+    function paksaSyncManual() {
+      tutupModalSheet('modalSyncStatus');
+      syncRetryCount = 0;
+      lastSyncError = "";
+      clearTimeout(syncRetryTimer);
+      syncRetryTimer = null;
+      jalankanSyncOtomatis(false);
     }
 
     // ==========================================
@@ -1948,8 +2017,6 @@
         if (!silent) showToast('Sedang offline. Antrean otomatis sync saat online.', 'error');
         return;
       }
-      
-      // Jika sedang sync, jangan batalkan, biarkan yang sedang berjalan selesai
       if (isSyncRunning) return;
       
       isSyncRunning = true;
@@ -1957,24 +2024,21 @@
       const teksAsli = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing...'; }
       
-      // Snapshot apa yang akan dikirim
       const sendingDeleted = JSON.parse(JSON.stringify(pendingDeletedIds));
+      
       try {
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          // MENGIRIM TOKEN & DAFTAR ID YANG DIHAPUS
           body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue })
         });
         
         const hasil = await resp.json().catch(() => ({}));
         
-        // JIKA TOKEN SALAH, KODE.GS AKAN MENGEMBALIKAN success: false
         if (!resp.ok || hasil.success === false) {
           throw new Error(hasil.message || `HTTP ${resp.status}`);
         }
 
-        // Cek apakah ada data yang ditolak (konflik)
         if (hasil.rejected) {
           let adaKonflik = false;
           const namaSheet = {
@@ -1986,11 +2050,7 @@
             if (hasil.rejected[key].length > 0) {
               adaKonflik = true;
               hasil.rejected[key].forEach(id => {
-                daftarKonflik.push({
-                  sheet: namaSheet[key] || key,
-                  id: id,
-                  waktu: new Date().toISOString()
-                });
+                daftarKonflik.push({ sheet: namaSheet[key] || key, id: id, waktu: new Date().toISOString() });
               });
             }
           });
@@ -2004,15 +2064,36 @@
         syncQueue = [];
         try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
         
-        // Buang dari pendingDeletedIds hanya yang sudah sukses terkirim
         Object.keys(pendingDeletedIds).forEach(k => {
           pendingDeletedIds[k] = pendingDeletedIds[k].filter(id => !(sendingDeleted[k] || []).includes(id));
         });
         try { localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(pendingDeletedIds)); } catch (e) {}
+        
+        syncRetryCount = 0; // Reset jika sukses
+        lastSyncError = "";
+        clearTimeout(syncRetryTimer);
+        syncRetryTimer = null;
+        
         updateStatusSyncUI();
         if (!silent) showToast('Sync berhasil ke Spreadsheet!');
         
       } catch (err) {
+        lastSyncError = err.message;
+        syncRetryCount++;
+        
+        if (syncRetryCount >= 3) {
+          clearTimeout(syncRetryTimer);
+          syncRetryTimer = null;
+          if (!silent) showToast('Gagal sync 3x. Cek detail antrean.', 'error');
+        } else {
+          if (!syncRetryTimer) {
+            syncRetryTimer = setTimeout(() => {
+              syncRetryTimer = null;
+              jalankanSyncOtomatis(true);
+            }, 30000);
+          }
+        }
+        updateStatusSyncUI();
         if (!silent) showToast('Gagal sync: ' + err.message, 'error');
       } finally {
         isSyncRunning = false;
@@ -2167,27 +2248,70 @@
 
     function simpanMasterTMP(e) {
       e.preventDefault();
+      const id = document.getElementById('tmpEditId').value;
       const nama = document.getElementById('tmpNamaInput').value.trim();
       const kemasan = document.getElementById('tmpKemasanInput').value.trim();
       const mode = document.getElementById('tmpModeSelect').value;
+      const kategori = document.getElementById('tmpKategoriSelect').value;
       const defaultVal = parseInt(document.getElementById('tmpDefaultValInput').value, 10) || 0;
+      
       if (!nama) return;
-      const existing = state.masterTMP.find(x => x.nama.toLowerCase() === nama.toLowerCase());
       const nowIso = new Date().toISOString();
-      if (existing) {
-        existing.mode = mode;
-        existing.defaultVal = defaultVal;
-        if (kemasan) existing.kemasan = kemasan;
-        existing.updatedAt = nowIso;
+
+      if (id) {
+        // Mode Edit
+        const existing = state.masterTMP.find(x => x.id === id);
+        if (existing) {
+          existing.nama = nama;
+          existing.kemasan = kemasan;
+          existing.mode = mode;
+          existing.kategori = kategori;
+          existing.defaultVal = defaultVal;
+          existing.updatedAt = nowIso;
+        }
+        showToast(`Referensi TMP "${nama}" diperbarui.`);
       } else {
-        state.masterTMP.push({ id: 'TMP-' + Date.now(), nama, kemasan, mode, defaultVal, updatedAt: nowIso });
+        // Mode Tambah Baru
+        const existing = state.masterTMP.find(x => x.nama.toLowerCase() === nama.toLowerCase());
+        if (existing) {
+          existing.mode = mode;
+          existing.kategori = kategori;
+          existing.defaultVal = defaultVal;
+          if (kemasan) existing.kemasan = kemasan;
+          existing.updatedAt = nowIso;
+        } else {
+          state.masterTMP.push({ id: 'TMP-' + Date.now(), nama, kemasan, mode, kategori, defaultVal, updatedAt: nowIso });
+        }
+        showToast(`Referensi TMP "${nama}" tersimpan.`);
       }
+
       simpanState();
       simpanAntreanSync('masterTMP', { nama, mode });
+      batalEditMasterTMP();
+      renderSemua();
+    }
+
+    function editMasterTMP(id) {
+      const item = state.masterTMP.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('tmpEditId').value = item.id;
+      document.getElementById('tmpNamaInput').value = item.nama;
+      document.getElementById('tmpKemasanInput').value = item.kemasan || '';
+      document.getElementById('tmpModeSelect').value = item.mode;
+      document.getElementById('tmpKategoriSelect').value = item.kategori || 'Bahan Baku Utama';
+      document.getElementById('tmpDefaultValInput').value = item.defaultVal;
+      
+      document.getElementById('btnSimpanTMP').textContent = '🔄 Update TMP';
+      document.getElementById('btnBatalEditTMP').classList.remove('hidden');
+      document.getElementById('tmpNamaInput').focus();
+    }
+
+    function batalEditMasterTMP() {
+      document.getElementById('tmpEditId').value = '';
       document.getElementById('formMasterTMP').reset();
       document.getElementById('tmpDefaultValInput').value = 1;
-      renderSemua();
-      showToast(`Referensi TMP "${nama}" tersimpan.`);
+      document.getElementById('btnSimpanTMP').textContent = '💾 Simpan ke Referensi TMP';
+      document.getElementById('btnBatalEditTMP').classList.add('hidden');
     }
 
     function hapusMasterTMP(id) {
@@ -4820,14 +4944,17 @@
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3 flex justify-between items-center">
           <div>
             <div class="font-bold text-slate-800 text-sm">${esc(t.nama)}</div>
-            <div class="text-[10px] text-slate-500 mt-0.5">${t.kemasan ? esc(t.kemasan) : 'Tanpa Kemasan'}</div>
-            <div class="mt-1">
+            <div class="text-[10px] text-slate-500 mt-0.5">${t.kemasan ? esc(t.kemasan) : 'Tanpa Kemasan'} • ${esc(t.kategori || 'Bahan Utama')}</div>
+            <div class="mt-1 flex gap-1">
               <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.mode === 'persen' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
                 ${t.mode === 'persen' ? 'Persen' : 'Porsi'}: ${t.defaultVal}${t.mode === 'persen' ? '%' : ''}
               </span>
             </div>
           </div>
-          <button type="button" onclick="hapusMasterTMP('${t.id}')" class="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+          <div class="flex flex-col gap-1.5 shrink-0">
+            <button type="button" onclick="editMasterTMP('${t.id}')" class="px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
+            <button type="button" onclick="hapusMasterTMP('${t.id}')" class="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+          </div>
         </div>
       `).join('');
     }
@@ -5505,7 +5632,8 @@
         type: tipe, raw: seg, nama: nama,
         qtyVoice: qtyVoice,
         unit: unit,
-        hargaVoice: hargaVoice, // <-- Data Harga Baru
+        hargaVoice: hargaVoice,
+        kategori: selected.kategori || 'Bahan Baku Utama', // <-- TAMBAHKAN INI
         candidates: kandidat, selected: selected, status: status,
       };
     }
@@ -5769,6 +5897,7 @@
         
         const first = items[0];
         document.getElementById('belNamaBahan').value = first.selected.nama;
+        document.getElementById('belKategori').value = first.kategori || first.selected.kategori || 'Bahan Baku Utama';
         document.getElementById('belKemasan').value = first.unit || first.selected.kemasan || '';
         document.getElementById('belMode').value = first.selected.mode || 'porsi';
         onUbahModeBelanja();
@@ -5821,6 +5950,7 @@
         }));
         const first = items[0];
         document.getElementById('belNamaBahan').value = first.selected.nama;
+        document.getElementById('belKategori').value = first.kategori || first.selected.kategori || 'Bahan Baku Utama';
         document.getElementById('belKemasan').value = first.unit || first.selected.kemasan || '';
         document.getElementById('belMode').value = first.selected.mode || 'porsi';
         onUbahModeBelanja();
@@ -5850,6 +5980,7 @@
         }));
         const first = items[0];
         document.getElementById('rencanaNama').value = first.selected.nama;
+        document.getElementById('rencanaKategori').value = first.kategori || first.selected.kategori || 'Bahan Baku Utama';
         document.getElementById('rencanaKemasan').value = first.unit || first.selected.kemasan || '';
         document.getElementById('rencanaMode').value = first.selected.mode || 'porsi';
         onUbahModeRencana();
