@@ -2215,17 +2215,19 @@
     function mulaiAutoSyncBerkala() {
       if (autoSyncTimer) clearInterval(autoSyncTimer);
       autoSyncTimer = setInterval(function() {
-        // Hanya tarik data jika: Online, sudah punya token, tidak sedang sync, DAN tidak ada antrean data lokal yang belum terkirim
+        // Jangan auto-pull jika dalam periode 24 jam setelah reset lokal
+        if (localResetAt > 0 && (Date.now() - localResetAt) < 24 * 60 * 60 * 1000) return;
+        
         if (navigator.onLine && syncConfig.webAppUrl && !isSyncRunning && syncQueue.length === 0) {
-          tarikDataDariSheet(true); // Tarik secara diam-diam (silent = true)
+          tarikDataDariSheet(true);
         }
-      }, 60000); // 60000 ms = 1 Menit
+      }, 60000);
     }
 
     function sinkronAwal() {
       if (!navigator.onLine || !syncConfig.webAppUrl) return;
-      // Skip auto-pull 5 menit setelah reset lokal (hindari data lama muncul kembali)
-      if (Date.now() - localResetAt < 5 * 60 * 1000) return;
+      // Skip auto-pull 24 jam setelah reset lokal (hindari data lama muncul kembali)
+      if (localResetAt > 0 && (Date.now() - localResetAt) < 24 * 60 * 60 * 1000) return;
 
       // Cek Stale Data (Lebih dari 24 Jam belum sync tapi ada antrean)
       const lastSync = localStorage.getItem(LAST_SYNC_KEY);
@@ -5106,16 +5108,17 @@
     function konfirmasiKosongkanSemua() {
       bukaModalKonfirmasi(
         'Kosongkan Data Lokal (HP Ini)',
-        'Data di HP ini akan dikosongkan. Data di Spreadsheet TIDAK dihapus (aman dari salah klik). Untuk mengambil data dari sheet lagi, gunakan tombol "Sync Sekarang".',
+        'Data di HP ini akan dikosongkan. Data di Spreadsheet TIDAK dihapus (aman dari salah klik).\n\nSetelah reset, tarik otomatis dari server akan DIMATIKAN selama 24 jam agar tidak muncul kembali sendiri. Untuk menarik data lagi, gunakan tombol "Bersihkan Antrean & Paksa Tarik Data" di halaman Pengaturan.',
         function() {
           state = getStateKosong();
           localResetAt = Date.now();
+          try { localStorage.setItem('REKAP_KULINER_LOCAL_RESET_AT', String(localResetAt)); } catch (e) {}
           simpanState();
           syncQueue = [];
           try { localStorage.setItem(SYNC_QUEUE_KEY, '[]'); } catch (e) {}
           updateStatusSyncUI();
           renderSemua();
-          showToast('Data lokal dikosongkan. Sheet tetap utuh.');
+          showToast('Data lokal dikosongkan. Auto-tarik dimatikan 24 jam.');
         }
       );
     }
@@ -5199,6 +5202,13 @@
     // =========================================================
     window.onload = function() {
       muatState();
+      
+      // RESTORE localResetAt supaya auto-pull tetap mati setelah app ditutup-buka
+      try {
+        const savedReset = localStorage.getItem('REKAP_KULINER_LOCAL_RESET_AT');
+        if (savedReset) localResetAt = parseInt(savedReset, 10) || 0;
+      } catch (e) {}
+      
       muatKonfigurasiSync();
       setupModeAplikasiPWA();
       
@@ -5805,6 +5815,10 @@
         'Paksa Tarik Data Server',
         'Semua data lokal (termasuk yang belum terkirim) akan DIHAPUS, dan aplikasi akan mengambil data 100% dari Spreadsheet. Lanjutkan?',
         function() {
+          // User ingin tarik paksa → hapus memori reset agar auto-pull menyala lagi
+          localResetAt = 0;
+          try { localStorage.removeItem('REKAP_KULINER_LOCAL_RESET_AT'); } catch (e) {}
+          
           // Hapus antrean dan data lokal
           syncQueue = [];
           pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
