@@ -643,18 +643,34 @@
               <label class="block text-xs font-bold text-slate-600 mb-1">Kemasan (Opsional)</label>
               <input type="text" id="tmpKemasanInput" placeholder="Contoh: 1 kg" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none">
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Mode Default</label>
-              <select id="tmpModeSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
-                <option value="porsi">Bahan Berporsi Menu</option>
-                <option value="persen">Mode Persentase Pemakaian</option>
-              </select>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Mode Default</label>
+                <select id="tmpModeSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
+                  <option value="porsi">Porsi Menu</option>
+                  <option value="persen">Persen (%)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Kategori</label>
+                <select id="tmpKategoriSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] sm:text-xs font-bold outline-none truncate">
+                  <option value="Bahan Baku Utama">🥩 Bahan Utama</option>
+                  <option value="Bumbu & Pelengkap">🧄 Bumbu & Pelengkap</option>
+                  <option value="Minyak, Gas & Energi">🔥 Minyak & Energi</option>
+                  <option value="Kemasan & Perlengkapan">🛍️ Kemasan & Perlengkapan</option>
+                  <option value="Operasional & Lainnya">🧹 Operasional Lainnya</option>
+                </select>
+              </div>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Nilai Acuan (Porsi / % Sisa Awal)</label>
               <input type="number" id="tmpDefaultValInput" min="0" value="1" required onfocus="this.select()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
             </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition">💾 Simpan ke Referensi TMP</button>
+            <input type="hidden" id="tmpEditId">
+            <div class="flex gap-2">
+              <button type="submit" id="btnSimpanTMP" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition">💾 Simpan ke Referensi TMP</button>
+              <button type="button" id="btnBatalEditTMP" onclick="batalEditMasterTMP()" class="hidden px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-extrabold transition">Batal</button>
+            </div>
           </form>
         </div>
         
@@ -2118,11 +2134,12 @@
       
       // Snapshot apa yang akan dikirim
       const sendingDeleted = JSON.parse(JSON.stringify(pendingDeletedIds));
+      
+      // Pastikan state yang dikirim sudah bersih dan siap
       try {
         const resp = await fetch(syncConfig.webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          // MENGIRIM TOKEN & DAFTAR ID YANG DIHAPUS
           body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue, isForceOverwrite: isForceOverwrite })
         });
         
@@ -2350,27 +2367,68 @@
 
     function simpanMasterTMP(e) {
       e.preventDefault();
+      const id = document.getElementById('tmpEditId').value;
       const nama = document.getElementById('tmpNamaInput').value.trim();
       const kemasan = document.getElementById('tmpKemasanInput').value.trim();
       const mode = document.getElementById('tmpModeSelect').value;
+      const kategori = document.getElementById('tmpKategoriSelect').value;
       const defaultVal = parseInt(document.getElementById('tmpDefaultValInput').value, 10) || 0;
+      
       if (!nama) return;
-      const existing = state.masterTMP.find(x => x.nama.toLowerCase() === nama.toLowerCase());
-      const nowIso = getWaktuLokal();
-      if (existing) {
-        existing.mode = mode;
-        existing.defaultVal = defaultVal;
-        if (kemasan) existing.kemasan = kemasan;
-        existing.updatedAt = nowIso;
+      const nowIso = new Date().toISOString();
+
+      if (id) {
+        const existing = state.masterTMP.find(x => x.id === id);
+        if (existing) {
+          existing.nama = nama;
+          existing.kemasan = kemasan;
+          existing.mode = mode;
+          existing.kategori = kategori;
+          existing.defaultVal = defaultVal;
+          existing.updatedAt = nowIso;
+        }
+        showToast(`Referensi TMP "${nama}" diperbarui.`);
       } else {
-        state.masterTMP.push({ id: 'TMP-' + Date.now(), nama, kemasan, mode, defaultVal, updatedAt: nowIso });
+        const existing = state.masterTMP.find(x => x.nama.toLowerCase() === nama.toLowerCase());
+        if (existing) {
+          existing.mode = mode;
+          existing.kategori = kategori;
+          existing.defaultVal = defaultVal;
+          if (kemasan) existing.kemasan = kemasan;
+          existing.updatedAt = nowIso;
+        } else {
+          state.masterTMP.push({ id: 'TMP-' + Date.now(), nama, kemasan, mode, kategori, defaultVal, updatedAt: nowIso });
+        }
+        showToast(`Referensi TMP "${nama}" tersimpan.`);
       }
+
       simpanState();
       simpanAntreanSync('masterTMP', { nama, mode });
+      batalEditMasterTMP();
+      renderSemua();
+    }
+
+    function editMasterTMP(id) {
+      const item = state.masterTMP.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('tmpEditId').value = item.id;
+      document.getElementById('tmpNamaInput').value = item.nama;
+      document.getElementById('tmpKemasanInput').value = item.kemasan || '';
+      document.getElementById('tmpModeSelect').value = item.mode;
+      document.getElementById('tmpKategoriSelect').value = item.kategori || 'Bahan Baku Utama';
+      document.getElementById('tmpDefaultValInput').value = item.defaultVal;
+      
+      document.getElementById('btnSimpanTMP').textContent = '🔄 Update TMP';
+      document.getElementById('btnBatalEditTMP').classList.remove('hidden');
+      document.getElementById('tmpNamaInput').focus();
+    }
+
+    function batalEditMasterTMP() {
+      document.getElementById('tmpEditId').value = '';
       document.getElementById('formMasterTMP').reset();
       document.getElementById('tmpDefaultValInput').value = 1;
-      renderSemua();
-      showToast(`Referensi TMP "${nama}" tersimpan.`);
+      document.getElementById('btnSimpanTMP').textContent = '💾 Simpan ke Referensi TMP';
+      document.getElementById('btnBatalEditTMP').classList.add('hidden');
     }
 
     function hapusMasterTMP(id) {
@@ -5007,14 +5065,17 @@
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-3 flex justify-between items-center">
           <div>
             <div class="font-bold text-slate-800 text-sm">${esc(t.nama)}</div>
-            <div class="text-[10px] text-slate-500 mt-0.5">${t.kemasan ? esc(t.kemasan) : 'Tanpa Kemasan'}</div>
-            <div class="mt-1">
+            <div class="text-[10px] text-slate-500 mt-0.5">${t.kemasan ? esc(t.kemasan) : 'Tanpa Kemasan'} • ${esc(t.kategori || 'Bahan Utama')}</div>
+            <div class="mt-1 flex gap-1">
               <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.mode === 'persen' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
                 ${t.mode === 'persen' ? 'Persen' : 'Porsi'}: ${t.defaultVal}${t.mode === 'persen' ? '%' : ''}
               </span>
             </div>
           </div>
-          <button type="button" onclick="hapusMasterTMP('${t.id}')" class="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+          <div class="flex flex-col gap-1.5 shrink-0">
+            <button type="button" onclick="editMasterTMP('${t.id}')" class="px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-[11px]">Edit</button>
+            <button type="button" onclick="hapusMasterTMP('${t.id}')" class="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px]">Hapus</button>
+          </div>
         </div>
       `).join('');
     }
@@ -5318,6 +5379,7 @@
       parsedItems: [],
       userStopped: false,
     };
+    let processedResultIndex = 0;
     const SILENCE_TIMEOUT_MS = 4500;
 
     function bukaModalVoice() {
@@ -5388,6 +5450,7 @@
       voiceRecognition.interimResults = true;
       voiceRecognition.maxAlternatives = 1;
       voiceState.userStopped = false;
+      processedResultIndex = 0;
 
       voiceRecognition.onstart = function () {
         voiceState.listening = true;
@@ -5398,10 +5461,14 @@
       voiceRecognition.onresult = function (event) {
         let interim = '';
         let final = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
+        for (let i = processedResultIndex; i < event.results.length; i++) {
           const tr = event.results[i][0].transcript;
-          if (event.results[i].isFinal) final += tr + ' ';
-          else interim += tr;
+          if (event.results[i].isFinal) {
+            final += tr + ' ';
+            processedResultIndex = i + 1;
+          } else {
+            interim += tr;
+          }
         }
         if (final) {
           voiceState.finalTranscript += final;
@@ -5423,17 +5490,13 @@
         updateMicButton();
         if (voiceState.userStopped) return;
         if (voiceState.finalTranscript.trim()) {
-          const parsedTexts = voiceState.parsedItems.map(i => i.raw);
-          let newText = voiceState.finalTranscript.trim();
-          if (parsedTexts.length > 0) {
-             const joined = parsedTexts.join(' dan ');
-             newText = newText.replace(joined, '').replace(/^dan\s+/i, '').trim();
-          }
-          if (newText) {
-            prosesTeksKeDaftar(newText); // Menggunakan parser terpusat
-          } else {
-             document.getElementById('voiceStatus').textContent = 'Berhasil ditambahkan. Klik "Proses Semua" atau rekam lagi.';
-          }
+          prosesTeksKeDaftar(voiceState.finalTranscript.trim());
+          
+          // Reset transcript agar tidak double saat lanjut bicara
+          voiceState.finalTranscript = '';
+          document.getElementById('voiceTranscriptFinal').textContent = '';
+          document.getElementById('voiceTranscriptBox').classList.add('hidden');
+          document.getElementById('voiceLiveText').textContent = '';
         } else {
           document.getElementById('voiceStatus').textContent = 'Belum ada suara. Ketuk mikrofon lagi.';
         }
