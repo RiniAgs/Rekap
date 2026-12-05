@@ -6064,6 +6064,103 @@
       );
     }
 
+    // =========================================================
+    // FUNGSI AUTO-TEST FRONTEND (Untuk ngetes tanpa klik manual)
+    // =========================================================
+    async function jalankanTesFrontend() {
+      console.clear();
+      console.log("🚀 MEMULAI AUTO-TEST FRONTEND (UI & LOGIKA)");
+      let lolos = 0, gagal = 0;
+      const tunggu = (ms) => new Promise(res => setTimeout(res, ms));
+      
+      // Backup data asli user agar aman
+      const dataAsli = localStorage.getItem(STORAGE_KEY);
+      const backupState = JSON.parse(JSON.stringify(state));
+
+      function cek(nama, kondisi) {
+        if (kondisi) { console.log(`✅ [LULUS] ${nama}`); lolos++; }
+        else { console.error(`❌ [GAGAL] ${nama}`); gagal++; }
+      }
+
+      try {
+        // 1. TES NAVIGASI HALAMAN
+        console.log("\n📌 TES 1: Navigasi Halaman");
+        bukaHalaman('belanja'); await tunggu(100);
+        cek("Buka halaman Belanja", document.getElementById('page-belanja').classList.contains('active'));
+        bukaHalaman('menu'); await tunggu(100);
+        cek("Buka halaman Menu", document.getElementById('page-menu').classList.contains('active'));
+        bukaHalaman('penjualan'); await tunggu(100);
+        cek("Buka halaman Jual", document.getElementById('page-penjualan').classList.contains('active'));
+        bukaHalaman('laporan'); await tunggu(100);
+        cek("Buka halaman Laporan", document.getElementById('page-laporan').classList.contains('active'));
+        bukaHalaman('beranda'); await tunggu(100);
+
+        // 2. TES BUKA/TUTUP MODAL
+        console.log("\n📌 TES 2: Modal (Panduan, Belanja, dll)");
+        bukaModalSheet('modalPanduan'); await tunggu(100);
+        cek("Modal Panduan terbuka", !document.getElementById('modalPanduan').classList.contains('hidden'));
+        tutupModalSheet('modalPanduan'); await tunggu(400);
+        cek("Modal Panduan tertutup", document.getElementById('modalPanduan').classList.contains('hidden'));
+
+        bukaModalSheet('modalBelanja'); await tunggu(100);
+        cek("Modal Belanja terbuka", !document.getElementById('modalBelanja').classList.contains('hidden'));
+        tutupModalSheet('modalBelanja'); await tunggu(400);
+
+        // 3. TES INPUT MANUAL (Belanja)
+        console.log("\n📌 TES 3: Input Manual Belanja");
+        state.bahanStok = []; // Kosongkan sementara
+        document.getElementById('belNamaBahan').value = "Ayam Test";
+        document.getElementById('belModal').value = "20.000";
+        document.getElementById('belJumlahPorsi').value = "10";
+        document.getElementById('formBelanjaBahan').dispatchEvent(new Event('submit'));
+        await tunggu(100);
+        cek("Data belanja masuk ke Stok", state.bahanStok.length > 0 && state.bahanStok[0].nama === "Ayam Test");
+        cek("Modal belanja tercatat Rp 20.000", state.bahanStok[0]?.totalModal === 20000);
+
+        // 4. TES COMMAND TEXT (Parsing Kalimat)
+        console.log("\n📌 TES 4: Command Text & Pemisahan (dan)");
+        bukaModalVoice(); await tunggu(100);
+        switchVoiceMode('text');
+        document.getElementById('inputTeksPerintah').value = "beli ayam test dan bumbu rahasia";
+        
+        // Simulasi klik "Tambah ke Daftar"
+        submitTeksPerintah(); await tunggu(100);
+        
+        cek("Sistem mendeteksi 2 item terpisah", voiceState.parsedItems.length === 2);
+        if (voiceState.parsedItems.length === 2) {
+          cek("Item 1 adalah 'Ayam Test'", voiceState.parsedItems[0].nama.toLowerCase().includes("ayam test"));
+          cek("Item 2 adalah 'Bumbu Rahasia'", voiceState.parsedItems[1].nama.toLowerCase().includes("bumbu rahasia"));
+        }
+        tutupModalVoice(); await tunggu(400);
+
+        // 5. TES RENDER LAPORAN
+        console.log("\n📌 TES 5: Render UI Laporan");
+        bukaHalaman('laporan'); await tunggu(200);
+        const kpiOmzet = document.getElementById('kpiOmzet').textContent;
+        const tabelLaba = document.getElementById('tbodyLabaMenu').innerHTML;
+        cek("KPI Omzet berhasil dirender", kpiOmzet !== "" && kpiOmzet !== null);
+        cek("Tabel Laporan terisi (tidak error)", !tabelLaba.includes("undefined"));
+
+      } catch (err) {
+        console.error("💥 TERJADI ERROR FATAL SAAT TES:", err);
+        gagal++;
+      } finally {
+        // KEMBALIKAN DATA ASLI (Agar data user tidak rusak/hilang)
+        console.log("\n🧹 Mengembalikan data asli Anda...");
+        state = backupState;
+        simpanState();
+        renderSemua();
+        bukaHalaman('beranda');
+        
+        console.log("========================================");
+        if (gagal === 0) {
+          console.log(`🎉 TES SELESAI: SEMUA ${lolos} PENGUJIAN LULUS! Aplikasi aman.`);
+        } else {
+          console.warn(`⚠️ TES SELESAI: ${lolos} Lulus, ${gagal} Gagal. Cek error merah di atas.`);
+        }
+      }
+    }
+
   </script>
 </body>
 </html>
