@@ -6248,6 +6248,7 @@
         switchVoiceMode('text');
         
         // 5A: Buat Bahan
+        voiceState.parsedItems = []; // KOSONGKAN MEMORI SEBELUM TES
         document.getElementById('inputTeksPerintah').value = "buat bahan beras 1 kg 20000";
         submitTeksPerintah(); await tunggu(50);
         eksekusiSemuaVoice(); await tunggu(100);
@@ -6256,6 +6257,7 @@
 
         // 5B: Buat Menu
         bukaModalVoice(); await tunggu(50);
+        voiceState.parsedItems = []; // KOSONGKAN MEMORI SEBELUM TES
         document.getElementById('inputTeksPerintah').value = "buat menu es teh 5000 bahan teh dan gula";
         submitTeksPerintah(); await tunggu(50);
         eksekusiSemuaVoice(); await tunggu(600);
@@ -6264,7 +6266,7 @@
 
         // 5C: Multi-item belanja
         bukaModalVoice(); await tunggu(50);
-        voiceState.parsedItems = []; 
+        voiceState.parsedItems = []; // KOSONGKAN MEMORI SEBELUM TES
         document.getElementById('inputTeksPerintah').value = "beli beras 10000 dan gula 5000";
         submitTeksPerintah(); await tunggu(50);
         eksekusiSemuaVoice(); await tunggu(100);
@@ -6274,7 +6276,7 @@
 
         // 5D: Jual via Teks
         bukaModalVoice(); await tunggu(50);
-        voiceState.parsedItems = []; 
+        voiceState.parsedItems = []; // KOSONGKAN MEMORI SEBELUM TES
         document.getElementById('inputTeksPerintah').value = "jual ayam geprek 2";
         submitTeksPerintah(); await tunggu(50);
         eksekusiSemuaVoice(); await tunggu(100);
@@ -6295,14 +6297,19 @@
         } catch (e) { cek("Fungsi Export CSV berjalan", false); }
 
         // Hapus & Restore Stok
-        const idAyam = state.bahanStok.find(b => b.nama === "Ayam Premium").id;
-        trashBin.push({ sheetKey: 'bahanStok', data: state.bahanStok.find(b => b.id === idAyam), deletedAt: getWaktuLokal() });
-        state.bahanStok = state.bahanStok.filter(b => b.id !== idAyam);
-        simpanState();
-        cek("Hapus Stok masuk Tong Sampah", !state.bahanStok.some(b => b.id === idAyam) && trashBin.length > 0);
-        
-        pulihkanDariTrash(trashBin.length - 1); await tunggu(50);
-        cek("Restore Stok dari Tong Sampah", state.bahanStok.some(b => b.nama === "Ayam Premium"));
+        const ayamPremium = state.bahanStok.find(b => b.nama === "Ayam Premium");
+        if (ayamPremium) {
+          const idAyam = ayamPremium.id;
+          trashBin.push({ sheetKey: 'bahanStok', data: ayamPremium, deletedAt: getWaktuLokal() });
+          state.bahanStok = state.bahanStok.filter(b => b.id !== idAyam);
+          simpanState();
+          cek("Hapus Stok masuk Tong Sampah", !state.bahanStok.some(b => b.id === idAyam) && trashBin.length > 0);
+          
+          pulihkanDariTrash(trashBin.length - 1); await tunggu(50);
+          cek("Restore Stok dari Tong Sampah", state.bahanStok.some(b => b.nama === "Ayam Premium"));
+        } else {
+          cek("Stok Ayam Premium ditemukan untuk tes hapus", false);
+        }
 
       } catch (err) {
         console.error("💥 ERROR FATAL SAAT PENGUJIAN:", err);
