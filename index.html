@@ -5255,8 +5255,6 @@
     }
 
     function resetVoiceParsed() {
-
-    function resetVoiceParsed() {
       voiceState.finalTranscript = '';
       voiceState.parsedItems = [];
       const inputTeks = document.getElementById('inputTeksPerintah');
@@ -5693,6 +5691,15 @@
     }
 
     function pilihKandidatVoice(itemIdx, candIdx) {
+      const item = voiceState.parsedItems[itemIdx];
+      if (!item || !item.candidates[candIdx]) return;
+      item.selected = item.candidates[candIdx];
+      item.status = 'ok';
+      renderVoiceParsedList();
+      if (voiceState.parsedItems.every(i => i.status === 'ok')) {
+        document.getElementById('voiceStatus').textContent = 'Semua siap. Klik "Proses Semua".';
+      }
+    }
 
     function eksekusiSemuaVoice() {
       const items = voiceState.parsedItems;
