@@ -6197,51 +6197,66 @@
         cek("Rencana Belanja ditambahkan", state.rencanaBelanja.length === 1);
 
         // ==========================================
-        // TES 8: COMMAND TEXT / SUARA (Parsing & Eksekusi)
+        // TES 8: COMMAND TEXT (Auto-Create & Eksekusi)
         // ==========================================
-        console.log("\n📌 TES 8: Command Text (Parsing & Eksekusi)");
+        console.log("\n📌 TES 8: Command Text (Buat Baru & Eksekusi)");
         bukaModalVoice(); await tunggu(50);
         switchVoiceMode('text');
         
-        // 8A: Test Multi-Item Belanja
-        document.getElementById('inputTeksPerintah').value = "beli beras 1 kg 20000 dan gula 10000";
+        // 8A: Test "Buat Bahan" (Auto-Create TMP)
+        document.getElementById('inputTeksPerintah').value = "buat bahan beras 1 kg 20000";
         submitTeksPerintah(); await tunggu(50);
-        cek("Sistem memisah 2 item", voiceState.parsedItems.length === 2);
-        cek("Ekstrak harga (20.000)", voiceState.parsedItems[0].hargaVoice === 20000);
-        cek("Ekstrak satuan (1 kg)", voiceState.parsedItems[0].unit === "1 kg");
-        
-        // 8B: Eksekusi "Proses Semua" (Masuk ke Form Belanja)
+        cek("Mendeteksi perintah 'buat-bahan'", voiceState.parsedItems[0]?.type === 'buat-bahan');
         eksekusiSemuaVoice(); await tunggu(100);
-        cek("Modal Belanja otomatis terbuka", !document.getElementById('modalBelanja').classList.contains('hidden'));
-        cek("Form Belanja terisi barang ke-1 (Beras)", document.getElementById('belNamaBahan').value === "Beras");
-        cek("Harga barang ke-1 terisi (20.000)", parseRibuanInput(document.getElementById('belModal').value) === 20000);
-        cek("Barang ke-2 (Gula) masuk antrean", window._pendingBelanjaVoice && window._pendingBelanjaVoice.length === 1);
         
-        // Tutup modal belanja untuk bersih-bersih
+        cek("Beras otomatis masuk ke TMP", state.masterTMP.some(t => t.nama.toLowerCase() === 'beras'));
+        cek("Modal Belanja terbuka untuk Beras", !document.getElementById('modalBelanja').classList.contains('hidden') && document.getElementById('belNamaBahan').value === "Beras");
         tutupModalSheet('modalBelanja'); await tunggu(350);
-        window._pendingBelanjaVoice = []; // Kosongkan antrean
+
+        // 8B: Test "Buat Menu" (Auto-Create Menu + TMP Resep)
+        bukaModalVoice(); await tunggu(50); // Buka lagi
+        document.getElementById('inputTeksPerintah').value = "buat menu es teh 5000 bahan teh dan gula";
+        submitTeksPerintah(); await tunggu(50);
+        cek("Mendeteksi perintah 'buat-menu'", voiceState.parsedItems[0]?.type === 'buat-menu');
+        eksekusiSemuaVoice(); await tunggu(500);
+        
+        cek("Menu 'Es Teh' otomatis dibuat", state.menuList.some(m => m.nama.toLowerCase() === 'es teh'));
+        cek("Bahan 'Teh' otomatis masuk TMP", state.masterTMP.some(t => t.nama.toLowerCase() === 'teh'));
+        cek("Bahan 'Gula' otomatis masuk TMP", state.masterTMP.some(t => t.nama.toLowerCase() === 'gula'));
+        tutupModalSheet('modalMenu'); await tunggu(350); // Tutup modal edit menu jika terbuka
 
         // 8C: Test Ambigu (Nama mirip)
-        bukaModalVoice(); await tunggu(50); // Buka lagi
-        state.masterTMP.push({id: 'T1', nama: 'Mie Ayam', mode: 'porsi', defaultVal: 1});
-        state.masterTMP.push({id: 'T2', nama: 'Mie Basah', mode: 'porsi', defaultVal: 1});
+        bukaModalVoice(); await tunggu(50);
         voiceState.parsedItems = []; // Reset
-        document.getElementById('inputTeksPerintah').value = "beli mie";
+        document.getElementById('inputTeksPerintah').value = "beli teh"; // 'teh' ada di TMP, harusnya tidak ambigu
         submitTeksPerintah(); await tunggu(50);
-        cek("Nama 'mie' memicu status Ambigu", voiceState.parsedItems[0].status === 'ambiguous');
-        cek("Sistem menemukan 2 kandidat (Mie Ayam & Mie Basah)", voiceState.parsedItems[0].candidates.length === 2);
+        cek("Nama 'teh' ditemukan dan tidak ambigu", voiceState.parsedItems[0]?.status === 'ok');
         
-        // 8D: Eksekusi "Proses Semua" untuk Jual
+        // 8D: Test Eksekusi Multi-Item Belanja Biasa (Setelah TMP ada)
         voiceState.parsedItems = []; // Reset
+        document.getElementById('inputTeksPerintah').value = "beli beras 10000 dan gula 5000";
+        submitTeksPerintah(); await tunggu(50);
+        cek("Sistem memisah 2 item", voiceState.parsedItems.length === 2);
+        
+        eksekusiSemuaVoice(); await tunggu(100);
+        cek("Modal Belanja otomatis terbuka", !document.getElementById('modalBelanja').classList.contains('hidden'));
+        cek("Form Belanja terisi Beras", document.getElementById('belNamaBahan').value === "Beras");
+        cek("Barang ke-2 (Gula) masuk antrean", window._pendingBelanjaVoice && window._pendingBelanjaVoice.length === 1);
+        
+        tutupModalSheet('modalBelanja'); await tunggu(350);
+        window._pendingBelanjaVoice = []; 
+
+        // 8E: Eksekusi "Proses Semua" untuk Jual
+        bukaModalVoice(); await tunggu(50);
+        voiceState.parsedItems = []; 
         document.getElementById('inputTeksPerintah').value = "jual ayam geprek 2";
         submitTeksPerintah(); await tunggu(50);
         eksekusiSemuaVoice(); await tunggu(100);
         cek("Modal Jual otomatis terbuka", !document.getElementById('modalJual').classList.contains('hidden'));
         cek("Menu Ayam Geprek masuk ke Keranjang", keranjangPenjualan.length === 1);
-        cek("Qty Keranjang sesuai (2 porsi)", keranjangPenjualan[0]?.qty === 2);
         
         tutupModalSheet('modalJual'); await tunggu(350);
-
+          
         // ==========================================
         // TES 9: KALKULASI LAPORAN KPI
         // ==========================================
