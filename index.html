@@ -1940,7 +1940,7 @@
       );
     }
 
-    async function jalankanSyncOtomatis(silent = true) {
+    async function jalankanSyncOtomatis(silent = true, isForceOverwrite = false) {
       updateStatusSyncUI();
       if (!syncConfig.webAppUrl) {
         if (!silent) showToast('Atur Token dulu di tombol "Sync Sekarang".', 'error');
@@ -1964,7 +1964,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           // MENGIRIM TOKEN & DAFTAR ID YANG DIHAPUS
-          body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue })
+          body: JSON.stringify({ token: syncConfig.apiToken, state, deletedIds: sendingDeleted, queue: syncQueue, isForceOverwrite: isForceOverwrite })
         });
         
         const hasil = await resp.json().catch(() => ({}));
