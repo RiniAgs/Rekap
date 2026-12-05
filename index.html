@@ -683,16 +683,30 @@
     <div id="modalVoice" class="modal-sheet hidden">
       <div class="modal-sheet-content text-center w-full max-w-md">
         <div class="flex justify-between items-center mb-3">
-          <h2 class="text-sm font-extrabold text-slate-900">🎙️ Perintah Suara (Multi-Item)</h2>
+          <h2 class="text-sm font-extrabold text-slate-900">Input Perintah (Multi-Item)</h2>
           <button type="button" onclick="tutupModalVoice()" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
 
-        <div class="py-2">
+        <!-- Tab Mode -->
+        <div class="flex bg-slate-100 p-1 rounded-xl mb-4">
+          <button id="tabModeVoice" type="button" onclick="switchVoiceMode('voice')" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm transition">🎤 Suara</button>
+          <button id="tabModeText" type="button" onclick="switchVoiceMode('text')" class="flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition">⌨️ Ketik</button>
+        </div>
+
+        <!-- Area Suara -->
+        <div id="areaVoice" class="py-2">
           <button id="btnMicVoice" type="button" onclick="toggleMendengar()" class="w-24 h-24 mx-auto rounded-full bg-amber-600 hover:bg-amber-700 text-white text-5xl flex items-center justify-center shadow-lg transition active:scale-95">
             🎤
           </button>
           <div id="voiceLiveText" class="text-sm font-bold text-slate-800 min-h-[2rem] my-2 leading-relaxed px-2"></div>
           <div id="voiceStatus" class="text-xs text-emerald-600 font-semibold italic">Ketuk mikrofon untuk mulai bicara.</div>
+        </div>
+
+        <!-- Area Ketik -->
+        <div id="areaText" class="py-2 hidden text-left">
+          <label class="block text-xs font-bold text-slate-600 mb-1">Ketik Perintah</label>
+          <textarea id="inputTeksPerintah" rows="2" placeholder="Contoh: beli ayam 1 kg 10000 dan bumbu 5000" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-blue-500 outline-none mb-2 resize-none"></textarea>
+          <button type="button" onclick="submitTeksPerintah()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-sm">➕ Tambah ke Daftar</button>
         </div>
 
         <div id="voiceTranscriptBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-left mb-3">
@@ -708,11 +722,10 @@
         </div>
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-left mb-3 max-h-60 overflow-y-auto">
-          <h3 class="text-[11px] font-extrabold text-slate-800 mb-2 border-b border-slate-200 pb-1">💡 Kamus Perintah Suara</h3>
-          
+          <h3 class="text-[11px] font-extrabold text-slate-800 mb-2 border-b border-slate-200 pb-1">💡 Kamus Perintah</h3>
           <div class="text-[10px] text-slate-600 space-y-2 leading-relaxed">
             <div>
-              <strong class="text-slate-800">Aksi yang didukung:</strong>
+              <strong class="text-slate-800">Aksi Utama:</strong>
               <ul class="list-disc pl-4 mt-1 space-y-0.5">
                 <li><strong>Belanja:</strong> "Beli", "Tambah", "Catat"</li>
                 <li><strong>Rencana:</strong> "Rencana", "Wishlist"</li>
@@ -721,25 +734,19 @@
                 <li><strong>Makan:</strong> "Makan", "Pakai"</li>
               </ul>
             </div>
-
             <div class="bg-amber-50 p-2 rounded-lg border border-amber-200">
-              <strong class="text-amber-800 block mb-1">Khusus Belanja & Rencana:</strong>
-              Porsi <strong>otomatis</strong> diambil dari pengaturan TMP. Anda tidak perlu menyebutkan porsi. Anda bisa menambahkan <strong>Satuan/Kemasan</strong> jika ingin (opsional), misal: "1 kg", "setengah kilo", "2 pack", "1 botol".
+              <strong class="text-amber-800 block mb-1">Belanja & Rencana:</strong>
+              Porsi <strong>otomatis</strong> dari TMP. Anda hanya bisa menambahkan <strong>Satuan</strong> (opsional) dan <strong>Harga</strong>.
+              <br><span class="italic">"Beli ayam setengah kilo 50000"</span>
             </div>
-
             <div>
-              <strong class="text-slate-800">Khusus Jual & Basi/Makan:</strong> <br>
+              <strong class="text-slate-800">Jual & Basi/Makan:</strong> <br>
               Sebutkan porsi jika perlu (misal: "Jual bakso 2 porsi dan mie ayam").
             </div>
-
             <div>
               <strong class="text-slate-800">Multi-Item:</strong> <br>
               Gunakan kata "dan". <br>
-              <span class="italic text-slate-500">"Beli ayam setengah kilo dan bumbu dan minyak"</span>
-            </div>
-
-            <div class="text-rose-600 font-semibold mt-2">
-              * Jika nama ambigu (ada beberapa yang mirip), klik tombol pilihan yang muncul.
+              <span class="italic text-slate-500">"Beli ayam dan bumbu dan minyak"</span>
             </div>
           </div>
         </div>
@@ -5122,22 +5129,31 @@
 
     function konfirmasiKosongkanSemua() {
       bukaModalKonfirmasi(
-        'Kosongkan Data Lokal (HP Ini)',
-        'Data di HP ini akan dikosongkan. Data di Spreadsheet TIDAK dihapus (aman dari salah klik).\n\nSetelah reset, tarik otomatis dari server akan DIMATIKAN selama 24 jam agar tidak muncul kembali sendiri. Untuk menarik data lagi, gunakan tombol "Bersihkan Antrean & Paksa Tarik Data" di halaman Pengaturan.',
+        'Kosongkan Data Lokal & Tarik Ulang',
+        'Data lokal di HP ini akan dikosongkan dan digantikan dengan data terbaru dari Spreadsheet. Data asli di Spreadsheet TIDAK akan terhapus. Lanjutkan?',
         function() {
           state = getStateKosong();
-          localResetAt = Date.now();
-          try { localStorage.setItem('REKAP_KULINER_LOCAL_RESET_AT', String(localResetAt)); } catch (e) {}
           simpanState();
+          
+          // Bersihkan antrean agar data lokal yang belum tersinkron tidak nyangkut
           syncQueue = [];
           try { localStorage.setItem(SYNC_QUEUE_KEY, '[]'); } catch (e) {}
-          // PENTING: hapus juga antrean hapus supaya Sheet tidak ikut terhapus
           pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
           try { localStorage.setItem(DELETED_IDS_KEY, '{}'); } catch (e) {}
+          
+          // Pastikan localResetAt dimatikan agar bisa langsung tarik data
+          localResetAt = 0;
+          try { localStorage.removeItem('REKAP_KULINER_LOCAL_RESET_AT'); } catch (e) {}
+
           updateStatusSyncUI();
           renderSemua();
-          showToast('Data lokal dikosongkan. Auto-tarik dimatikan 24 jam.');
+          showToast('Data lokal dikosongkan. Menarik data terbaru dari Sheet...');
+          
+          // LANGSUNG TARIK DATA DARI SPREADSHEET
+          tarikDataDariSheet(false);
         }
+      );
+    }
 
     // =========================================================
     // PWA & INIT
@@ -5294,6 +5310,7 @@
     // FITUR VOICE COMMAND (MULTI-ITEM + DISAMBIGUASI)
     // =========================================================
     let voiceRecognition = null;
+    let currentInputMode = 'voice';
     let voiceState = {
       listening: false,
       silenceTimer: null,
@@ -5304,11 +5321,8 @@
     const SILENCE_TIMEOUT_MS = 4500;
 
     function bukaModalVoice() {
-      if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-        showToast('Browser Anda tidak mendukung fitur suara. Gunakan Chrome.', 'error');
-        return;
-      }
       bukaModalSheet('modalVoice');
+      switchVoiceMode('voice');
       resetVoiceParsed();
     }
 
@@ -5316,6 +5330,34 @@
       voiceState.userStopped = true;
       hentikanMendengar();
       tutupModalSheet('modalVoice');
+    }
+
+    function switchVoiceMode(mode) {
+      currentInputMode = mode;
+      const isVoice = mode === 'voice';
+      document.getElementById('areaVoice').classList.toggle('hidden', !isVoice);
+      document.getElementById('areaText').classList.toggle('hidden', isVoice);
+      
+      const tabVoice = document.getElementById('tabModeVoice');
+      const tabText = document.getElementById('tabModeText');
+      
+      if (isVoice) {
+        tabVoice.className = 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm transition';
+        tabText.className = 'flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition';
+      } else {
+        tabText.className = 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm transition';
+        tabVoice.className = 'flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition';
+        hentikanMendengar();
+      }
+    }
+
+    function submitTeksPerintah() {
+      const input = document.getElementById('inputTeksPerintah');
+      const teks = input.value.trim();
+      if (!teks) return;
+      prosesTeksKeDaftar(teks);
+      input.value = '';
+      document.getElementById('voiceStatus').textContent = 'Teks berhasil diproses ke daftar.';
     }
 
     function updateMicButton() {
@@ -5337,8 +5379,7 @@
 
     function mulaiMendengar() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) { showToast('Browser tidak mendukung.', 'error'); return; }
-
+      if (!SpeechRecognition) { showToast('Browser tidak mendukung fitur suara.', 'error'); return; }
       if (voiceRecognition) { try { voiceRecognition.abort(); } catch (e) {} }
 
       voiceRecognition = new SpeechRecognition();
@@ -5382,56 +5423,17 @@
         updateMicButton();
         if (voiceState.userStopped) return;
         if (voiceState.finalTranscript.trim()) {
-          // Ambil teks baru yang belum di-parse
           const parsedTexts = voiceState.parsedItems.map(i => i.raw);
           let newText = voiceState.finalTranscript.trim();
-          
-          // Jika ada teks lama, buang teks lama dari newText (Append Mode)
           if (parsedTexts.length > 0) {
              const joined = parsedTexts.join(' dan ');
              newText = newText.replace(joined, '').replace(/^dan\s+/i, '').trim();
           }
-          
           if (newText) {
-            // Parse teks baru saja
-            const tipe = tentukanTipePerintah(newText);
-            if (tipe) {
-               const segs = newText.replace(/\bterus\b/g, ' dan ').replace(/\bsama\b/g, ' dan ').replace(/,/g, ' dan ').split(/\s+dan\s+/).map(s=>s.trim()).filter(s=>s);
-               segs.forEach(seg => {
-                 const parsed = parseSatuItem(seg, tipe);
-                 if (parsed) {
-                    // Jika ini melengkapi item terakhir yang belum ok, update item tersebut
-                    if (parsed.status === 'ambiguous' && voiceState.parsedItems.length > 0) {
-                       const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
-                       if (lastItem.status === 'ambiguous' || lastItem.status === 'not-found') {
-                          voiceState.parsedItems[voiceState.parsedItems.length - 1] = parsed;
-                          return;
-                       }
-                    }
-                    voiceState.parsedItems.push(parsed);
-                 }
-               });
-            }
+            prosesTeksKeDaftar(newText); // Menggunakan parser terpusat
+          } else {
+             document.getElementById('voiceStatus').textContent = 'Berhasil ditambahkan. Klik "Proses Semua" atau rekam lagi.';
           }
-          // Jika teks baru gagal di-parse tapi ada teks lama, anggap teks baru sebagai update ke item terakhir
-          else if (voiceState.parsedItems.length > 0) {
-              const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
-              // Ekstrak angka/satuan/harga dari newText
-              const updated = parseSatuItem(lastItem.nama + ' ' + newText, lastItem.type);
-              if (updated) {
-                 updated.raw = lastItem.raw + ' ' + newText;
-                 updated.candidates = lastItem.candidates;
-                 updated.selected = lastItem.selected;
-                 updated.status = lastItem.status;
-                 voiceState.parsedItems[voiceState.parsedItems.length - 1] = updated;
-              }
-          }
-          
-          renderVoiceParsedList();
-          if (voiceState.parsedItems.length > 0) {
-             document.getElementById('voiceActions').classList.remove('hidden');
-          }
-          document.getElementById('voiceStatus').textContent = 'Berhasil ditambahkan. Klik "Proses Semua" atau rekam lagi.';
         } else {
           document.getElementById('voiceStatus').textContent = 'Belum ada suara. Ketuk mikrofon lagi.';
         }
@@ -5462,6 +5464,8 @@
     function resetVoiceParsed() {
       voiceState.finalTranscript = '';
       voiceState.parsedItems = [];
+      const inputTeks = document.getElementById('inputTeksPerintah');
+      if (inputTeks) inputTeks.value = '';
       const list = document.getElementById('voiceParsedList');
       if (list) list.innerHTML = '';
       const tb = document.getElementById('voiceTranscriptBox');
@@ -5485,6 +5489,8 @@
 
     function tentukanTipePerintah(text) {
       const t = text.toLowerCase();
+      if (/buat bahan|bikin bahan|tambah bahan baru|bahan baru/i.test(t)) return 'buat-bahan';
+      if (/buat menu|bikin menu|tambah menu baru|menu baru/i.test(t)) return 'buat-menu';
       if (/rencana|wishlist|beli nanti/i.test(t)) return 'rencana';
       if (/beli|tambah|beliin|tambahin|catat|stok/i.test(t)) return 'belanja';
       if (/jual|jualin|laku|terjual/i.test(t)) return 'jual';
@@ -5495,78 +5501,53 @@
 
     function ekstrakHarga(teks) {
       const units = "kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan|pack|pak|pax|pek|peck|bag|bungkus|bks|pcs|box|dus|sachet|botol|kaleng|karung";
-      
-      // 1. Format Ribuan (Menangkap "Rp 10.000", "10.000", "Rp10.000" tanpa spasi)
-      // Menggunakan negative lookahead agar "1.000 gram" tidak dianggap harga
       const regexFormatRibuan = new RegExp(`(?:rp\\.?\\s*)?(\\d{1,3}(?:[.,]\\d{3})+)(?!\\s*(?:${units}))`, 'i');
       let match = teks.match(regexFormatRibuan);
-      if (match) {
-        const num = parseFloat(match[1].replace(/[.,]/g, ''));
-        return { nominal: num, sisaTeks: teks.replace(match[0], ' ').trim() };
-      }
+      if (match) return { nominal: parseFloat(match[1].replace(/[.,]/g, '')), sisaTeks: teks.replace(match[0], ' ').trim() };
 
-      // 2. Format Kata (Menangkap "50 ribu", "1.5 juta", "Rp50rb")
       const regexHargaKata = /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt)/i;
       match = teks.match(regexHargaKata);
       if (match) {
         let num = parseFloat(match[1].replace(',', '.'));
         const satuan = match[2].toLowerCase();
-        if (satuan === 'juta' || satuan === 'jt') num *= 1000000;
-        else num *= 1000;
+        if (satuan === 'juta' || satuan === 'jt') num *= 1000000; else num *= 1000;
         return { nominal: num, sisaTeks: teks.replace(match[0], ' ').trim() };
       }
 
-      // 3. Format Angka Besar Mentah (Menangkap "Rp10000", "10500" tanpa titik)
       const regexAngkaBesar = new RegExp(`(?:rp\\.?\\s*)?(\\d{4,})(?!\\s*(?:${units}))`, 'i');
       match = teks.match(regexAngkaBesar);
-      if (match) {
-        return { nominal: parseFloat(match[1]), sisaTeks: teks.replace(match[0], ' ').trim() };
-      }
+      if (match) return { nominal: parseFloat(match[1]), sisaTeks: teks.replace(match[0], ' ').trim() };
 
       return { nominal: null, sisaTeks: teks };
     }
 
     function parseSatuItem(seg, tipe) {
       let t = normalisasiAngka(seg.toLowerCase());
-      
-      // 1. Ekstrak Harga (Khusus Belanja/Rencana)
       let hargaVoice = null;
-      if (tipe === 'belanja' || tipe === 'rencana') {
+      
+      if (tipe === 'belanja' || tipe === 'rencana' || tipe === 'buat-menu') {
           const hargaExtract = ekstrakHarga(t);
-          if (hargaExtract.nominal) {
-              hargaVoice = hargaExtract.nominal;
-              t = hargaExtract.sisaTeks;
-          }
+          if (hargaExtract.nominal) { hargaVoice = hargaExtract.nominal; t = hargaExtract.sisaTeks; }
       }
 
-      // 2. Bersihkan kata kerja
-      t = t.replace(/beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist|nanti|besok/g, ' ');
+      t = t.replace(/buat|bikin|baru|beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist|nanti|besok/g, ' ');
       t = t.replace(/\b(dan|sama|terus)\b/g, ' ');
 
-      // 3. Ekstrak Satuan/Kemasan (Dengan toleransi STT Bahasa Indonesia)
       let unit = '';
-      // Regex mencakup: pack, kilo, gram, liter, pcs, dus, box, bungkus, dll.
       const unitRegex = /(\d+(?:[.,]\d+)?)\s*(kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan|pack|pak|pax|pek|peck|bag|bungkus|bks|pcs|box|dus|sachet|botol|kaleng|karung)/i;
       const unitMatch = t.match(unitRegex);
       if (unitMatch) {
         let satuanTeks = unitMatch[0].trim();
-        // Hanya normalisasi "pack" (serapan Inggris yang sering salah dengar).
-        // "bungkus" dan "bks" dibiarkan apa adanya.
         satuanTeks = satuanTeks.replace(/\b(pak|pax|pek|peck|bag)\b/gi, 'pack');
         unit = satuanTeks;
         t = t.replace(unitMatch[0], ' ');
       }
 
-      // 4. Ekstrak Angka Porsi (HANYA untuk Jual, Basi, Makan)
       let qtyVoice = null;
       if (tipe === 'jual' || tipe === 'keluar-basi' || tipe === 'keluar-sendiri') {
          const angkaMatch = t.match(/(\d+(?:[.,]\d+)?)/);
-         if (angkaMatch) {
-             qtyVoice = parseFloat(angkaMatch[1].replace(',', '.'));
-             t = t.replace(angkaMatch[0], ' ');
-         }
+         if (angkaMatch) { qtyVoice = parseFloat(angkaMatch[1].replace(',', '.')); t = t.replace(angkaMatch[0], ' '); }
       } else {
-         // Untuk belanja/rencana, buang sisa angka kecil
          t = t.replace(/(\d+(?:[.,]\d+)?)/g, ' ');
       }
 
@@ -5574,97 +5555,129 @@
       if (!nama) return null;
 
       let kandidat = [];
-      const listSource = 
-        tipe === 'belanja' || tipe === 'rencana' ? state.masterTMP : 
-        tipe === 'jual' ? state.menuList : 
-        state.bahanStok;
-
-      // 5. Pencocokan Cerdas (Ambigu)
+      const listSource = tipe === 'belanja' || tipe === 'rencana' ? state.masterTMP : tipe === 'jual' ? state.menuList : state.bahanStok;
       kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
       
-      if (kandidat.length === 0) {
-          kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
-      }
+      if (kandidat.length === 0) kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
       
       if (kandidat.length === 0) {
         const tokens = nama.split(/\s+/).filter(k => k.length > 2);
         if (tokens.length > 0) {
           const temp = [];
-          listSource.forEach(x => {
-            if (tokens.some(tk => x.nama.toLowerCase().includes(tk))) {
-              temp.push(x);
-            }
-          });
+          listSource.forEach(x => { if (tokens.some(tk => x.nama.toLowerCase().includes(tk))) temp.push(x); });
           if (temp.length > 0) kandidat = temp;
         }
       }
 
       let status = 'not-found';
       let selected = null;
-      if (kandidat.length === 1) {
-        selected = kandidat[0];
+      const namaRapi = nama.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+      if (tipe === 'buat-bahan') {
+        selected = { id: 'TMP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5), nama: namaRapi, kemasan: unit || '', mode: 'porsi', defaultVal: 1, updatedAt: new Date().toISOString() };
         status = 'ok';
-      } else if (kandidat.length > 1) {
-        status = 'ambiguous';
+      } else if (tipe === 'buat-menu') {
+        let namaMenuSaja = namaRapi;
+        let arrayResep = [];
+        const matchBahan = seg.match(/(?:dengan\s+)?bahan\s+(.+)/i);
+        if (matchBahan) {
+           namaMenuSaja = seg.split(/(?:dengan\s+)?bahan/i)[0].replace(/buat|bikin|baru|menu|rp|rp\./gi, '').replace(/(\d+(?:[.,]\d+)?)/g, '').replace(/\s+/g, ' ').trim();
+           namaMenuSaja = namaMenuSaja.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+           const teksBahan = matchBahan[1];
+           const listBahan = teksBahan.split(/\s+dan\s+|\s*,\s*/i).map(s => s.trim());
+           
+           listBahan.forEach(b => {
+             if (!b) return;
+             const cariBahan = b.toLowerCase();
+             const namaBahanRapi = b.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+             let found = state.bahanStok.find(x => x.nama.toLowerCase() === cariBahan) || state.masterTMP.find(x => x.nama.toLowerCase() === cariBahan);
+             if (!found) found = state.bahanStok.find(x => x.nama.toLowerCase().includes(cariBahan)) || state.masterTMP.find(x => x.nama.toLowerCase().includes(cariBahan));
+             if (!found) found = state.bahanStok.find(x => cariBahan.includes(x.nama.toLowerCase())) || state.masterTMP.find(x => cariBahan.includes(x.nama.toLowerCase()));
+
+             if (found) {
+               if (!arrayResep.find(r => r.bahanNama.toLowerCase() === found.nama.toLowerCase())) arrayResep.push({ bahanId: found.id, bahanNama: found.nama, takaran: 1 });
+             } else {
+               const newTmpId = 'TMP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+               // Note: state.masterTMP.push() sengaja TIDAK di sini agar tidak ada side-effect saat ngetik
+               arrayResep.push({ bahanId: newTmpId, bahanNama: namaBahanRapi, takaran: 1 });
+             }
+           });
+        }
+        selected = { id: 'MN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5), nama: namaMenuSaja, harga: hargaVoice || 0, resep: arrayResep, updatedAt: new Date().toISOString() };
+        status = 'ok';
+      } else {
+        if (kandidat.length === 1) { selected = kandidat[0]; status = 'ok'; } 
+        else if (kandidat.length > 1) { status = 'ambiguous'; }
       }
 
-      return {
-        type: tipe, raw: seg, nama: nama,
-        qtyVoice: qtyVoice,
-        unit: unit,
-        hargaVoice: hargaVoice, // <-- Data Harga Baru
-        candidates: kandidat, selected: selected, status: status,
-      };
+      return { type: tipe, raw: seg, nama: nama, qtyVoice, unit, hargaVoice, kategori: selected?.kategori || 'Bahan Baku Utama', candidates: kandidat, selected, status };
     }
 
-    function prosesSemuaPerintah() {
-      const text = voiceState.finalTranscript.toLowerCase().trim();
+    function prosesTeksKeDaftar(teksMentah) {
+      const text = teksMentah.toLowerCase().trim();
       if (!text) return;
-      document.getElementById('voiceStatus').textContent = 'Memproses...';
+      let tipe = tentukanTipePerintah(text);
 
-      const tipe = tentukanTipePerintah(text);
+      if (!tipe && voiceState.parsedItems.length > 0) {
+         const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
+         tipe = lastItem.type;
+         const updated = parseSatuItem(lastItem.raw + ' ' + text, tipe);
+         if (updated) {
+            updated.raw = lastItem.raw + ' ' + text;
+            updated.candidates = lastItem.candidates;
+            updated.selected = lastItem.selected;
+            updated.status = lastItem.status;
+            voiceState.parsedItems[voiceState.parsedItems.length - 1] = updated;
+            renderVoiceParsedList();
+            document.getElementById('voiceStatus').textContent = 'Item terakhir berhasil dilengkapi.';
+            return;
+         }
+      }
+
       if (!tipe) {
         document.getElementById('voiceStatus').textContent = 'Perintah tidak dikenali.';
         return;
       }
 
-      const segs = text
-        .replace(/\bterus\b/g, ' dan ')
-        .replace(/\bsama\b/g, ' dan ')
-        .replace(/,/g, ' dan ')
-        .split(/\s+dan\s+/)
-        .map(s => s.trim())
-        .filter(s => s);
+      let segs = [];
+      if (tipe === 'buat-menu') segs = [text];
+      else segs = text.replace(/\bterus\b/g, ' dan ').replace(/\bsama\b/g, ' dan ').replace(/,/g, ' dan ').split(/\s+dan\s+/).map(s => s.trim()).filter(s => s);
 
-      const items = [];
+      let adaItemBaru = false;
       segs.forEach(seg => {
         const parsed = parseSatuItem(seg, tipe);
-        if (parsed) items.push(parsed);
+        if (parsed) {
+          if (parsed.status === 'ambiguous' && voiceState.parsedItems.length > 0) {
+             const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
+             if (lastItem.status === 'ambiguous' || lastItem.status === 'not-found') {
+                voiceState.parsedItems[voiceState.parsedItems.length - 1] = parsed;
+                adaItemBaru = true;
+                return;
+             }
+          }
+          voiceState.parsedItems.push(parsed);
+          adaItemBaru = true;
+        }
       });
 
-      if (items.length === 0) {
-        document.getElementById('voiceStatus').textContent = 'Tidak ada item yang jelas.';
-        return;
+      if (adaItemBaru) {
+        renderVoiceParsedList();
+        document.getElementById('voiceActions').classList.remove('hidden');
+        document.getElementById('voiceStatus').textContent = voiceState.parsedItems.some(i => i.status === 'ambiguous')
+          ? 'Ada nama ambigu. Klik salah satu tombol di bawah.'
+          : (voiceState.parsedItems.some(i => i.status === 'not-found') ? 'Beberapa item tidak ditemukan.' : 'Semua siap. Klik "Proses Semua".');
+      } else {
+        document.getElementById('voiceStatus').textContent = 'Tidak ada item baru yang bisa diproses.';
       }
-
-      voiceState.parsedItems = items;
-      renderVoiceParsedList();
-      document.getElementById('voiceActions').classList.remove('hidden');
-      document.getElementById('voiceStatus').textContent = items.some(i => i.status === 'ambiguous')
-        ? 'Ada nama ambigu. Klik salah satu tombol.'
-        : (items.some(i => i.status === 'not-found')
-          ? 'Beberapa item tidak ditemukan. Cek dan coba lagi.'
-          : 'Semua siap. Klik "Proses Semua".');
     }
 
     function renderVoiceParsedList() {
       const container = document.getElementById('voiceParsedList');
       if (!container) return;
-      const label = { 'belanja': '🛒 Beli', 'rencana': '📝 Rencana', 'jual': '🧾 Jual', 'keluar-basi': '🥀 Basi', 'keluar-sendiri': '🍽️ Makan' };
+      const label = { 'belanja': '🛒 Beli', 'rencana': '📝 Rencana', 'jual': '🧾 Jual', 'keluar-basi': '🥀 Basi', 'keluar-sendiri': '🍽️ Makan', 'buat-bahan': '📦 Buat Bahan', 'buat-menu': '🍲 Buat Menu' };
 
       container.innerHTML = voiceState.parsedItems.map((item, idx) => {
         let html = '';
-        
         if (item.status === 'ok') {
           let detailText = '';
           if (item.type === 'belanja' || item.type === 'rencana') {
@@ -5672,6 +5685,11 @@
              detailText = `Porsi: ${porsiAuto} (TMP)`;
              if (item.unit) detailText += ` | Satuan: ${item.unit}`;
              if (item.hargaVoice) detailText += ` | Rp ${item.hargaVoice.toLocaleString('id-ID')}`;
+          } else if (item.type === 'buat-menu') {
+             detailText = `Harga: Rp ${(item.selected.harga || 0).toLocaleString('id-ID')}`;
+             if (item.selected.resep && item.selected.resep.length > 0) detailText += ` | Resep: ${item.selected.resep.map(r => r.bahanNama).join(', ')}`;
+          } else if (item.type === 'buat-bahan') {
+             detailText = `Satuan: ${item.unit || '-'} | Harga: Rp ${(item.hargaVoice || 0).toLocaleString('id-ID')}`;
           } else {
              detailText = `${item.qtyVoice || 1} porsi`;
           }
@@ -5680,14 +5698,13 @@
           html = `
             <div class="text-[10px] text-amber-700 font-bold mt-1 mb-1">⚠️ ${item.candidates.length} pilihan untuk "${esc(item.nama)}". Klik:</div>
             <div class="flex flex-wrap gap-1">
-              ${item.candidates.map((c, ci) => `
-                <button type="button" onclick="pilihKandidatVoice(${idx}, ${ci})" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold">
-                  ${esc(c.nama)}${c.kemasan ? ' (' + esc(c.kemasan) + ')' : ''}
-                </button>
-              `).join('')}
+              ${item.candidates.map((c, ci) => `<button type="button" onclick="pilihKandidatVoice(${idx}, ${ci})" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold">${esc(c.nama)}${c.kemasan ? ' (' + esc(c.kemasan) + ')' : ''}</button>`).join('')}
             </div>`;
         } else {
-          html = `<div class="text-[10px] text-rose-700 font-bold mt-1">✗ "${esc(item.nama)}" tidak ditemukan</div>`;
+          let btnBuat = '';
+          if (item.type === 'belanja' || item.type === 'rencana') btnBuat = `<button type="button" onclick="buatItemBaruVoice(${idx})" class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold w-full transition shadow-sm">➕ Buat Bahan TMP Baru: "${esc(item.nama)}"</button>`;
+          else if (item.type === 'jual') btnBuat = `<button type="button" onclick="buatItemBaruVoice(${idx})" class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold w-full transition shadow-sm">➕ Buat Menu Baru: "${esc(item.nama)}"</button>`;
+          html = `<div class="text-[10px] text-rose-700 font-bold mt-1">✗ "${esc(item.nama)}" tidak ditemukan</div>${btnBuat}`;
         }
         return `
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-left relative">
@@ -5705,18 +5722,10 @@
       voiceState.parsedItems.splice(idx, 1);
       if (voiceState.parsedItems.length === 0) {
         resetVoiceParsed();
-        document.getElementById('voiceStatus').textContent = 'Semua item dihapus. Ketuk mic untuk mulai lagi.';
       } else {
-        // Bangun ulang transcript dari sisa item agar memori sinkron
         voiceState.finalTranscript = voiceState.parsedItems.map(i => i.raw).join(' dan ');
         document.getElementById('voiceTranscriptFinal').textContent = voiceState.finalTranscript;
-        
         renderVoiceParsedList();
-        if (voiceState.parsedItems.every(i => i.status === 'ok')) {
-          document.getElementById('voiceStatus').textContent = 'Item dihapus. Anda bisa lanjut bicara (misal: "1 kg").';
-        } else {
-          document.getElementById('voiceStatus').textContent = 'Cek kembali item Anda.';
-        }
       }
     }
 
@@ -5726,72 +5735,116 @@
       item.selected = item.candidates[candIdx];
       item.status = 'ok';
       renderVoiceParsedList();
-      if (voiceState.parsedItems.every(i => i.status === 'ok')) {
-        document.getElementById('voiceStatus').textContent = 'Semua siap. Klik "Proses Semua".';
+    }
+
+    function buatItemBaruVoice(itemIdx) {
+      const item = voiceState.parsedItems[itemIdx];
+      if (!item) return;
+      const namaRapi = item.nama.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+      if (item.type === 'belanja' || item.type === 'rencana') {
+        const newTmp = { id: 'TMP-' + Date.now(), nama: namaRapi, kemasan: item.unit || '', mode: 'porsi', defaultVal: 1, updatedAt: new Date().toISOString() };
+        state.masterTMP.push(newTmp);
+        simpanState();
+        simpanAntreanSync('masterTMP', { nama: newTmp.nama });
+        item.selected = newTmp;
+        item.status = 'ok';
+        item.nama = namaRapi;
+        renderVoiceParsedList();
+        showToast(`Bahan "${newTmp.nama}" ditambahkan ke TMP.`);
+      } else if (item.type === 'jual') {
+        const newMenu = { id: 'MN-' + Date.now(), nama: namaRapi, harga: item.hargaVoice || 0, resep: [], updatedAt: new Date().toISOString() };
+        state.menuList.push(newMenu);
+        simpanState();
+        simpanAntreanSync('menu', { nama: newMenu.nama });
+        showToast(`Menu "${newMenu.nama}" dibuat! Mengalihkan ke pengaturan resep...`);
+        setTimeout(() => { tutupModalVoice(); editMenu(newMenu.id); }, 1000);
       }
     }
 
     function eksekusiSemuaVoice() {
       const items = voiceState.parsedItems;
-      if (items.length === 0) return;
-      if (!items.every(i => i.status === 'ok')) {
-        showToast('Masih ada item yang belum dipilih / tidak ditemukan.', 'error');
-        return;
+      if (items.length === 0 || !items.every(i => i.status === 'ok')) {
+        showToast('Masih ada item yang belum dipilih / tidak ditemukan.', 'error'); return;
       }
       const tipe = items[0].type;
       if (!items.every(i => i.type === tipe)) {
-        showToast('Semua item harus sejenis.', 'error');
-        return;
+        showToast('Semua item harus sejenis.', 'error'); return;
       }
 
-      if (tipe === 'belanja') {
-        window._pendingBelanjaVoice = items.slice(1).map(i => ({
-          nama: i.selected.nama,
-          kemasan: i.unit || i.selected.kemasan || '',
-          mode: i.selected.mode || 'porsi',
-          qty: i.selected.defaultVal || 1 // Ambil dari TMP
-        }));
+      if (tipe === 'buat-bahan') {
+        items.forEach(i => {
+          const existing = state.masterTMP.find(x => x.nama.toLowerCase() === i.selected.nama.toLowerCase());
+          if (!existing) state.masterTMP.push(i.selected);
+        });
+        simpanState(); simpanAntreanSync('masterTMP', { mode: 'bulk' });
+        window._pendingBelanjaVoice = items.slice(1).map(i => ({ nama: i.selected.nama, kemasan: i.unit || '', mode: 'porsi', qty: 1, hargaVoice: i.hargaVoice }));
         const first = items[0];
         document.getElementById('belNamaBahan').value = first.selected.nama;
-        document.getElementById('belKemasan').value = first.unit || first.selected.kemasan || '';
-        document.getElementById('belMode').value = first.selected.mode || 'porsi';
+        document.getElementById('belKategori').value = first.kategori || 'Bahan Baku Utama';
+        document.getElementById('belKemasan').value = first.unit || '';
+        document.getElementById('belMode').value = 'porsi';
         onUbahModeBelanja();
+        document.getElementById('belJumlahPorsi').value = 1;
+        document.getElementById('belModal').value = first.hargaVoice ? first.hargaVoice.toLocaleString('id-ID') : '';
+        tutupModalVoice(); bukaModalSheet('modalBelanja');
+        showToast(`Bahan baru didaftarkan. Lanjut isi belanja.`);
+
+      } else if (tipe === 'buat-menu') {
+        let menuPertamaId = null;
+        items.forEach((i, idx) => {
+          // Push TMP baru yang belum terdaftar
+          i.selected.resep.forEach(r => {
+             if (!state.masterTMP.find(x => x.id === r.bahanId) && r.bahanId.startsWith('TMP-')) {
+                 state.masterTMP.push({ id: r.bahanId, nama: r.bahanNama, kemasan: '', mode: 'porsi', defaultVal: 1, updatedAt: new Date().toISOString() });
+             }
+          });
+          
+          const existing = state.menuList.find(x => x.nama.toLowerCase() === i.selected.nama.toLowerCase());
+          if (!existing) {
+            state.menuList.push(i.selected);
+            if (idx === 0) menuPertamaId = i.selected.id;
+          } else {
+            if (idx === 0) menuPertamaId = existing.id;
+          }
+        });
+        simpanState(); simpanAntreanSync('menu', { mode: 'bulk' });
+        tutupModalVoice();
+        if (menuPertamaId) setTimeout(() => { editMenu(menuPertamaId); showToast(`Menu dibuat. Silakan cek takaran resepnya.`); }, 500);
+
+      } else if (tipe === 'belanja' || tipe === 'rencana') {
+        const pendingArr = items.slice(1).map(i => ({ nama: i.selected.nama, kemasan: i.unit || i.selected.kemasan || '', mode: i.selected.mode || 'porsi', qty: i.selected.defaultVal || 1, hargaVoice: i.hargaVoice }));
+        if (tipe === 'belanja') window._pendingBelanjaVoice = pendingArr;
+        else window._pendingRencanaVoice = pendingArr;
+
+        const first = items[0];
+        const formNama = tipe === 'belanja' ? 'belNamaBahan' : 'rencanaNama';
+        const formKat = tipe === 'belanja' ? 'belKategori' : 'rencanaKategori';
+        const formKem = tipe === 'belanja' ? 'belKemasan' : 'rencanaKemasan';
+        const formMode = tipe === 'belanja' ? 'belMode' : 'rencanaMode';
+        const formModal = tipe === 'belanja' ? 'belModal' : 'rencanaHarga';
+
+        document.getElementById(formNama).value = first.selected.nama;
+        if (document.getElementById(formKat)) document.getElementById(formKat).value = first.kategori || 'Bahan Baku Utama';
+        document.getElementById(formKem).value = first.unit || first.selected.kemasan || '';
+        document.getElementById(formMode).value = first.selected.mode || 'porsi';
         
+        if (tipe === 'belanja') onUbahModeBelanja();
+        else onUbahModeRencana();
+
         const autoQty = first.selected.defaultVal || 1;
         if ((first.selected.mode || 'porsi') === 'porsi') {
-          document.getElementById('belJumlahPorsi').value = autoQty;
+          if (document.getElementById('belJumlahPorsi') && tipe === 'belanja') document.getElementById('belJumlahPorsi').value = autoQty;
+          if (document.getElementById('rencanaJumlah') && tipe === 'rencana') document.getElementById('rencanaJumlah').value = autoQty;
         } else {
-          document.getElementById('belPersenSisaAwal').value = autoQty;
-          updateLabelPersenSisaAwal();
+          if (document.getElementById('belPersenSisaAwal') && tipe === 'belanja') { document.getElementById('belPersenSisaAwal').value = autoQty; updateLabelPersenSisaAwal(); }
         }
         
-        // Isi Harga jika ada (hanya angka dengan pemisah ribuan, tanpa "Rp")
-        document.getElementById('belModal').value = first.hargaVoice ? first.hargaVoice.toLocaleString('id-ID') : '';
-        tutupModalVoice();
-        bukaModalSheet('modalBelanja');
-        const sisa = window._pendingBelanjaVoice.length;
-        if (sisa > 0) showToast(`Item 1/${items.length}. ${sisa} item lain menunggu.`);
-
-      } else if (tipe === 'rencana') {
-        window._pendingRencanaVoice = items.slice(1).map(i => ({
-          nama: i.selected.nama,
-          kemasan: i.unit || i.selected.kemasan || '',
-          mode: i.selected.mode || 'porsi',
-          qty: i.selected.defaultVal || 1
-        }));
-        const first = items[0];
-        document.getElementById('rencanaNama').value = first.selected.nama;
-        document.getElementById('rencanaKemasan').value = first.unit || first.selected.kemasan || '';
-        document.getElementById('rencanaMode').value = first.selected.mode || 'porsi';
-        onUbahModeRencana();
-        document.getElementById('rencanaJumlah').value = first.selected.defaultVal || 1;
-        document.getElementById('rencanaHarga').value = first.hargaVoice ? first.hargaVoice.toLocaleString('id-ID') : '';
-        document.getElementById('rencanaTanggal').value = getTodayYMD();
-        document.getElementById('rencanaCatatan').value = '';
-        tutupModalVoice();
-        bukaModalSheet('modalRencanaBelanja');
-        const sisa = window._pendingRencanaVoice.length;
-        if (sisa > 0) showToast(`Item 1/${items.length}. ${sisa} item rencana menunggu.`);
+        document.getElementById(formModal).value = first.hargaVoice ? first.hargaVoice.toLocaleString('id-ID') : '';
+        if (tipe === 'rencana') { document.getElementById('rencanaTanggal').value = getTodayYMD(); document.getElementById('rencanaCatatan').value = ''; }
+        
+        tutupModalVoice(); bukaModalSheet(tipe === 'belanja' ? 'modalBelanja' : 'modalRencanaBelanja');
+        if (pendingArr.length > 0) showToast(`Item 1/${items.length}. ${pendingArr.length} item lain menunggu.`);
 
       } else if (tipe === 'jual') {
         let count = 0;
@@ -5803,20 +5856,15 @@
           tambahKeKeranjang();
           count++;
         });
-        tutupModalVoice();
-        bukaModalSheet('modalJual');
+        tutupModalVoice(); bukaModalSheet('modalJual');
         showToast(`${count} menu masuk keranjang.`);
 
       } else if (tipe === 'keluar-basi' || tipe === 'keluar-sendiri') {
         currentBahanKeluar = [];
-        items.forEach(i => {
-          currentBahanKeluar.push({ bahanId: i.selected.id, qty: i.qtyVoice || 1 });
-        });
+        items.forEach(i => { currentBahanKeluar.push({ bahanId: i.selected.id, qty: i.qtyVoice || 1 }); });
         document.getElementById('keluarStatusSelect').value = (tipe === 'keluar-basi' ? 'Basi' : 'Dipakai Sendiri');
-        tutupModalVoice();
-        bukaModalSheet('modalBasi');
-        renderDropdownBahanKeluar();
-        renderBahanKeluarTerpilih();
+        tutupModalVoice(); bukaModalSheet('modalBasi');
+        renderDropdownBahanKeluar(); renderBahanKeluarTerpilih();
         showToast(`${currentBahanKeluar.length} bahan siap dicatat.`);
       }
     }
