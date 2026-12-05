@@ -6074,6 +6074,7 @@
       const backupState = JSON.parse(JSON.stringify(state));
       const backupStorage = localStorage.getItem(STORAGE_KEY);
       state = getStateKosong();
+      trashBin = []; // Bersihkan tong sampah agar tes berjalan bersih
       simpanState();
 
       function cek(nama, kondisi) {
