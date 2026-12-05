@@ -6197,20 +6197,32 @@
         cek("Rencana Belanja ditambahkan", state.rencanaBelanja.length === 1);
 
         // ==========================================
-        // TES 8: COMMAND TEXT / SUARA (Parsing)
+        // TES 8: COMMAND TEXT / SUARA (Parsing & Eksekusi)
         // ==========================================
-        console.log("\n📌 TES 8: Command Text (Parsing & Pencocokan)");
+        console.log("\n📌 TES 8: Command Text (Parsing & Eksekusi)");
         bukaModalVoice(); await tunggu(50);
         switchVoiceMode('text');
         
-        // Test 1: Multi-item pakai "dan"
+        // 8A: Test Multi-Item Belanja
         document.getElementById('inputTeksPerintah').value = "beli beras 1 kg 20000 dan gula 10000";
         submitTeksPerintah(); await tunggu(50);
         cek("Sistem memisah 2 item", voiceState.parsedItems.length === 2);
         cek("Ekstrak harga (20.000)", voiceState.parsedItems[0].hargaVoice === 20000);
         cek("Ekstrak satuan (1 kg)", voiceState.parsedItems[0].unit === "1 kg");
         
-        // Test 2: Ambigu (Nama mirip)
+        // 8B: Eksekusi "Proses Semua" (Masuk ke Form Belanja)
+        eksekusiSemuaVoice(); await tunggu(100);
+        cek("Modal Belanja otomatis terbuka", !document.getElementById('modalBelanja').classList.contains('hidden'));
+        cek("Form Belanja terisi barang ke-1 (Beras)", document.getElementById('belNamaBahan').value === "Beras");
+        cek("Harga barang ke-1 terisi (20.000)", parseRibuanInput(document.getElementById('belModal').value) === 20000);
+        cek("Barang ke-2 (Gula) masuk antrean", window._pendingBelanjaVoice && window._pendingBelanjaVoice.length === 1);
+        
+        // Tutup modal belanja untuk bersih-bersih
+        tutupModalSheet('modalBelanja'); await tunggu(350);
+        window._pendingBelanjaVoice = []; // Kosongkan antrean
+
+        // 8C: Test Ambigu (Nama mirip)
+        bukaModalVoice(); await tunggu(50); // Buka lagi
         state.masterTMP.push({id: 'T1', nama: 'Mie Ayam', mode: 'porsi', defaultVal: 1});
         state.masterTMP.push({id: 'T2', nama: 'Mie Basah', mode: 'porsi', defaultVal: 1});
         voiceState.parsedItems = []; // Reset
@@ -6219,7 +6231,16 @@
         cek("Nama 'mie' memicu status Ambigu", voiceState.parsedItems[0].status === 'ambiguous');
         cek("Sistem menemukan 2 kandidat (Mie Ayam & Mie Basah)", voiceState.parsedItems[0].candidates.length === 2);
         
-        tutupModalVoice(); await tunggu(350);
+        // 8D: Eksekusi "Proses Semua" untuk Jual
+        voiceState.parsedItems = []; // Reset
+        document.getElementById('inputTeksPerintah').value = "jual ayam geprek 2";
+        submitTeksPerintah(); await tunggu(50);
+        eksekusiSemuaVoice(); await tunggu(100);
+        cek("Modal Jual otomatis terbuka", !document.getElementById('modalJual').classList.contains('hidden'));
+        cek("Menu Ayam Geprek masuk ke Keranjang", keranjangPenjualan.length === 1);
+        cek("Qty Keranjang sesuai (2 porsi)", keranjangPenjualan[0]?.qty === 2);
+        
+        tutupModalSheet('modalJual'); await tunggu(350);
 
         // ==========================================
         // TES 9: KALKULASI LAPORAN KPI
