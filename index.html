@@ -668,6 +668,16 @@
     <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
 
     <!-- Modal Panduan Dinamis -->
+    <div id="modalPanduan" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">📖 Panduan & Penjelasan KPI</h2>
+          <button type="button" onclick="tutupModalSheet('modalPanduan')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="text-[10px] font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg inline-block mb-3" id="panduanPeriode">Periode</div>
+        <div id="panduanContent" class="space-y-4 pb-10"></div>
+      </div>
+    </div>
 
     <!-- Modal Voice Command (Multi-Item + Disambiguasi) -->
     <div id="modalVoice" class="modal-sheet hidden">
