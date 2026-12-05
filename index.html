@@ -2265,7 +2265,7 @@
             document.getElementById('belPersenSisaAwal').value = next.qty;
             updateLabelPersenSisaAwal();
           }
-          document.getElementById('belModal').value = '';
+          document.getElementById('belModal').value = next.hargaVoice ? next.hargaVoice.toLocaleString('id-ID') : '';
           bukaModalSheet('modalBelanja');
           showToast(`Item berikutnya: ${next.nama}. Sisa antrean: ${window._pendingBelanjaVoice.length}.`);
         }, 450);
@@ -2321,7 +2321,7 @@
           document.getElementById('rencanaMode').value = next.mode || 'porsi';
           onUbahModeRencana();
           document.getElementById('rencanaJumlah').value = next.qty;
-          document.getElementById('rencanaHarga').value = '';
+          document.getElementById('rencanaHarga').value = next.hargaVoice ? next.hargaVoice.toLocaleString('id-ID') : '';
           document.getElementById('rencanaTanggal').value = getTodayYMD();
           document.getElementById('rencanaCatatan').value = '';
           bukaModalSheet('modalRencanaBelanja');
@@ -5146,7 +5146,56 @@
         updateMicButton();
         if (voiceState.userStopped) return;
         if (voiceState.finalTranscript.trim()) {
-          prosesSemuaPerintah();
+          // Ambil teks baru yang belum di-parse
+          const parsedTexts = voiceState.parsedItems.map(i => i.raw);
+          let newText = voiceState.finalTranscript.trim();
+          
+          // Jika ada teks lama, buang teks lama dari newText (Append Mode)
+          if (parsedTexts.length > 0) {
+             const joined = parsedTexts.join(' dan ');
+             newText = newText.replace(joined, '').replace(/^dan\s+/i, '').trim();
+          }
+          
+          if (newText) {
+            // Parse teks baru saja
+            const tipe = tentukanTipePerintah(newText);
+            if (tipe) {
+               const segs = newText.replace(/\bterus\b/g, ' dan ').replace(/\bsama\b/g, ' dan ').replace(/,/g, ' dan ').split(/\s+dan\s+/).map(s=>s.trim()).filter(s=>s);
+               segs.forEach(seg => {
+                 const parsed = parseSatuItem(seg, tipe);
+                 if (parsed) {
+                    // Jika ini melengkapi item terakhir yang belum ok, update item tersebut
+                    if (parsed.status === 'ambiguous' && voiceState.parsedItems.length > 0) {
+                       const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
+                       if (lastItem.status === 'ambiguous' || lastItem.status === 'not-found') {
+                          voiceState.parsedItems[voiceState.parsedItems.length - 1] = parsed;
+                          return;
+                       }
+                    }
+                    voiceState.parsedItems.push(parsed);
+                 }
+               });
+            }
+          }
+          // Jika teks baru gagal di-parse tapi ada teks lama, anggap teks baru sebagai update ke item terakhir
+          else if (voiceState.parsedItems.length > 0) {
+              const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
+              // Ekstrak angka/satuan/harga dari newText
+              const updated = parseSatuItem(lastItem.nama + ' ' + newText, lastItem.type);
+              if (updated) {
+                 updated.raw = lastItem.raw + ' ' + newText;
+                 updated.candidates = lastItem.candidates;
+                 updated.selected = lastItem.selected;
+                 updated.status = lastItem.status;
+                 voiceState.parsedItems[voiceState.parsedItems.length - 1] = updated;
+              }
+          }
+          
+          renderVoiceParsedList();
+          if (voiceState.parsedItems.length > 0) {
+             document.getElementById('voiceActions').classList.remove('hidden');
+          }
+          document.getElementById('voiceStatus').textContent = 'Berhasil ditambahkan. Klik "Proses Semua" atau rekam lagi.';
         } else {
           document.getElementById('voiceStatus').textContent = 'Belum ada suara. Ketuk mikrofon lagi.';
         }
@@ -5208,21 +5257,69 @@
       return null;
     }
 
+    function ekstrakHarga(teks) {
+      // 1. Menangkap "50 ribu", "50rb", "1.5 juta", dll.
+      const regexHarga = /\b(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt)\b/i;
+      const match = teks.match(regexHarga);
+      if (match) {
+        let num = parseFloat(match[1].replace(',', '.'));
+        const satuan = match[2].toLowerCase();
+        if (satuan === 'juta' || satuan === 'jt') num *= 1000000;
+        else num *= 1000;
+        return { nominal: num, sisaTeks: teks.replace(match[0], ' ').trim() };
+      }
+      
+      // 2. Menangkap angka mentah 4 digit ke atas TANPA pemisah (contoh: 10500, 20000)
+      // Sengaja \d{4,} agar "1.5" atau "10" tidak dianggap harga.
+      const regexAngkaBesar = /\b(\d{4,})\b/;
+      const matchBesar = teks.match(regexAngkaBesar);
+      if (matchBesar) {
+        return { nominal: parseFloat(matchBesar[1]), sisaTeks: teks.replace(matchBesar[0], ' ').trim() };
+      }
+      
+      // 3. Menangkap angka dengan titik/koma pemisah ribuan (contoh: 10.500 atau 10,500)
+      const regexRibuan = /\b(\d{1,3}(?:[.,]\d{3})+)\b/;
+      const matchRibuan = teks.match(regexRibuan);
+      if (matchRibuan) {
+        const num = parseFloat(matchRibuan[1].replace(/[.,]/g, ''));
+        return { nominal: num, sisaTeks: teks.replace(matchRibuan[0], ' ').trim() };
+      }
+      
+      return { nominal: null, sisaTeks: teks };
+    }
+
     function parseSatuItem(seg, tipe) {
       let t = normalisasiAngka(seg.toLowerCase());
+      
+      // 1. Ekstrak Harga (Khusus Belanja/Rencana)
+      let hargaVoice = null;
+      if (tipe === 'belanja' || tipe === 'rencana') {
+          const hargaExtract = ekstrakHarga(t);
+          if (hargaExtract.nominal) {
+              hargaVoice = hargaExtract.nominal;
+              t = hargaExtract.sisaTeks;
+          }
+      }
+
+      // 2. Bersihkan kata kerja
       t = t.replace(/beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist|nanti|besok/g, ' ');
       t = t.replace(/\b(dan|sama|terus)\b/g, ' ');
 
-      // 1. Ekstrak Satuan/Kemasan (misal "1 kg", "0.5 kilo", "2 pack", "1 bungkus")
+      // 3. Ekstrak Satuan/Kemasan (Dengan toleransi STT Bahasa Indonesia)
       let unit = '';
-      const unitRegex = /(\d+(?:[.,]\d+)?)\s*(kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan|pack|bungkus|pcs|box|dus|sachet|botol|kaleng|karung)/i;
+      // Regex mencakup: pack, kilo, gram, liter, pcs, dus, box, bungkus, dll.
+      const unitRegex = /(\d+(?:[.,]\d+)?)\s*(kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan|pack|pak|pax|pek|peck|bag|bungkus|bks|pcs|box|dus|sachet|botol|kaleng|karung)/i;
       const unitMatch = t.match(unitRegex);
       if (unitMatch) {
-        unit = unitMatch[0].trim();
+        let satuanTeks = unitMatch[0].trim();
+        // Hanya normalisasi "pack" (serapan Inggris yang sering salah dengar).
+        // "bungkus" dan "bks" dibiarkan apa adanya.
+        satuanTeks = satuanTeks.replace(/\b(pak|pax|pek|peck|bag)\b/gi, 'pack');
+        unit = satuanTeks;
         t = t.replace(unitMatch[0], ' ');
       }
 
-      // 2. Ekstrak Angka Porsi (HANYA untuk Jual, Basi, Makan)
+      // 4. Ekstrak Angka Porsi (HANYA untuk Jual, Basi, Makan)
       let qtyVoice = null;
       if (tipe === 'jual' || tipe === 'keluar-basi' || tipe === 'keluar-sendiri') {
          const angkaMatch = t.match(/(\d+(?:[.,]\d+)?)/);
@@ -5231,7 +5328,7 @@
              t = t.replace(angkaMatch[0], ' ');
          }
       } else {
-         // Untuk belanja/rencana, buang semua angka sisa (karena porsi 100% dari TMP)
+         // Untuk belanja/rencana, buang sisa angka kecil
          t = t.replace(/(\d+(?:[.,]\d+)?)/g, ' ');
       }
 
@@ -5244,16 +5341,13 @@
         tipe === 'jual' ? state.menuList : 
         state.bahanStok;
 
-      // 3. Pencocokan Cerdas (Ambigu)
-      // A. Cari yang namanya MENGANDUNG kata kunci (misal "plastik" -> "Plastik", "Plastik HDPE")
+      // 5. Pencocokan Cerdas (Ambigu)
       kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
       
-      // B. Jika kosong, cari yang kata kuncinya MENGANDUNG nama bahan (misal "bumbu ayam" -> "bumbu", "ayam")
       if (kandidat.length === 0) {
           kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
       }
       
-      // C. Fallback token (jika belum ketemu)
       if (kandidat.length === 0) {
         const tokens = nama.split(/\s+/).filter(k => k.length > 2);
         if (tokens.length > 0) {
@@ -5280,6 +5374,7 @@
         type: tipe, raw: seg, nama: nama,
         qtyVoice: qtyVoice,
         unit: unit,
+        hargaVoice: hargaVoice, // <-- Data Harga Baru
         candidates: kandidat, selected: selected, status: status,
       };
     }
@@ -5338,6 +5433,7 @@
              const porsiAuto = item.selected.defaultVal || 1;
              detailText = `Porsi: ${porsiAuto} (TMP)`;
              if (item.unit) detailText += ` | Satuan: ${item.unit}`;
+             if (item.hargaVoice) detailText += ` | Rp ${item.hargaVoice.toLocaleString('id-ID')}`;
           } else {
              detailText = `${item.qtyVoice || 1} porsi`;
           }
@@ -5373,9 +5469,13 @@
         resetVoiceParsed();
         document.getElementById('voiceStatus').textContent = 'Semua item dihapus. Ketuk mic untuk mulai lagi.';
       } else {
+        // Bangun ulang transcript dari sisa item agar memori sinkron
+        voiceState.finalTranscript = voiceState.parsedItems.map(i => i.raw).join(' dan ');
+        document.getElementById('voiceTranscriptFinal').textContent = voiceState.finalTranscript;
+        
         renderVoiceParsedList();
         if (voiceState.parsedItems.every(i => i.status === 'ok')) {
-          document.getElementById('voiceStatus').textContent = 'Semua siap. Klik "Proses Semua".';
+          document.getElementById('voiceStatus').textContent = 'Item dihapus. Anda bisa lanjut bicara (misal: "1 kg").';
         } else {
           document.getElementById('voiceStatus').textContent = 'Cek kembali item Anda.';
         }
@@ -5427,7 +5527,8 @@
           updateLabelPersenSisaAwal();
         }
         
-        document.getElementById('belModal').value = '';
+        // Isi Harga jika ada (hanya angka dengan pemisah ribuan, tanpa "Rp")
+        document.getElementById('belModal').value = first.hargaVoice ? first.hargaVoice.toLocaleString('id-ID') : '';
         tutupModalVoice();
         bukaModalSheet('modalBelanja');
         const sisa = window._pendingBelanjaVoice.length;
@@ -5446,7 +5547,7 @@
         document.getElementById('rencanaMode').value = first.selected.mode || 'porsi';
         onUbahModeRencana();
         document.getElementById('rencanaJumlah').value = first.selected.defaultVal || 1;
-        document.getElementById('rencanaHarga').value = '';
+        document.getElementById('rencanaHarga').value = first.hargaVoice ? first.hargaVoice.toLocaleString('id-ID') : '';
         document.getElementById('rencanaTanggal').value = getTodayYMD();
         document.getElementById('rencanaCatatan').value = '';
         tutupModalVoice();
