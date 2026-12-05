@@ -5328,9 +5328,9 @@
     function parseSatuItem(seg, tipe) {
       let t = normalisasiAngka(seg.toLowerCase());
       
-      // 1. Ekstrak Harga (Khusus Belanja/Rencana)
+      // 1. Ekstrak Harga (Belanja/Rencana/Buat Menu)
       let hargaVoice = null;
-      if (tipe === 'belanja' || tipe === 'rencana') {
+      if (tipe === 'belanja' || tipe === 'rencana' || tipe === 'buat-menu') {
           const hargaExtract = ekstrakHarga(t);
           if (hargaExtract.nominal) {
               hargaVoice = hargaExtract.nominal;
@@ -5434,17 +5434,31 @@
            
            listBahan.forEach(b => {
              if (!b) return;
+             const cariBahan = b.toLowerCase();
              const namaBahanRapi = b.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
              
-             // Cari bahannya di Stok atau TMP
-             const found = state.bahanStok.find(x => x.nama.toLowerCase().includes(b.toLowerCase())) 
-                        || state.masterTMP.find(x => x.nama.toLowerCase().includes(b.toLowerCase()));
+             // 1. Cari yang EXACT MATCH atau saling mengandung di Stok & TMP
+             let found = state.bahanStok.find(x => x.nama.toLowerCase() === cariBahan)
+                      || state.masterTMP.find(x => x.nama.toLowerCase() === cariBahan);
+
+             if (!found) {
+                found = state.bahanStok.find(x => x.nama.toLowerCase().includes(cariBahan)) 
+                     || state.masterTMP.find(x => x.nama.toLowerCase().includes(cariBahan));
+             }
+             
+             // 2. Pencarian terbalik (jika user ngetik lebih panjang, misal "minyak goreng", padahal di DB cuma "minyak")
+             if (!found) {
+                found = state.bahanStok.find(x => cariBahan.includes(x.nama.toLowerCase())) 
+                     || state.masterTMP.find(x => cariBahan.includes(x.nama.toLowerCase()));
+             }
+
              if (found) {
+               // JIKA KETEMU: Langsung pakai. Jangan sentuh/ubah TMP aslinya (biarkan mode persen/porsi tetap).
                if (!arrayResep.find(r => r.bahanNama.toLowerCase() === found.nama.toLowerCase())) {
                  arrayResep.push({ bahanId: found.id, bahanNama: found.nama, takaran: 1 });
                }
              } else {
-               // Jika bahan sama sekali baru, buat TMP baru secara silent
+               // JIKA TIDAK KETEMU SAMA SEKALI: Baru buat TMP baru
                const newTmpId = 'TMP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
                state.masterTMP.push({ id: newTmpId, nama: namaBahanRapi, kemasan: '', mode: 'porsi', defaultVal: 1 });
                arrayResep.push({ bahanId: newTmpId, bahanNama: namaBahanRapi, takaran: 1 });
