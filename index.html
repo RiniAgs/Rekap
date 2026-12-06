@@ -604,12 +604,10 @@
         <div class="grid grid-cols-2 gap-3 mb-4">
           <button type="button" id="btnSyncSekarang" onclick="handleSyncButton()" class="px-3.5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-sm w-full">☁️ Sync Sekarang</button>
           <button type="button" id="btnInstallApp" onclick="klikInstallAplikasi()" class="px-3.5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-sm w-full">📲 Install PWA</button>
-          <button type="button" onclick="exportCSV()" class="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm w-full">📥 Export CSV</button>
+          <button type="button" onclick="exportExcel()" class="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm w-full">📥 Download Excel</button>
           <button type="button" onclick="bukaModalTrash()" class="px-3.5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold transition w-full">🔄 Tong Sampah</button>
         </div>
         <button type="button" onclick="konfirmasiKosongkanSemua()" class="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition mb-4">🗑️ Kosongkan Data Lokal</button>
-        
-        <!-- Card Kesehatan Data & Cache -->        <button type="button" onclick="konfirmasiKosongkanSemua()" class="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition mb-4">🗑️ Kosongkan Data Lokal</button>
         
         <!-- Card Kesehatan Data & Cache -->
         <div class="border-t border-slate-200 pt-4 mt-2">
@@ -714,9 +712,9 @@
       </div>
     </div>
 
-    <!-- Modal Panduan Dinamis -->
+     <!-- Modal Panduan Dinamis -->
     <div id="modalPanduan" class="modal-sheet hidden">
-      <div class="modal-sheet-content w-full">
+      <div class="modal-sheet-content w-full max-h-[85vh] overflow-y-auto">
         <div class="flex justify-between items-center mb-4">
           <h2 class="text-sm font-extrabold text-slate-900">📖 Buku Panduan Aplikasi</h2>
           <button type="button" onclick="tutupModalSheet('modalPanduan')" class="text-slate-400 text-2xl font-bold">&times;</button>
@@ -5293,53 +5291,118 @@
     // =========================================================
     // EXPORT CSV & KOSONGKAN
     // =========================================================
-    function exportCSV() {
+    function exportExcel() {
       const rentang = getRentangPeriode();
       const jualPeriode = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
       const keluarPeriode = state.statusKeluarList.filter(k => inPeriode(k.tanggal, rentang));
       const belanjaPeriode = state.riwayatBelanja.filter(b => inPeriode(b.tanggal, rentang));
-      const omzet = jualPeriode.reduce((acc, j) => acc + (j.qty * j.harga), 0);
-      const modalTerjual = jualPeriode.reduce((acc, j) => acc + (j.modalBahanTerpakai || 0), 0);
-      const modalBasi = keluarPeriode.filter(k => k.status === 'Basi').reduce((acc, k) => acc + k.nilaiModal, 0);
-      const modalSendiri = keluarPeriode.filter(k => k.status === 'Dimakan Sendiri').reduce((acc, k) => acc + k.nilaiModal, 0);
-      const modalPersen = state.bahanStok.filter(b => b.mode === 'persen')
-        .reduce((acc, b) => acc + Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100), 0);
-      const totalModalKeluar = modalTerjual + modalBasi + modalSendiri + modalPersen;
+      
+      // Hitung semua metrik (Sama seperti renderKPI)
+      const omzet = jualPeriode.reduce((a, j) => a + (j.qty * j.harga), 0);
+      const porsiTerjual = jualPeriode.reduce((a, j) => a + j.qty, 0);
+      const modalTerjual = jualPeriode.reduce((a, j) => a + (j.modalBahanTerpakai || 0), 0);
+      const totalModalBelanja = belanjaPeriode.reduce((a, b) => a + b.modal, 0);
+      const modalBasi = keluarPeriode.filter(k => k.status === 'Basi').reduce((a, k) => a + (k.nilaiModal || 0), 0);
+      const modalSendiri = keluarPeriode.filter(k => k.status !== 'Basi').reduce((a, k) => a + (k.nilaiModal || 0), 0);
+      const biayaOps = belanjaPeriode.filter(b => b.kategori === 'Operasional & Lainnya' || b.kategori === 'Kemasan & Perlengkapan').reduce((a, b) => a + b.modal, 0);
+      
+      const labaKotor = omzet - (modalTerjual + modalBasi + modalSendiri);
+      const margin = omzet > 0 ? (labaKotor / omzet) * 100 : 0;
+      const foodCost = omzet > 0 ? (modalTerjual / omzet) * 100 : 0;
+      const pemborosan = totalModalBelanja > 0 ? ((modalBasi + modalSendiri) / totalModalBelanja) * 100 : 0;
 
-      const lines = [
-        [`REKAP KULINER OTOMATIS (${rentang.label})`],
-        ['Total Omzet', omzet],
-        ['Modal Bahan Terjual', modalTerjual],
-        ['Modal Bahan Basi', modalBasi],
-        ['Modal Dimakan Sendiri', modalSendiri],
-        ['Modal Persen', modalPersen],
-        ['Total Modal Keluar Terpakai', totalModalKeluar],
-        ['Keuntungan Bersih', omzet - totalModalKeluar],
-        [],
-        ['RIWAYAT BELANJA BAHAN'],
-        ['Tanggal', 'Nama Bahan', 'Kemasan', 'Mode', 'Porsi / % Sisa Awal', 'Modal'],
-        ...belanjaPeriode.map(b => [b.tanggal, `"${(b.nama || '').replace(/"/g, '""')}"`, `"${(b.kemasan || '').replace(/"/g, '""')}"`, `"${(b.kategori || '').replace(/"/g, '""')}"`, b.mode, b.mode === 'persen' ? `${b.persenSisaAwal ?? 100}% sisa` : b.porsiAwal, b.modal]),
-        [],
-        ['RIWAYAT PENJUALAN'],
-        ['Tanggal', 'Menu', 'Porsi', 'Harga', 'Omzet', 'Modal Bahan'],
-        ...jualPeriode.map(j => [j.tanggal, `"${(j.namaMenu || '').replace(/"/g, '""')}"`, j.qty, j.harga, j.qty * j.harga, j.modalBahanTerpakai || 0, `"${(j.catatan || '-').replace(/"/g, '""')}"`]),
-        [],
-        ['RIWAYAT BASI / DIMAKAN SENDIRI'],
-        ['Tanggal', 'Status', 'Bahan', 'Porsi', 'Nilai Modal Keluar'],
-        ...keluarPeriode.map(k => [k.tanggal, k.status, `"${(k.namaBahan || '').replace(/"/g, '""')}"`, k.qty, k.nilaiModal])
-      ];
+      // Fungsi bantuan untuk format tabel HTML
+      const tableStyle = 'border-collapse: collapse; width: 100%; font-family: sans-serif; font-size: 11px; margin-bottom: 20px;';
+      const thStyle = 'border: 1px solid #cbd5e1; background-color: #1e293b; color: white; padding: 6px; font-weight: bold; text-align: center;';
+      const tdStyle = 'border: 1px solid #cbd5e1; padding: 6px; text-align: left;';
+      const numStyle = 'border: 1px solid #cbd5e1; padding: 6px; text-align: right;';
 
-      const csv = lines.map(r => r.join(',')).join('\n');
-      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      let html = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="utf-8"></head>
+        <body>
+          <h2 style="text-align:center; color: #d97706;">LAPORAN REKAP KULINER</h2>
+          <p style="text-align:center; font-size: 12px;">Periode: <b>${rentang.label}</b></p>
+
+          <!-- 1. RINGKASAN PERFORMA (CARD VIEW) -->
+          <table style="${tableStyle}">
+            <tr>
+              <td colspan="4" style="background-color:#1e293b; color:white; font-weight:bold; padding:8px;">RINGKASAN PERFORMA</td>
+            </tr>
+            <tr>
+              <th style="${thStyle}">Margin Untung</th>
+              <th style="${thStyle}">Food Cost</th>
+              <th style="${thStyle}">Rata-rata Omzet</th>
+              <th style="${thStyle}">Tingkat Pemborosan</th>
+            </tr>
+            <tr>
+              <td style="${tdStyle} text-align:center; color:green; font-weight:bold;">${Math.round(margin)}%</td>
+              <td style="${tdStyle} text-align:center; color:#d97706; font-weight:bold;">${Math.round(foodCost)}%</td>
+              <td style="${tdStyle} text-align:center; color:blue; font-weight:bold;">${formatRupiah(omzet / (jualPeriode.length || 1))}</td>
+              <td style="${tdStyle} text-align:center; color:red; font-weight:bold;">${Math.round(pemborasan)}%</td>
+            </tr>
+          </table>
+
+          <!-- 2. KPI UTAMA -->
+          <table style="${tableStyle}">
+            <tr>
+              <td colspan="4" style="background-color:#1e293b; color:white; font-weight:bold; padding:8px;">RINGKASAN KEUANGAN</td>
+            </tr>
+            <tr>
+              <th style="${thStyle}">Total Omzet</th>
+              <th style="${thStyle}">Total Belanja</th>
+              <th style="${thStyle}">Laba Kotor</th>
+              <th style="${thStyle}">Porsi Terjual</th>
+            </tr>
+            <tr>
+              <td style="${numStyle}">${formatRupiah(omzet)}</td>
+              <td style="${numStyle}">${formatRupiah(totalModalBelanja)}</td>
+              <td style="${numStyle}">${formatRupiah(labaKotor)}</td>
+              <td style="${tdStyle} text-align:center;">${porsiTerjual} porsi</td>
+            </tr>
+          </table>
+      `;
+
+      // 3. Riwayat Belanja
+      html += `<table style="${tableStyle}"><tr><td colspan="4" style="background-color:#1e293b; color:white; font-weight:bold; padding:8px;">RIWAYAT BELANJA BAHAN</td></tr>
+        <tr><th style="${thStyle}">Tanggal</th><th style="${thStyle}">Nama Bahan</th><th style="${thStyle}">Kategori</th><th style="${thStyle}">Modal</th></tr>`;
+      belanjaPeriode.forEach(b => {
+        html += `<tr><td style="${tdStyle}">${b.tanggal}</td><td style="${tdStyle}">${b.nama}</td><td style="${tdStyle}">${b.kategori || '-'}</td><td style="${numStyle}">${formatRupiah(b.modal)}</td></tr>`;
+      });
+      if(belanjaPeriode.length === 0) html += `<tr><td colspan="4" style="${tdStyle} text-align:center;">Tidak ada data</td></tr>`;
+      html += `</table>`;
+
+      // 4. Riwayat Penjualan
+      html += `<table style="${tableStyle}"><tr><td colspan="5" style="background-color:#1e293b; color:white; font-weight:bold; padding:8px;">RIWAYAT PENJUALAN MENU</td></tr>
+        <tr><th style="${thStyle}">Tanggal</th><th style="${thStyle}">Menu</th><th style="${thStyle}">Porsi</th><th style="${thStyle}">Harga</th><th style="${thStyle}">Total</th></tr>`;
+      jualPeriode.forEach(j => {
+        html += `<tr><td style="${tdStyle}">${j.tanggal}</td><td style="${tdStyle}">${j.namaMenu}</td><td style="${tdStyle} text-align:center;">${j.qty}</td><td style="${numStyle}">${formatRupiah(j.harga)}</td><td style="${numStyle}">${formatRupiah(j.qty * j.harga)}</td></tr>`;
+      });
+      if(jualPeriode.length === 0) html += `<tr><td colspan="5" style="${tdStyle} text-align:center;">Tidak ada data</td></tr>`;
+      html += `</table>`;
+
+      // 5. Riwayat Basi
+      html += `<table style="${tableStyle}"><tr><td colspan="4" style="background-color:#1e293b; color:white; font-weight:bold; padding:8px;">RIWAYAT BASI / SENDIRI</td></tr>
+        <tr><th style="${thStyle}">Tanggal</th><th style="${thStyle}">Nama Bahan</th><th style="${thStyle}">Qty</th><th style="${thStyle}">Nilai Modal</th></tr>`;
+      keluarPeriode.forEach(k => {
+        html += `<tr><td style="${tdStyle}">${k.tanggal}</td><td style="${tdStyle}">${k.namaBahan}</td><td style="${tdStyle} text-align:center;">${k.qty}</td><td style="${numStyle}">${formatRupiah(k.nilaiModal)}</td></tr>`;
+      });
+      if(keluarPeriode.length === 0) html += `<tr><td colspan="4" style="${tdStyle} text-align:center;">Tidak ada data</td></tr>`;
+      html += `</table>`;
+
+      html += `</body></html>`;
+
+      // Convert HTML string ke file Excel (.xls) dan unduh
+      const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Rekap_Kuliner_Otomatis_${periodeAktif}_${getTodayYMD()}.csv`;
+      a.download = `Laporan_Kuliner_${getTodayYMD()}.xls`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('File CSV rekap berhasil diunduh.');
+      showToast('File Excel berhasil diunduh.');
     }
 
     function simpanTrash() {
