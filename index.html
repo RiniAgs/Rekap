@@ -681,7 +681,7 @@
     </section>
 
     <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
-    
+
     <!-- Modal Export Excel -->
     <div id="modalExportExcel" class="modal-sheet hidden">
       <div class="modal-sheet-content w-full max-w-sm">
@@ -696,6 +696,7 @@
               <option value="harian">📅 Harian (Hari Ini)</option>
               <option value="mingguan">📆 Mingguan (Minggu Ini)</option>
               <option value="bulanan">🗓️ Bulanan (Bulan Ini)</option>
+              <option value="rentang">🎯 Pilih Sendiri (Manual)</option>
               <option value="semua">📊 Semua Waktu (Sejak Awal)</option>
             </select>
           </div>
@@ -708,11 +709,11 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[10px] font-bold text-slate-500 mb-1">Dari</label>
-              <input type="date" id="exportStartDate" disabled class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-200 text-xs font-bold outline-none text-slate-500 cursor-not-allowed">
+              <input type="date" id="exportStartDate" onchange="onUbahTanggalManualExport()" disabled class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-200 text-xs font-bold outline-none text-slate-500 cursor-not-allowed">
             </div>
             <div>
               <label class="block text-[10px] font-bold text-slate-500 mb-1">Sampai</label>
-              <input type="date" id="exportEndDate" disabled class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-200 text-xs font-bold outline-none text-slate-500 cursor-not-allowed">
+              <input type="date" id="exportEndDate" onchange="onUbahTanggalManualExport()" disabled class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-200 text-xs font-bold outline-none text-slate-500 cursor-not-allowed">
             </div>
           </div>
           
@@ -5727,8 +5728,29 @@
       const mode = document.getElementById('exportPeriodSelect').value;
       const acuanEl = document.getElementById('tanggalAcuan');
       const acuan = (acuanEl && acuanEl.value) ? acuanEl.value : getTodayYMD();
+      const startEl = document.getElementById('exportStartDate');
+      const endEl = document.getElementById('exportEndDate');
       
       let start = acuan, end = acuan, label = '';
+
+      if (mode === 'rentang') {
+        startEl.removeAttribute('disabled');
+        endEl.removeAttribute('disabled');
+        startEl.className = 'w-full px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold outline-none focus:border-blue-500';
+        endEl.className = 'w-full px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold outline-none focus:border-blue-500';
+        
+        if (!startEl.value) startEl.value = getTodayYMD();
+        if (!endEl.value) endEl.value = getTodayYMD();
+        
+        label = `${formatTanggalSingkat(startEl.value)} s/d ${formatTanggalSingkat(endEl.value)} (Manual)`;
+        document.getElementById('exportDateLabel').textContent = label;
+        return;
+      } else {
+        startEl.setAttribute('disabled', 'true');
+        endEl.setAttribute('disabled', 'true');
+        startEl.className = 'w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-200 text-xs font-bold outline-none text-slate-500 cursor-not-allowed';
+        endEl.className = 'w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-200 text-xs font-bold outline-none text-slate-500 cursor-not-allowed';
+      }
 
       if (mode === 'harian') {
         start = acuan; end = acuan;
@@ -5759,6 +5781,18 @@
       document.getElementById('exportStartDate').value = start;
       document.getElementById('exportEndDate').value = end;
       document.getElementById('exportDateLabel').textContent = label;
+    }
+
+    function onUbahTanggalManualExport() {
+      const mode = document.getElementById('exportPeriodSelect').value;
+      if (mode !== 'rentang') return;
+      
+      const start = document.getElementById('exportStartDate').value;
+      const end = document.getElementById('exportEndDate').value;
+      if (start && end) {
+        const label = `${formatTanggalSingkat(start)} s/d ${formatTanggalSingkat(end)} (Manual)`;
+        document.getElementById('exportDateLabel').textContent = label;
+      }
     }
 
     function prosesDownloadExcel() {
@@ -6888,6 +6922,12 @@
           onUbahPeriodeExport();
           const startDateVal = document.getElementById('exportStartDate').value;
           cek("Filter 'Semua Waktu' berhasil menghitung tanggal awal", startDateVal !== "");
+
+          // Simulasi ganti periode ke "Manual / Pilih Sendiri"
+          document.getElementById('exportPeriodSelect').value = 'rentang';
+          onUbahPeriodeExport();
+          const isDateEnabled = !document.getElementById('exportStartDate').disabled;
+          cek("Filter 'Pilih Sendiri' mengaktifkan input tanggal", isDateEnabled);
           
           tutupModalSheet('modalExportExcel');
         } catch (e) { 
