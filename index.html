@@ -681,6 +681,45 @@
     </section>
 
     <!-- ================= SEMUA MODAL DITARUH DI SINI ================= -->
+    
+    <!-- Modal Export Excel -->
+    <div id="modalExportExcel" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full max-w-sm">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">📥 Download Laporan Excel</h2>
+          <button type="button" onclick="tutupModalSheet('modalExportExcel')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Periode</label>
+            <select id="exportPeriodSelect" onchange="onUbahPeriodeExport()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
+              <option value="harian">📅 Harian (Hari Ini)</option>
+              <option value="mingguan">📆 Mingguan (Minggu Ini)</option>
+              <option value="bulanan">🗓️ Bulanan (Bulan Ini)</option>
+              <option value="semua">📊 Semua Waktu (Sejak Awal)</option>
+            </select>
+          </div>
+          
+          <div class="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-800">
+            <div class="font-bold mb-1">Rentang Waktu Terpilih:</div>
+            <div id="exportDateLabel" class="font-semibold">-</div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">Dari</label>
+              <input type="date" id="exportStartDate" disabled class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-200 text-xs font-bold outline-none text-slate-500 cursor-not-allowed">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">Sampai</label>
+              <input type="date" id="exportEndDate" disabled class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-slate-200 text-xs font-bold outline-none text-slate-500 cursor-not-allowed">
+            </div>
+          </div>
+          
+          <button type="button" onclick="prosesDownloadExcel()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition shadow-sm mt-2">📥 Download Sekarang</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal Status Sinkronisasi -->
     <div id="modalSyncStatus" class="modal-sheet hidden">
@@ -5337,9 +5376,9 @@
     // =========================================================
     // EXPORT CSV & KOSONGKAN
     // =========================================================
-    function exportExcel(startStr = null, endStr = null) {
+    function exportExcel(startStr = null, endStr = null, labelTeks = null) {
       const rentang = (startStr && endStr)
-        ? { start: startStr, end: endStr, label: formatTanggalSingkat(startStr) + ' s/d ' + formatTanggalSingkat(endStr) }
+        ? { start: startStr, end: endStr, label: labelTeks || (formatTanggalSingkat(startStr) + ' s/d ' + formatTanggalSingkat(endStr)) }
         : getRentangPeriode();
       const jualPeriode = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
       const keluarPeriode = state.statusKeluarList.filter(k => inPeriode(k.tanggal, rentang));
@@ -5679,21 +5718,59 @@
     }
     
     function bukaModalExportExcel() {
-      const rentang = getRentangPeriode();
-      document.getElementById('exportStartDate').value = rentang.start || getTodayYMD();
-      document.getElementById('exportEndDate').value = rentang.end || getTodayYMD();
+      document.getElementById('exportPeriodSelect').value = periodeAktif; // Ikuti periode di layar
+      onUbahPeriodeExport();
       bukaModalSheet('modalExportExcel');
+    }
+
+    function onUbahPeriodeExport() {
+      const mode = document.getElementById('exportPeriodSelect').value;
+      const acuanEl = document.getElementById('tanggalAcuan');
+      const acuan = (acuanEl && acuanEl.value) ? acuanEl.value : getTodayYMD();
+      
+      let start = acuan, end = acuan, label = '';
+
+      if (mode === 'harian') {
+        start = acuan; end = acuan;
+        label = formatTanggalIndo(acuan);
+      } else if (mode === 'mingguan') {
+        const [y, m, d] = acuan.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const day = dt.getDay();
+        const diffSenin = day === 0 ? -6 : 1 - day;
+        const senin = new Date(y, m - 1, d + diffSenin);
+        const minggu = new Date(senin.getFullYear(), senin.getMonth(), senin.getDate() + 6);
+        start = toYMD(senin); end = toYMD(minggu);
+        label = `${formatTanggalSingkat(start)} s/d ${formatTanggalSingkat(end)} (Mingguan)`;
+      } else if (mode === 'bulanan') {
+        const [y, m] = acuan.split('-').map(Number);
+        const lastDay = new Date(y, m, 0).getDate();
+        start = `${y}-${String(m).padStart(2, '0')}-01`;
+        end = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+        label = new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+      } else if (mode === 'semua') {
+        // Cari tanggal paling awal dari riwayat belanja
+        const allDates = state.riwayatBelanja.map(b => b.tanggal).filter(t => t);
+        start = allDates.length > 0 ? allDates.sort()[0] : getTodayYMD();
+        end = getTodayYMD();
+        label = `${formatTanggalSingkat(start)} s/d ${formatTanggalSingkat(end)} (Semua Waktu)`;
+      }
+
+      document.getElementById('exportStartDate').value = start;
+      document.getElementById('exportEndDate').value = end;
+      document.getElementById('exportDateLabel').textContent = label;
     }
 
     function prosesDownloadExcel() {
       const start = document.getElementById('exportStartDate').value;
       const end = document.getElementById('exportEndDate').value;
+      const label = document.getElementById('exportDateLabel').textContent;
       if (!start || !end) { showToast('Pilih tanggal dengan benar.', 'error'); return; }
       
       tutupModalSheet('modalExportExcel');
       setTimeout(() => {
-        exportExcel(start, end);
-      }, 350); // Tunggu animasi modal tertutup
+        exportExcel(start, end, label);
+      }, 350);
     }
 
     function simpanTrash() {
@@ -6799,11 +6876,24 @@
         const kpiOmzet = document.getElementById('kpiOmzet').textContent;
         cek("KPI Omzet dirender dengan benar", kpiOmzet !== "" && kpiOmzet !== null);
 
+        // --- TES EXPORT EXCEL (BARU) ---
         try {
           bukaModalExportExcel();
-          cek("Modal Export Excel berjalan", !document.getElementById('modalExportExcel').classList.contains('hidden'));
+          const modalTerbuka = !document.getElementById('modalExportExcel').classList.contains('hidden');
+          const periodeDefault = document.getElementById('exportPeriodSelect').value;
+          cek("Modal Export Excel terbuka & filter periode siap", modalTerbuka && periodeDefault !== "");
+          
+          // Simulasi ganti periode ke "Semua Waktu"
+          document.getElementById('exportPeriodSelect').value = 'semua';
+          onUbahPeriodeExport();
+          const startDateVal = document.getElementById('exportStartDate').value;
+          cek("Filter 'Semua Waktu' berhasil menghitung tanggal awal", startDateVal !== "");
+          
           tutupModalSheet('modalExportExcel');
-        } catch (e) { cek("Modal Export Excel berjalan", false); }
+        } catch (e) { 
+          cek("Fungsi Modal Export Excel berjalan", false); 
+          console.error("Error Export Excel:", e);
+        }
 
         // Hapus & Restore Stok
         const ayamPremium = state.bahanStok.find(b => b.nama === "Ayam Premium");
