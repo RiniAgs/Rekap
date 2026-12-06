@@ -4584,9 +4584,9 @@
             <!-- Langkah 6 -->
             <div class="relative">
               <div class="absolute -left-[31px] bg-rose-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">6</div>
-              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Catat Basi & Rencana</h4>
-              <p class="text-xs text-slate-600 mb-1"><strong>Basi:</strong> Di halaman <strong>Jual</strong>, klik <strong>⚠️ Catat Bahan Keluar</strong>. Pilih status "Basi" atau "Dipakai Sendiri", lalu pilih bahan yang dibuang. Stok otomatis terpotong.</p>
-              <p class="text-xs text-slate-600"><strong>Rencana:</strong> Di halaman <strong>Belanja</strong>, klik <strong>📝 Rencana Beli</strong>. Masukkan nama barang dan perkiraan harga untuk daftar belanja esok hari.</p>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Catat Basi & Rencana Belanja</h4>
+              <p class="text-xs text-slate-600 mb-1"><strong>Catat Basi/Sendiri:</strong> Di halaman <strong>Jual</strong>, klik <strong>⚠️ Catat Bahan Keluar</strong>. Pilih status (Basi/Dipakai Sendiri) dan pilih bahan yang terbuang. Stok akan terpotong dan tercatat sebagai kerugian/pemborosan.</p>
+              <p class="text-xs text-slate-600"><strong>Rencana Belanja (Wishlist):</strong> Di halaman <strong>Belanja</strong>, klik <strong>📝 Rencana Beli</strong>. Masukkan bahan, perkiraan harga, dan tanggal beli. Daftar ini akan muncul sebagai pengingat. Jika sudah dibelanjakan, klik tombol <strong>✅ Beli</strong> agar otomatis masuk ke Stok dan Riwayat Belanja.</p>
             </div>
 
             <!-- Langkah 7 -->
@@ -4613,8 +4613,19 @@
               <p class="text-xs text-slate-600 mb-1"><strong>Laporan:</strong> Buka halaman <strong>Laporan</strong> untuk melihat Ringkasan KPI, Laba Rugi, Menu Terlaris, dan Bahan Paling Basi. Bisa dicetak lewat tombol 🖨️ Cetak PDF.</p>
               <p class="text-xs text-slate-600"><strong>Pemulihan:</strong> Jika salah hapus data, buka <strong>Pengaturan > 🔄 Tong Sampah</strong> dan klik "Pulihkan".</p>
             </div>
-
           </div>
+          
+                      <!-- Langkah 9 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-slate-400 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">9</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Tips: Pencarian & Filter Data</h4>
+              <p class="text-xs text-slate-600 mb-1">Di halaman <strong>Belanja</strong>, <strong>Menu</strong>, dan <strong>Jual</strong>, terdapat kolom pencarian dan filter:</p>
+              <ul class="list-disc pl-4 text-xs text-slate-600 space-y-1">
+                <li><strong>Kolom Pencarian (Search):</strong> Ketik nama bahan atau menu (misal: "ayam") untuk menyaring daftar secara instan tanpa harus scroll ke bawah.</li>
+                <li><strong>Filter Stok:</strong> Di halaman Belanja, gunakan dropdown filter untuk melihat bahan yang <em>Kritis (< 10)</em>, <em>Menipis (< 20)</em>, atau <em>Habis (0)</em>. Sangat berguna saat mau belanja ke pasar!</li>
+                <li><strong>Filter Potensi:</strong> Di Beranda, gunakan dropdown "Analisis Potensi" untuk memprediksi pendapatan dari sisa stok yang ada.</li>
+              </ul>
+            </div>
         </div>
       `;
       container.innerHTML = html;
