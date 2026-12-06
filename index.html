@@ -5322,7 +5322,9 @@
       const keluarPeriode = state.statusKeluarList.filter(k => inPeriode(k.tanggal, rentang));
       const belanjaPeriode = state.riwayatBelanja.filter(b => inPeriode(b.tanggal, rentang));
       
-      // Hitung metrik dasar
+      // ==========================================
+      // 1. HITUNG SEMUA METRIK BERANDA & LAPORAN
+      // ==========================================
       const omzet = jualPeriode.reduce((a, j) => a + (j.qty * j.harga), 0);
       const porsiTerjual = jualPeriode.reduce((a, j) => a + j.qty, 0);
       const modalTerjual = jualPeriode.reduce((a, j) => a + (j.modalBahanTerpakai || 0), 0);
@@ -5330,12 +5332,56 @@
       const modalBasi = keluarPeriode.filter(k => k.status === 'Basi').reduce((a, k) => a + (k.nilaiModal || 0), 0);
       const modalSendiri = keluarPeriode.filter(k => k.status !== 'Basi').reduce((a, k) => a + (k.nilaiModal || 0), 0);
       
-      const labaKotor = omzet - (modalTerjual + modalBasi + modalSendiri);
+      let modalPersen = 0;
+      const logPersenList = Array.isArray(state.logPersen) ? state.logPersen : [];
+      if (logPersenList.length > 0) {
+        modalPersen = logPersenList.filter(l => inPeriode(l.tanggal, rentang)).reduce((a, l) => a + (l.nilaiModal || 0), 0);
+      } else {
+        const bahanPersen = state.bahanStok.filter(b => b.mode === 'persen');
+        if (periodeAktif === 'semua') {
+          modalPersen = bahanPersen.reduce((a, b) => a + Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100), 0);
+        } else {
+          const nama = new Set(belanjaPeriode.filter(b => b.mode === 'persen').map(b => b.nama.toLowerCase()));
+          modalPersen = bahanPersen.filter(b => nama.has(b.nama.toLowerCase()))
+            .reduce((a, b) => a + Math.round((b.totalModal * (100 - (Number(b.persenSisa) || 0))) / 100), 0);
+        }
+      }
+      const totalModalKeluar = modalTerjual + modalBasi + modalSendiri + modalPersen;
+
+      const biayaOps = belanjaPeriode.filter(b => 
+        b.kategori === 'Operasional & Lainnya' || b.kategori === 'Kemasan & Perlengkapan' || 
+        b.kategori === 'Operasional Lain' || b.kategori === 'Kemasan & Gas'
+      ).reduce((a, b) => a + b.modal, 0);
+
+      const labaKotor = omzet - totalModalKeluar;
+      const untungBersih = labaKotor - biayaOps;
+      
       const margin = omzet > 0 ? (labaKotor / omzet) * 100 : 0;
       const foodCost = omzet > 0 ? (modalTerjual / omzet) * 100 : 0;
       const pemborosan = totalModalBelanja > 0 ? ((modalBasi + modalSendiri) / totalModalBelanja) * 100 : 0;
+      
+      let totalHari = 1;
+      if (rentang.start && rentang.end) {
+        const s = new Date(rentang.start), e = new Date(rentang.end);
+        totalHari = Math.ceil((e - s) / 86400000) + 1;
+      } else {
+        const uniq = new Set(jualPeriode.map(j => j.tanggal));
+        totalHari = uniq.size > 0 ? uniq.size : 1;
+      }
+      const rataHarian = omzet / totalHari;
 
-      // Hitung Analisis Potensi (Sama seperti di Beranda)
+      let totalInvestasi = 0;
+      state.bahanStok.forEach(b => {
+        if (b.mode === 'porsi') {
+          const totalPorsiAwal = (parseInt(b.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(b.id);
+          const hargaPer = totalPorsiAwal > 0 ? b.totalModal / totalPorsiAwal : 0;
+          totalInvestasi += Math.round(hargaPer * (parseInt(b.sisaPorsi, 10) || 0));
+        } else {
+          totalInvestasi += Math.round((b.totalModal * (Number(b.persenSisa) || 0)) / 100);
+        }
+      });
+
+      // Analisis Potensi
       let totalPotensiOmzet = 0;
       if (filterPotensiAktif === 'estimasi') {
         let basisJual = jualPeriode; 
@@ -5371,28 +5417,107 @@
         }
       }
 
-      // CSS Gaya Tabel untuk Excel
+      // Perbandingan (Laba/Omzet Lalu)
+      let omzetPrev = 0, labaPrev = 0, porsiPrev = 0;
+      if (rentang.start && rentang.end) {
+        const start = new Date(rentang.start);
+        const end = new Date(rentang.end);
+        const diffDays = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+        const prevEnd = new Date(start); prevEnd.setDate(prevEnd.getDate() - 1);
+        const prevStart = new Date(prevEnd); prevStart.setDate(prevStart.getDate() - diffDays + 1);
+        const prevRange = { start: toYMD(prevStart), end: toYMD(prevEnd) };
+        
+        const jualPrev = state.penjualanList.filter(j => inPeriode(j.tanggal, prevRange));
+        omzetPrev = jualPrev.reduce((a, j) => a + (j.qty * j.harga), 0);
+        const modalPrev = jualPrev.reduce((a, j) => a + (j.modalBahanTerpakai || 0), 0);
+        labaPrev = omzetPrev - modalPrev;
+        porsiPrev = jualPrev.reduce((a, j) => a + j.qty, 0);
+      }
+
+      // Rekap Per Menu
+      const rekapMap = {};
+      jualPeriode.forEach(j => {
+        if (!rekapMap[j.namaMenu]) rekapMap[j.namaMenu] = { nama: j.namaMenu, porsi: 0, omzet: 0, modal: 0 };
+        rekapMap[j.namaMenu].porsi += j.qty;
+        rekapMap[j.namaMenu].omzet += (j.qty * j.harga);
+        rekapMap[j.namaMenu].modal += (j.modalBahanTerpakai || 0);
+      });
+      const listMenu = Object.values(rekapMap).map(m => {
+        const laba = m.omzet - m.modal;
+        return { ...m, laba, margin: m.omzet > 0 ? (laba/m.omzet)*100 : 0 };
+      }).sort((a, b) => b.omzet - a.omzet);
+
+      // Rekap Basi
+      const keluarBasi = keluarPeriode.filter(k => k.status === 'Basi');
+      const rekapBasi = {};
+      keluarBasi.forEach(k => {
+        if (!rekapBasi[k.namaBahan]) rekapBasi[k.namaBahan] = { nama: k.namaBahan, nilaiBasi: 0, totalBelanja: 0 };
+        rekapBasi[k.namaBahan].nilaiBasi += (k.nilaiModal || 0);
+      });
+      belanjaPeriode.forEach(b => {
+        if (rekapBasi[b.nama]) rekapBasi[b.nama].totalBelanja += (b.modal || 0);
+      });
+      const listBasi = Object.values(rekapBasi).sort((a, b) => b.nilaiBasi - a.nilaiBasi);
+
+      // Rekap Hari Ramai / Sepi
+      const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      const statsHari = days.map(d => ({ hari: d, omzet: 0, count: 0, rata: 0 }));
+      jualPeriode.forEach(j => {
+        statsHari[new Date(j.tanggal).getDay()].omzet += (j.qty * j.harga);
+      });
+      if (rentang.start && rentang.end) {
+        let curr = new Date(rentang.start), endD = new Date(rentang.end);
+        while (curr <= endD) { statsHari[curr.getDay()].count++; curr.setDate(curr.getDate() + 1); }
+      }
+      statsHari.forEach(s => { s.rata = s.count > 0 ? s.omzet / s.count : 0; });
+
+      // ==========================================
+      // 2. SUSUN HTML EXCEL
+      // ==========================================
       const styleTd = 'border: 1px solid #cbd5e1; padding: 6px; font-size: 11px; font-family: sans-serif;';
       const styleTh = 'border: 1px solid #cbd5e1; padding: 6px; font-size: 11px; font-family: sans-serif; background-color: #f1f5f9; font-weight: bold; text-align: center;';
-      const styleTitle = 'background-color: #1e293b; color: white; font-weight: bold; font-size: 12px; padding: 8px; text-align: center; border: 1px solid #cbd5e1;';
-      const emptyRow = `<tr><td colspan="12" style="border:none; height:10px;"></td></tr>`;
+      const styleTitle = 'background-color: #1e293b; color: white; font-weight: bold; font-size: 12px; padding: 8px; text-align: left; border: 1px solid #cbd5e1;';
+      const emptyRow = `<tr><td colspan="12" style="border:none; height:15px;"></td></tr>`;
 
-      // Memulai HTML Excel
       let html = `
         <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
         <head><meta charset="utf-8"></head>
         <body>
           <table style="border-collapse: collapse; width: 100%;">
-            <!-- BARIS JUDUL BESAR -->
+            <!-- JUDUL -->
+            <tr><td colspan="12" style="background-color: #d97706; color: white; font-size: 18px; font-weight: bold; padding: 15px; text-align: center;">LAPORAN LENGKAP REKAP KULINER</td></tr>
+            <tr><td colspan="12" style="text-align: center; font-size: 12px; color: #64748b; padding: 8px;">Periode: <b>${rentang.label}</b></td></tr>
+            ${emptyRow}
+
+            <!-- BAGIAN 1: RINGKASAN KPI UTAMA (BERANDA & LAPORAN) -->
+            <tr><td colspan="12" style="${styleTitle}">📊 RINGKASAN KEUANGAN & PERFORMA</td></tr>
             <tr>
-              <td colspan="12" style="background-color: #d97706; color: white; font-size: 18px; font-weight: bold; padding: 15px; text-align: center;">DASHBOARD REKAP KULINER</td>
+              <td colspan="3" style="${styleTh}">Total Omzet</td>
+              <td colspan="3" style="${styleTh}">Modal Belanja</td>
+              <td colspan="3" style="${styleTh}">Modal Keluar Terpakai</td>
+              <td colspan="3" style="${styleTh}">Investasi Tersisa</td>
             </tr>
             <tr>
-              <td colspan="12" style="text-align: center; font-size: 11px; color: #64748b; padding: 5px;">Periode: ${rentang.label}</td>
+              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold;">${formatRupiah(omzet)}</td>
+              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold;">${formatRupiah(totalModalBelanja)}</td>
+              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold;">${formatRupiah(totalModalKeluar)}</td>
+              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold;">${formatRupiah(totalInvestasi)}</td>
+            </tr>
+            <tr>
+              <td colspan="3" style="${styleTh}">Laba Kotor</td>
+              <td colspan="3" style="${styleTh}">Biaya Ops</td>
+              <td colspan="3" style="${styleTh}">Laba Bersih</td>
+              <td colspan="3" style="${styleTh}">Porsi Terjual</td>
+            </tr>
+            <tr>
+              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold;">${formatRupiah(labaKotor)}</td>
+              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold;">${formatRupiah(biayaOps)}</td>
+              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold; color: #047857;">${formatRupiah(untungBersih)}</td>
+              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold;">${porsiTerjual}</td>
             </tr>
             ${emptyRow}
 
-            <!-- BARIS KPI CARD VIEW (4 KOTAK BERJEJER) -->
+            <!-- BAGIAN 2: CARD VIEW PERFORMA -->
             <tr>
               <td colspan="3" style="background-color: #ecfdf5; border: 1px solid #a7f3d0; text-align: center; padding: 10px;">
                 <div style="font-size: 10px; color: #047857; font-weight: bold;">MARGIN UNTUNG</div>
@@ -5404,7 +5529,7 @@
               </td>
               <td colspan="3" style="background-color: #eff6ff; border: 1px solid #bfdbfe; text-align: center; padding: 10px;">
                 <div style="font-size: 10px; color: #1d4ed8; font-weight: bold;">RATA-RATA OMZET</div>
-                <div style="font-size: 16px; color: #1e40af; font-weight: bold;">${formatRupiah(omzet / (jualPeriode.length || 1))}</div>
+                <div style="font-size: 16px; color: #1e40af; font-weight: bold;">${formatRupiah(Math.round(rataHarian))}</div>
               </td>
               <td colspan="3" style="background-color: #fff1f2; border: 1px solid #fecdd3; text-align: center; padding: 10px;">
                 <div style="font-size: 10px; color: #be123c; font-weight: bold;">PEMBOROSAN</div>
@@ -5413,126 +5538,131 @@
             </tr>
             ${emptyRow}
 
-            <!-- BARIS KPI UTAMA -->
+            <!-- BAGIAN 3: KOMPONEN MODAL KELUAR & ANALISIS POTENSI -->
             <tr>
-              <td colspan="3" style="${styleTh}">Total Omzet</td>
-              <td colspan="3" style="${styleTh}">Total Belanja</td>
-              <td colspan="3" style="${styleTh}">Laba Kotor</td>
-              <td colspan="3" style="${styleTh}">Porsi Terjual</td>
+              <td colspan="6" style="${styleTitle}">🧮 KOMPONEN MODAL KELUAR TERPAKAI</td>
+              <td colspan="6" style="${styleTitle}">🔮 ANALISIS POTENSI (PREDIKSI)</td>
             </tr>
             <tr>
-              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold; color: #1d4ed8;">${formatRupiah(omzet)}</td>
-              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold; color: #047857;">${formatRupiah(totalModalBelanja)}</td>
-              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold; color: #b45309;">${formatRupiah(labaKotor)}</td>
-              <td colspan="3" style="${styleTd} text-align: center; font-weight: bold; color: #0f172a;">${porsiTerjual} porsi</td>
-            </tr>
-            ${emptyRow}
-            
-            <!-- BARIS ANALISIS POTENSI (CARD VIEW BERANDA) -->
-            <tr>
-              <td colspan="12" style="background-color: #ecfdf5; border: 1px solid #a7f3d0; text-align: center; padding: 10px;">
-                <div style="font-size: 10px; color: #047857; font-weight: bold;">ANALISIS POTENSI (PREDIKSI OMZET)</div>
-                <div style="font-size: 16px; color: #065f46; font-weight: bold;">${formatRupiah(Math.round(totalPotensiOmzet))}</div>
+              <td colspan="6" style="padding: 0; border: none;">
+                <table style="width: 100%; border-collapse: collapse;">
+                  <tr><td style="${styleTd}">1. Modal Bahan Terjual</td><td style="${styleTd} text-align:right;">${formatRupiah(modalTerjual)}</td></tr>
+                  <tr><td style="${styleTd}">2. Modal Bahan Basi</td><td style="${styleTd} text-align:right;">${formatRupiah(modalBasi)}</td></tr>
+                  <tr><td style="${styleTd}">3. Modal Dimakan Sendiri</td><td style="${styleTd} text-align:right;">${formatRupiah(modalSendiri)}</td></tr>
+                  <tr><td style="${styleTd}">4. Modal Persen (Bertahap)</td><td style="${styleTd} text-align:right;">${formatRupiah(modalPersen)}</td></tr>
+                </table>
+              </td>
+              <td colspan="6" style="padding: 0; border: none; vertical-align: top;">
+                <table style="width: 100%; border-collapse: collapse; height: 100%;">
+                  <tr><td style="${styleTd} text-align: center; vertical-align: middle; background-color: #ecfdf5;">
+                    <div style="font-size: 12px; color: #047857; font-weight: bold; margin-bottom: 5px;">Prediksi Omzet dari Sisa Stok</div>
+                    <div style="font-size: 18px; color: #065f46; font-weight: bold;">${formatRupiah(Math.round(totalPotensiOmzet))}</div>
+                  </td></tr>
+                </table>
               </td>
             </tr>
             ${emptyRow}
+
+            <!-- BAGIAN 4: PERBANDINGAN PERIODE -->
+            <tr><td colspan="12" style="${styleTitle}">⚖️ PERBANDINGAN VS PERIODE SEBELUMNYA</td></tr>
+            <tr>
+              <td colspan="4" style="${styleTh}">Metrik</td>
+              <td colspan="4" style="${styleTh}">Periode Ini</td>
+              <td colspan="4" style="${styleTh}">Periode Lalu</td>
+            </tr>
+            <tr>
+              <td colspan="4" style="${styleTd}">Omzet</td>
+              <td colspan="4" style="${styleTd} text-align: right;">${formatRupiah(omzet)}</td>
+              <td colspan="4" style="${styleTd} text-align: right;">${formatRupiah(omzetPrev)}</td>
+            </tr>
+            <tr>
+              <td colspan="4" style="${styleTd}">Laba Kotor</td>
+              <td colspan="4" style="${styleTd} text-align: right;">${formatRupiah(labaKotor)}</td>
+              <td colspan="4" style="${styleTd} text-align: right;">${formatRupiah(labaPrev)}</td>
+            </tr>
+            <tr>
+              <td colspan="4" style="${styleTd}">Porsi Terjual</td>
+              <td colspan="4" style="${styleTd} text-align: right;">${porsiTerjual}</td>
+              <td colspan="4" style="${styleTd} text-align: right;">${porsiPrev}</td>
+            </tr>
             ${emptyRow}
-      `;
 
-      // --- TABEL BERJEJER (BELANJA, JUAL, BASI) ---
-      html += `<tr>
-        <!-- KOLOM 1: BELANJA -->
-        <td colspan="4" style="vertical-align: top; padding-right: 10px;">
-          <table style="border-collapse: collapse; width: 100%;">
-            <tr><td colspan="4" style="${styleTitle}">🛒 RIWAYAT BELANJA</td></tr>
+            <!-- BAGIAN 5: ANALISIS HARI & REKAP PORSI -->
             <tr>
-              <th style="${styleTh}">Tgl</th>
-              <th style="${styleTh}">Bahan</th>
-              <th style="${styleTh}">Porsi</th>
-              <th style="${styleTh}">Modal</th>
-            </tr>`;
-      
-      if(belanjaPeriode.length === 0) {
-        html += `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`;
-      } else {
-        belanjaPeriode.forEach(b => {
-          html += `<tr>
-            <td style="${styleTd}">${b.tanggal}</td>
-            <td style="${styleTd}">${esc(b.nama)}</td>
-            <td style="${styleTd} text-align:center;">${b.porsiAwal}</td>
-            <td style="${styleTd} text-align:right;">${formatRupiah(b.modal)}</td>
-          </tr>`;
-        });
-      }
-      
-      html += `</table></td>
-
-        <!-- KOLOM 2: JUAL -->
-        <td colspan="4" style="vertical-align: top; padding-right: 10px;">
-          <table style="border-collapse: collapse; width: 100%;">
-            <tr><td colspan="4" style="${styleTitle}">🧾 RIWAYAT PENJUALAN</td></tr>
+              <td colspan="6" style="${styleTitle}">📅 ANALISIS HARI RAMAI VS SEPI</td>
+              <td colspan="6" style="${styleTitle}">🍜 REKAP PORSI & LABA PER MENU</td>
+            </tr>
             <tr>
-              <th style="${styleTh}">Tgl</th>
-              <th style="${styleTh}">Menu</th>
-              <th style="${styleTh}">Qty</th>
-              <th style="${styleTh}">Omzet</th>
-            </tr>`;
+              <td colspan="6" style="padding: 0; border: none; vertical-align: top;">
+                <table style="width: 100%; border-collapse: collapse;">
+                  <tr><th style="${styleTh}">Hari</th><th style="${styleTh}">Omzet</th><th style="${styleTh}">Rata-rata</th></tr>
+                  ${statsHari.map(s => `<tr><td style="${styleTd}">${s.hari}</td><td style="${styleTd} text-align:right;">${formatRupiah(s.omzet)}</td><td style="${styleTd} text-align:right;">${formatRupiah(Math.round(s.rata))}</td></tr>`).join('')}
+                </table>
+              </td>
+              <td colspan="6" style="padding: 0; border: none; vertical-align: top;">
+                <table style="width: 100%; border-collapse: collapse;">
+                  <tr><th style="${styleTh}">Menu</th><th style="${styleTh}">Porsi</th><th style="${styleTh}">Omzet</th><th style="${styleTh}">Laba</th><th style="${styleTh}">Margin</th></tr>
+                  ${listMenu.length > 0 ? listMenu.map(m => `<tr><td style="${styleTd}">${esc(m.nama)}</td><td style="${styleTd} text-align:center;">${m.porsi}</td><td style="${styleTd} text-align:right;">${formatRupiah(m.omzet)}</td><td style="${styleTd} text-align:right;">${formatRupiah(m.laba)}</td><td style="${styleTd} text-align:center;">${Math.round(m.margin)}%</td></tr>`).join('') : `<tr><td colspan="5" style="${styleTd} text-align:center;">Belum ada data</td></tr>`}
+                </table>
+              </td>
+            </tr>
+            ${emptyRow}
 
-      if(jualPeriode.length === 0) {
-        html += `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`;
-      } else {
-        jualPeriode.forEach(j => {
-          html += `<tr>
-            <td style="${styleTd}">${j.tanggal}</td>
-            <td style="${styleTd}">${esc(j.namaMenu)}</td>
-            <td style="${styleTd} text-align:center;">${j.qty}</td>
-            <td style="${styleTd} text-align:right;">${formatRupiah(j.qty * j.harga)}</td>
-          </tr>`;
-        });
-      }
-
-      html += `</table></td>
-
-        <!-- KOLOM 3: BASI -->
-        <td colspan="4" style="vertical-align: top;">
-          <table style="border-collapse: collapse; width: 100%;">
-            <tr><td colspan="4" style="${styleTitle}">🥀 RIWAYAT BASI</td></tr>
+            <!-- BAGIAN 6: BAHAN PALING BASI -->
+            <tr><td colspan="12" style="${styleTitle}">🥀 BAHAN PALING SERING BASI</td></tr>
             <tr>
-              <th style="${styleTh}">Tgl</th>
-              <th style="${styleTh}">Bahan</th>
-              <th style="${styleTh}">Qty</th>
-              <th style="${styleTh}">Nilai</th>
-            </tr>`;
+              <td colspan="4" style="${styleTh}">Nama Bahan</td>
+              <td colspan="4" style="${styleTh}">Total Nilai Basi</td>
+              <td colspan="4" style="${styleTh}">Total Belanja Bahan Ini</td>
+            </tr>
+            ${listBasi.length > 0 ? listBasi.map(b => `<tr><td colspan="4" style="${styleTd}">${esc(b.nama)}</td><td colspan="4" style="${styleTd} text-align:right;">${formatRupiah(b.nilaiBasi)}</td><td colspan="4" style="${styleTd} text-align:right;">${formatRupiah(b.totalBelanja)}</td></tr>`).join('') : `<tr><td colspan="12" style="${styleTd} text-align:center;">Tidak ada data basi</td></tr>`}
+            ${emptyRow}
+            ${emptyRow}
 
-      if(keluarPeriode.length === 0) {
-        html += `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`;
-      } else {
-        keluarPeriode.forEach(k => {
-          html += `<tr>
-            <td style="${styleTd}">${k.tanggal}</td>
-            <td style="${styleTd}">${esc(k.namaBahan)}</td>
-            <td style="${styleTd} text-align:center;">${k.qty}</td>
-            <td style="${styleTd} text-align:right;">${formatRupiah(k.nilaiModal)}</td>
-          </tr>`;
-        });
-      }
+            <!-- BAGIAN 7: LOG TRANSAKSI DETAIL (BELANJA, JUAL, BASI) -->
+            <tr><td colspan="12" style="${styleTitle}">📝 LOG TRANSAKSI DETAIL (SESUAI FILTER)</td></tr>
+            <tr>
+              <!-- KOLOM 1: BELANJA -->
+              <td colspan="4" style="vertical-align: top; padding-right: 10px;">
+                <table style="border-collapse: collapse; width: 100%;">
+                  <tr><td colspan="4" style="background-color: #475569; color: white; font-weight: bold; padding: 4px; text-align: center; font-size: 11px;">🛒 RIWAYAT BELANJA</td></tr>
+                  <tr><th style="${styleTh}">Tgl</th><th style="${styleTh}">Bahan</th><th style="${styleTh}">Porsi</th><th style="${styleTh}">Modal</th></tr>
+                  ${belanjaPeriode.length > 0 ? belanjaPeriode.map(b => `<tr><td style="${styleTd}">${b.tanggal}</td><td style="${styleTd}">${esc(b.nama)}</td><td style="${styleTd} text-align:center;">${b.porsiAwal}</td><td style="${styleTd} text-align:right;">${formatRupiah(b.modal)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`}
+                </table>
+              </td>
 
-      html += `</table></td>
-      </tr>
-      </table>
-      </body></html>`;
+              <!-- KOLOM 2: JUAL -->
+              <td colspan="4" style="vertical-align: top; padding-right: 10px;">
+                <table style="border-collapse: collapse; width: 100%;">
+                  <tr><td colspan="4" style="background-color: #475569; color: white; font-weight: bold; padding: 4px; text-align: center; font-size: 11px;">🧾 RIWAYAT PENJUALAN</td></tr>
+                  <tr><th style="${styleTh}">Tgl</th><th style="${styleTh}">Menu</th><th style="${styleTh}">Qty</th><th style="${styleTh}">Omzet</th></tr>
+                  ${jualPeriode.length > 0 ? jualPeriode.map(j => `<tr><td style="${styleTd}">${j.tanggal}</td><td style="${styleTd}">${esc(j.namaMenu)}</td><td style="${styleTd} text-align:center;">${j.qty}</td><td style="${styleTd} text-align:right;">${formatRupiah(j.qty * j.harga)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`}
+                </table>
+              </td>
+
+              <!-- KOLOM 3: BASI -->
+              <td colspan="4" style="vertical-align: top;">
+                <table style="border-collapse: collapse; width: 100%;">
+                  <tr><td colspan="4" style="background-color: #475569; color: white; font-weight: bold; padding: 4px; text-align: center; font-size: 11px;">🥀 RIWAYAT BASI</td></tr>
+                  <tr><th style="${styleTh}">Tgl</th><th style="${styleTh}">Bahan</th><th style="${styleTh}">Qty</th><th style="${styleTh}">Nilai</th></tr>
+                  ${keluarPeriode.length > 0 ? keluarPeriode.map(k => `<tr><td style="${styleTd}">${k.tanggal}</td><td style="${styleTd}">${esc(k.namaBahan)}</td><td style="${styleTd} text-align:center;">${k.qty}</td><td style="${styleTd} text-align:right;">${formatRupiah(k.nilaiModal)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`}
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body></html>`;
 
       // Proses Download
       const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Dashboard_Kuliner_${getTodayYMD()}.xls`;
+      a.download = `Laporan_Lengkap_Kuliner_${getTodayYMD()}.xls`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('File Excel Dashboard berhasil diunduh.');
+      showToast('File Excel Laporan Lengkap berhasil diunduh.');
     }
 
     function simpanTrash() {
