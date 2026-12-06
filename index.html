@@ -5678,31 +5678,37 @@
 
             <!-- LOG TRANSAKSI -->
             <tr><td colspan="4" style="${styleTitle}">LOG TRANSAKSI DETAIL (SESUAI FILTER)</td></tr>
-            <tr>
-              <td colspan="4" style="${styleTh}">Riwayat Belanja</td>
-            </tr>
-            <tr><td colspan="4" style="padding: 0; border: none;">
-              <table style="width: 100%; border-collapse: collapse;">
-                <tr><th style="${styleTh}">Tgl</th><th style="${styleTh}">Bahan</th><th style="${styleTh}">Porsi</th><th style="${styleTh}">Modal</th></tr>
-                ${belanjaPeriode.length > 0 ? belanjaPeriode.map(b => `<tr><td style="${styleTd}">${b.tanggal}</td><td style="${styleTd}">${esc(b.nama)}</td><td style="${styleTd} text-align:center;">${b.porsiAwal}</td><td style="${styleTd} text-align:right;">${formatRupiah(b.modal)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`}
-              </table>
-            </td></tr>
             
-            <tr><td colspan="4" style="${styleTh}">Riwayat Penjualan</td></tr>
-            <tr><td colspan="4" style="padding: 0; border: none;">
-              <table style="width: 100%; border-collapse: collapse;">
-                <tr><th style="${styleTh}">Tgl</th><th style="${styleTh}">Menu</th><th style="${styleTh}">Qty</th><th style="${styleTh}">Omzet</th></tr>
-                ${jualPeriode.length > 0 ? jualPeriode.map(j => `<tr><td style="${styleTd}">${j.tanggal}</td><td style="${styleTd}">${esc(j.namaMenu)}</td><td style="${styleTd} text-align:center;">${j.qty}</td><td style="${styleTd} text-align:right;">${formatRupiah(j.qty * j.harga)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`}
-              </table>
-            </td></tr>
+            <!-- Riwayat Belanja -->
+            <tr><td colspan="4" style="background-color: #475569; color: white; font-weight: bold; padding: 6px; text-align: center; border: 1px solid #cbd5e1;">Riwayat Belanja</td></tr>
+            <tr>
+              <th style="${styleTh} width: 15%;">Tgl</th>
+              <th style="${styleTh} width: 45%;">Bahan</th>
+              <th style="${styleTh} width: 15%;">Porsi</th>
+              <th style="${styleTh} width: 25%;">Modal</th>
+            </tr>
+            ${belanjaPeriode.length > 0 ? belanjaPeriode.map(b => `<tr><td style="${styleTd} text-align:center;">${b.tanggal}</td><td style="${styleTd}">${esc(b.nama)}</td><td style="${styleTd} text-align:center;">${b.porsiAwal}</td><td style="${styleTd} text-align:right;">${formatRupiah(b.modal)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center; color: #94a3b8;">Tidak ada data</td></tr>`}
+            
+            <!-- Riwayat Penjualan -->
+            <tr><td colspan="4" style="background-color: #475569; color: white; font-weight: bold; padding: 6px; text-align: center; border: 1px solid #cbd5e1;">Riwayat Penjualan</td></tr>
+            <tr>
+              <th style="${styleTh} width: 15%;">Tgl</th>
+              <th style="${styleTh} width: 45%;">Menu</th>
+              <th style="${styleTh} width: 15%;">Qty</th>
+              <th style="${styleTh} width: 25%;">Omzet</th>
+            </tr>
+            ${jualPeriode.length > 0 ? jualPeriode.map(j => `<tr><td style="${styleTd} text-align:center;">${j.tanggal}</td><td style="${styleTd}">${esc(j.namaMenu)}</td><td style="${styleTd} text-align:center;">${j.qty}</td><td style="${styleTd} text-align:right;">${formatRupiah(j.qty * j.harga)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center; color: #94a3b8;">Tidak ada data</td></tr>`}
 
-            <tr><td colspan="4" style="${styleTh}">Riwayat Basi</td></tr>
-            <tr><td colspan="4" style="padding: 0; border: none;">
-              <table style="width: 100%; border-collapse: collapse;">
-                <tr><th style="${styleTh}">Tgl</th><th style="${styleTh}">Bahan</th><th style="${styleTh}">Qty</th><th style="${styleTh}">Nilai</th></tr>
-                ${keluarPeriode.length > 0 ? keluarPeriode.map(k => `<tr><td style="${styleTd}">${k.tanggal}</td><td style="${styleTd}">${esc(k.namaBahan)}</td><td style="${styleTd} text-align:center;">${k.qty}</td><td style="${styleTd} text-align:right;">${formatRupiah(k.nilaiModal)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center;">Tidak ada data</td></tr>`}
-              </table>
-            </td></tr>
+            <!-- Riwayat Basi -->
+            <tr><td colspan="4" style="background-color: #475569; color: white; font-weight: bold; padding: 6px; text-align: center; border: 1px solid #cbd5e1;">Riwayat Basi</td></tr>
+            <tr>
+              <th style="${styleTh} width: 15%;">Tgl</th>
+              <th style="${styleTh} width: 45%;">Bahan</th>
+              <th style="${styleTh} width: 15%;">Qty</th>
+              <th style="${styleTh} width: 25%;">Nilai</th>
+            </tr>
+            ${keluarPeriode.length > 0 ? keluarPeriode.map(k => `<tr><td style="${styleTd} text-align:center;">${k.tanggal}</td><td style="${styleTd}">${esc(k.namaBahan)}</td><td style="${styleTd} text-align:center;">${k.qty}</td><td style="${styleTd} text-align:right;">${formatRupiah(k.nilaiModal)}</td></tr>`).join('') : `<tr><td colspan="4" style="${styleTd} text-align:center; color: #94a3b8;">Tidak ada data</td></tr>`}
+            
           </table>
         </body></html>`;
 
