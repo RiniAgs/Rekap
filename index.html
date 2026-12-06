@@ -718,11 +718,23 @@
     <div id="modalPanduan" class="modal-sheet hidden">
       <div class="modal-sheet-content w-full">
         <div class="flex justify-between items-center mb-4">
-          <h2 class="text-sm font-extrabold text-slate-900">📖 Panduan & Penjelasan KPI</h2>
+          <h2 class="text-sm font-extrabold text-slate-900">📖 Buku Panduan Aplikasi</h2>
           <button type="button" onclick="tutupModalSheet('modalPanduan')" class="text-slate-400 text-2xl font-bold">&times;</button>
         </div>
-        <div class="text-[10px] font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg inline-block mb-3" id="panduanPeriode">Periode</div>
-        <div id="panduanContent" class="space-y-4 pb-10"></div>
+        
+        <!-- Tab Panduan -->
+        <div class="flex bg-slate-100 p-1 rounded-xl mb-4">
+          <button id="tabPanduanManual" onclick="switchPanduanTab('manual')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm transition">📖 Cara Pakai</button>
+          <button id="tabPanduanKPI" onclick="switchPanduanTab('kpi')" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition">📊 Penjelasan KPI</button>
+        </div>
+
+        <div class="text-[10px] font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg inline-block mb-3 hidden" id="panduanPeriode">Periode</div>
+        
+        <!-- Konten Manual -->
+        <div id="panduanManualContent" class="space-y-4 pb-10 text-left"></div>
+        
+        <!-- Konten KPI -->
+        <div id="panduanKpiContent" class="space-y-4 pb-10 text-left hidden"></div>
       </div>
     </div>
 
@@ -1408,6 +1420,8 @@
         }
         if (id === 'modalPanduan') {
           renderPanduan();
+          renderPanduanManual();
+          switchPanduanTab('manual');
         }
       }
     }
@@ -4491,9 +4505,119 @@
 
         </div>
       `;
-
-      const container = document.getElementById('panduanContent');
+      const container = document.getElementById('panduanKpiContent'); // Ubah target ke KPI
       if (container) container.innerHTML = html;
+    }
+
+    function switchPanduanTab(tab) {
+      const isManual = tab === 'manual';
+      document.getElementById('panduanManualContent').classList.toggle('hidden', !isManual);
+      document.getElementById('panduanKpiContent').classList.toggle('hidden', isManual);
+      document.getElementById('panduanPeriode').classList.toggle('hidden', isManual);
+      
+      const btnManual = document.getElementById('tabPanduanManual');
+      const btnKpi = document.getElementById('tabPanduanKPI');
+      
+      if (isManual) {
+        btnManual.className = 'flex-1 py-2 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm transition';
+        btnKpi.className = 'flex-1 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition';
+      } else {
+        btnKpi.className = 'flex-1 py-2 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm transition';
+        btnManual.className = 'flex-1 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition';
+      }
+    }
+
+    function renderPanduanManual() {
+      const container = document.getElementById('panduanManualContent');
+      if (!container) return;
+
+      const html = `
+        <div class="space-y-4">
+          <div class="bg-blue-50 border border-blue-100 p-3 rounded-xl mb-2">
+            <p class="text-xs text-blue-800 leading-relaxed">
+              Selamat datang di <strong>Rekap Kuliner</strong>! Aplikasi ini mencatat keuangan, stok, dan penjualan secara otomatis. Ikuti panduan urutan di bawah ini dari atas ke bawah.
+            </p>
+          </div>
+
+          <div class="relative pl-6 border-l-2 border-slate-200 space-y-6 mt-4">
+            
+            <!-- Langkah 1 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-slate-800 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">1</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Pengaturan Awal (Wajib)</h4>
+              <p class="text-xs text-slate-600 mb-1"><strong>Cara Pakai:</strong> Buka menu <strong>⚙️ Pengaturan</strong> (ikon gear kanan atas).</p>
+              <p class="text-xs text-slate-600"><strong>Cara Mengisi:</strong> Klik <strong>☁️ Sync Sekarang</strong>, lalu masukkan Token rahasia dari Apps Script agar data otomatis tersimpan ke Google Spreadsheet. Klik <strong>📲 Install PWA</strong> agar aplikasi bisa diinstal di HP.</p>
+            </div>
+
+            <!-- Langkah 2 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-slate-800 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">2</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Daftarkan Bahan (Master TMP)</h4>
+              <p class="text-xs text-slate-600 mb-1"><strong>Cara Pakai:</strong> Di halaman <strong>Pengaturan</strong>, isi form <strong>Tambah Referensi TMP</strong>.</p>
+              <p class="text-xs text-slate-600"><strong>Cara Mengisi:</strong> Isi <em>Nama Bahan</em> (misal: Ayam), <em>Kemasan</em> (misal: 1 kg), <em>Mode</em> (Pilih Porsi untuk bahan padat, Persen untuk gas/minyak), dan <em>Kategori</em>. TMP ini berfungsi agar saat Anda belanja, nama bahan muncul sebagai saran otomatis.</p>
+            </div>
+
+            <!-- Langkah 3 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-amber-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">3</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Catat Belanja (Tambah Stok)</h4>
+              <p class="text-xs text-slate-600 mb-1"><strong>Cara Pakai:</strong> Buka halaman <strong>Belanja</strong> dan klik <strong>➕ Beli Hari ini</strong>.</p>
+              <p class="text-xs text-slate-600"><strong>Cara Mengisi:</strong> Ketik nama bahan (pilih dari saran TMP), pilih Mode, masukkan <em>Satuan</em> (opsional), <em>Harga Beli</em> (misal: 50.000), dan <em>Jumlah Porsi/Persen</em>. Stok akan otomatis bertambah dan uang keluar akan tercatat di laporan.</p>
+            </div>
+
+            <!-- Langkah 4 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-blue-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">4</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Buat Menu & Resep</h4>
+              <p class="text-xs text-slate-600 mb-1"><strong>Cara Pakai:</strong> Buka halaman <strong>Menu</strong> dan klik <strong>➕ Tambah Menu</strong>.</p>
+              <p class="text-xs text-slate-600"><strong>Cara Mengisi:</strong> Ketik <em>Nama Menu</em> (misal: Ayam Geprek), <em>Harga Jual</em> (misal: 20.000). Lalu di bagian <em>Resep Bahan</em>, pilih bahan dari stok (misal: Ayam 1 porsi, Minyak 2%). Sistem akan otomatis menghitung <strong>Kapasitas Maksimal</strong> menu yang bisa Anda jual hari ini.</p>
+            </div>
+
+            <!-- Langkah 5 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-emerald-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">5</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Catat Penjualan (Kasir)</h4>
+              <p class="text-xs text-slate-600 mb-1"><strong>Cara Pakai:</strong> Buka halaman <strong>Jual</strong> dan klik <strong>🧾 Catat Penjualan</strong>.</p>
+              <p class="text-xs text-slate-600"><strong>Cara Mengisi:</strong> Pilih menu dari dropdown, masukkan <em>Porsi Terjual</em> (misal: 2), lalu klik <strong>➕ Tambah ke Keranjang</strong> lalu <strong>💾 Simpan</strong>. Stok bahan resep akan otomatis terpotong di belakang layar dan Omzet Anda bertambah.</p>
+            </div>
+
+            <!-- Langkah 6 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-rose-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">6</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Catat Basi & Rencana</h4>
+              <p class="text-xs text-slate-600 mb-1"><strong>Basi:</strong> Di halaman <strong>Jual</strong>, klik <strong>⚠️ Catat Bahan Keluar</strong>. Pilih status "Basi" atau "Dipakai Sendiri", lalu pilih bahan yang dibuang. Stok otomatis terpotong.</p>
+              <p class="text-xs text-slate-600"><strong>Rencana:</strong> Di halaman <strong>Belanja</strong>, klik <strong>📝 Rencana Beli</strong>. Masukkan nama barang dan perkiraan harga untuk daftar belanja esok hari.</p>
+            </div>
+
+            <!-- Langkah 7 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-purple-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">7</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Fitur Canggih: Suara & Teks</h4>
+              <p class="text-xs text-slate-600 mb-2">Klik ikon <strong>🎤 (Mic)</strong> di pojok kanan bawah untuk bicara atau pilih tab <strong>⌨️ Ketik</strong>. Anda tidak perlu buka form manual, cukup ucapkan/ketik perintah dengan format:</p>
+              
+              <div class="bg-slate-50 border border-slate-200 p-2.5 rounded-lg space-y-2 text-[11px]">
+                <div><strong class="text-blue-700">1. Belanja (Multi-item):</strong> <br> "Beli ayam 1 kg 20000 dan bumbu 5000"</div>
+                <div><strong class="text-emerald-700">2. Buat Bahan (Otomatis masuk TMP):</strong> <br> "Buat bahan beras 1 liter 20000"</div>
+                <div><strong class="text-purple-700">3. Buat Menu + Resep (Otomatis):</strong> <br> "Buat menu es teh 5000 bahan teh dan gula"</div>
+                <div><strong class="text-amber-700">4. Jual Menu:</strong> <br> "Jual ayam geprek 2 porsi"</div>
+                <div><strong class="text-rose-700">5. Basi / Makan:</strong> <br> "Basi ayam 1 porsi" atau "Makan ayam 1"</div>
+                <div><strong class="text-slate-700">6. Rencana Belanja:</strong> <br> "Rencana beli beras 10 kg 100000"</div>
+                <div class="text-[10px] text-slate-500 italic mt-1">*Jika nama bahan mirip (misal: Mie), sistem akan memunculkan pilihan. Klik salah satu, lalu klik ✅ Proses Semua.</div>
+              </div>
+            </div>
+
+            <!-- Langkah 8 -->
+            <div class="relative">
+              <div class="absolute -left-[31px] bg-teal-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">8</div>
+              <h4 class="text-sm font-extrabold text-slate-800 mb-1">Laporan & Pemulihan Data</h4>
+              <p class="text-xs text-slate-600 mb-1"><strong>Laporan:</strong> Buka halaman <strong>Laporan</strong> untuk melihat Ringkasan KPI, Laba Rugi, Menu Terlaris, dan Bahan Paling Basi. Bisa dicetak lewat tombol 🖨️ Cetak PDF.</p>
+              <p class="text-xs text-slate-600"><strong>Pemulihan:</strong> Jika salah hapus data, buka <strong>Pengaturan > 🔄 Tong Sampah</strong> dan klik "Pulihkan".</p>
+            </div>
+
+          </div>
+        </div>
+      `;
+      container.innerHTML = html;
     }
 
     function renderStokDanRiwayatBelanja(rentang) {
@@ -5566,21 +5690,40 @@
         if (voiceState.userStopped) return;
         
         if (voiceState.finalTranscript.trim()) {
-          // LOGIKA LAMA: Potong teks yang sudah pernah diproses sebelumnya
-          const parsedTexts = voiceState.parsedItems.map(i => i.raw);
-          let newText = voiceState.finalTranscript.trim();
-          
-          if (parsedTexts.length > 0) {
-             const joined = parsedTexts.join(' dan ');
-             // Buang teks lama, sisakan teks baru
-             newText = newText.replace(joined, '').replace(/^dan\s+/i, '').trim();
+          let fullText = voiceState.finalTranscript.trim();
+          let textToProcess = fullText;
+
+          // Jika sudah ada item yang diproses sebelumnya, kita harus menyaring teks lama
+          if (voiceState.parsedItems.length > 0) {
+             // LOGIKA "DAN": Jika ada kata "dan", ambil teks setelah "dan" pertama
+             const firstDanIndex = fullText.toLowerCase().indexOf(' dan ');
+             
+             if (firstDanIndex !== -1) {
+                 // Ambil teks setelah "dan"
+                 textToProcess = fullText.substring(firstDanIndex + 5); 
+             } else {
+                 // Fallback: Jika tidak pakai "dan", potong teks berdasarkan item terakhir
+                 const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
+                 const matchIndex = fullText.toLowerCase().lastIndexOf(lastItem.raw.toLowerCase());
+                 if (matchIndex !== -1) {
+                     textToProcess = fullText.substring(matchIndex + lastItem.raw.length);
+                 }
+             }
           }
-          
-          if (newText) {
-            prosesTeksKeDaftar(newText);
+
+          textToProcess = textToProcess.replace(/^\s*dan\s+/i, '').trim();
+
+          if (textToProcess) {
+            prosesTeksKeDaftar(textToProcess);
           } else {
              document.getElementById('voiceStatus').textContent = 'Berhasil ditambahkan. Klik "Proses Semua" atau rekam lagi.';
           }
+          
+          // KOSONGKAN MEMORI LAYAR
+          voiceState.finalTranscript = '';
+          document.getElementById('voiceTranscriptFinal').textContent = '';
+          document.getElementById('voiceTranscriptBox').classList.add('hidden');
+          document.getElementById('voiceLiveText').textContent = '';
         } else {
           document.getElementById('voiceStatus').textContent = 'Belum ada suara. Ketuk mikrofon lagi.';
         }
