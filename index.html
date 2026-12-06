@@ -714,25 +714,34 @@
 
      <!-- Modal Panduan Dinamis -->
     <div id="modalPanduan" class="modal-sheet hidden">
-      <div class="modal-sheet-content w-full max-h-[85vh] overflow-y-auto">
-        <div class="flex justify-between items-center mb-4">
-          <h2 class="text-sm font-extrabold text-slate-900">📖 Buku Panduan Aplikasi</h2>
-          <button type="button" onclick="tutupModalSheet('modalPanduan')" class="text-slate-400 text-2xl font-bold">&times;</button>
-        </div>
+      <!-- Tambahkan flex-col agar header dan konten terpisah -->
+      <div class="modal-sheet-content w-full max-h-[85vh] flex flex-col">
         
-        <!-- Tab Panduan -->
-        <div class="flex bg-slate-100 p-1 rounded-xl mb-4">
-          <button id="tabPanduanManual" onclick="switchPanduanTab('manual')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm transition">📖 Cara Pakai</button>
-          <button id="tabPanduanKPI" onclick="switchPanduanTab('kpi')" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition">📊 Penjelasan KPI</button>
+        <!-- Bagian Header (Tidak ikut ter-scroll) -->
+        <div class="shrink-0 pb-3 border-b border-slate-100">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-sm font-extrabold text-slate-900">📖 Buku Panduan Aplikasi</h2>
+            <button type="button" onclick="tutupModalSheet('modalPanduan')" class="text-slate-400 text-2xl font-bold">&times;</button>
+          </div>
+          
+          <!-- Tab Panduan -->
+          <div class="flex bg-slate-100 p-1 rounded-xl">
+            <button id="tabPanduanManual" onclick="switchPanduanTab('manual')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm transition">📖 Cara Pakai</button>
+            <button id="tabPanduanKPI" onclick="switchPanduanTab('kpi')" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition">📊 Penjelasan KPI</button>
+          </div>
         </div>
 
-        <div class="text-[10px] font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg inline-block mb-3 hidden" id="panduanPeriode">Periode</div>
-        
-        <!-- Konten Manual -->
-        <div id="panduanManualContent" class="space-y-4 pb-24 text-left"></div>
-        
-        <!-- Konten KPI -->
-        <div id="panduanKpiContent" class="space-y-4 pb-10 text-left hidden"></div>
+        <!-- Bagian Konten (Hanya bagian ini yang di-scroll) -->
+        <div class="flex-1 overflow-y-auto pt-4 pr-1">
+          <div class="text-[10px] font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg inline-block mb-3 hidden" id="panduanPeriode">Periode</div>
+          
+          <!-- Konten Manual -->
+          <div id="panduanManualContent" class="space-y-4 pb-20 text-left"></div>
+          
+          <!-- Konten KPI -->
+          <div id="panduanKpiContent" class="space-y-4 pb-20 text-left hidden"></div>
+        </div>
+
       </div>
     </div>
 
@@ -5339,7 +5348,7 @@
               <td style="${tdStyle} text-align:center; color:green; font-weight:bold;">${Math.round(margin)}%</td>
               <td style="${tdStyle} text-align:center; color:#d97706; font-weight:bold;">${Math.round(foodCost)}%</td>
               <td style="${tdStyle} text-align:center; color:blue; font-weight:bold;">${formatRupiah(omzet / (jualPeriode.length || 1))}</td>
-              <td style="${tdStyle} text-align:center; color:red; font-weight:bold;">${Math.round(pemborasan)}%</td>
+              <td style="${tdStyle} text-align:center; color:red; font-weight:bold;">${Math.round(pemborosan)}%</td>
             </tr>
           </table>
 
