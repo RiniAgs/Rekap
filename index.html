@@ -604,7 +604,7 @@
         <div class="grid grid-cols-2 gap-3 mb-4">
           <button type="button" id="btnSyncSekarang" onclick="handleSyncButton()" class="px-3.5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-sm w-full">☁️ Sync Sekarang</button>
           <button type="button" id="btnInstallApp" onclick="klikInstallAplikasi()" class="px-3.5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition shadow-sm w-full">📲 Install PWA</button>
-          <button type="button" onclick="exportExcel()" class="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm w-full">📥 Download Excel</button>
+          <button type="button" onclick="bukaModalExportExcel()" class="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm w-full">📥 Download Excel</button>
           <button type="button" onclick="bukaModalTrash()" class="px-3.5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold transition w-full">🔄 Tong Sampah</button>
         </div>
         <button type="button" onclick="konfirmasiKosongkanSemua()" class="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition mb-4">🗑️ Kosongkan Data Lokal</button>
@@ -964,6 +964,27 @@
           </div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs">💾 Simpan Stok</button>
         </form>
+      </div>
+    </div>
+
+    <!-- Modal Export Excel -->
+    <div id="modalExportExcel" class="modal-sheet hidden">
+      <div class="modal-sheet-content w-full max-w-sm">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-extrabold text-slate-900">📥 Download Laporan Excel</h2>
+          <button type="button" onclick="tutupModalSheet('modalExportExcel')" class="text-slate-400 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Dari Tanggal</label>
+            <input type="date" id="exportStartDate" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Sampai Tanggal</label>
+            <input type="date" id="exportEndDate" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold outline-none">
+          </div>
+          <button type="button" onclick="prosesDownloadExcel()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition shadow-sm mt-2">📥 Download Sekarang</button>
+        </div>
       </div>
     </div>
 
@@ -5316,8 +5337,10 @@
     // =========================================================
     // EXPORT CSV & KOSONGKAN
     // =========================================================
-    function exportExcel() {
-      const rentang = getRentangPeriode();
+    function exportExcel(startStr = null, endStr = null) {
+      const rentang = (startStr && endStr)
+        ? { start: startStr, end: endStr, label: formatTanggalSingkat(startStr) + ' s/d ' + formatTanggalSingkat(endStr) }
+        : getRentangPeriode();
       const jualPeriode = state.penjualanList.filter(j => inPeriode(j.tanggal, rentang));
       const keluarPeriode = state.statusKeluarList.filter(k => inPeriode(k.tanggal, rentang));
       const belanjaPeriode = state.riwayatBelanja.filter(b => inPeriode(b.tanggal, rentang));
@@ -5653,6 +5676,24 @@
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('File Excel Laporan Lengkap berhasil diunduh.');
+    }
+    
+    function bukaModalExportExcel() {
+      const rentang = getRentangPeriode();
+      document.getElementById('exportStartDate').value = rentang.start || getTodayYMD();
+      document.getElementById('exportEndDate').value = rentang.end || getTodayYMD();
+      bukaModalSheet('modalExportExcel');
+    }
+
+    function prosesDownloadExcel() {
+      const start = document.getElementById('exportStartDate').value;
+      const end = document.getElementById('exportEndDate').value;
+      if (!start || !end) { showToast('Pilih tanggal dengan benar.', 'error'); return; }
+      
+      tutupModalSheet('modalExportExcel');
+      setTimeout(() => {
+        exportExcel(start, end);
+      }, 350); // Tunggu animasi modal tertutup
     }
 
     function simpanTrash() {
@@ -6759,9 +6800,10 @@
         cek("KPI Omzet dirender dengan benar", kpiOmzet !== "" && kpiOmzet !== null);
 
         try {
-          exportCSV();
-          cek("Fungsi Export CSV berjalan", true);
-        } catch (e) { cek("Fungsi Export CSV berjalan", false); }
+          bukaModalExportExcel();
+          cek("Modal Export Excel berjalan", !document.getElementById('modalExportExcel').classList.contains('hidden'));
+          tutupModalSheet('modalExportExcel');
+        } catch (e) { cek("Modal Export Excel berjalan", false); }
 
         // Hapus & Restore Stok
         const ayamPremium = state.bahanStok.find(b => b.nama === "Ayam Premium");
