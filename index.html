@@ -820,7 +820,7 @@
           <div id="voiceChatContainer" class="flex-1 overflow-y-auto space-y-3 pb-24 px-1">
             <div class="flex justify-start">
               <div class="bg-slate-100 text-slate-800 text-xs px-3 py-2 rounded-2xl rounded-tl-sm max-w-[85%]">
-                Halo! Mau input apa hari ini? (Buat Menu / Beli / Jual / Basi / Makan)
+                Halo! Mau input apa hari ini? (Buat Menu / Beli / Jual / Basi / Makan / Rencana)
               </div>
             </div>
           </div>
@@ -6331,7 +6331,7 @@
       voiceState.userStopped = false;
       const container = document.getElementById('voiceChatContainer');
       if (container) {
-        container.innerHTML = `<div class="flex justify-start"><div class="bg-slate-100 text-slate-800 text-xs px-3 py-2 rounded-2xl rounded-tl-sm max-w-[85%]">Halo! Mau input apa hari ini? (Buat Menu / Beli / Jual / Basi / Makan)</div></div>`;
+        container.innerHTML = `<div class="flex justify-start"><div class="bg-slate-100 text-slate-800 text-xs px-3 py-2 rounded-2xl rounded-tl-sm max-w-[85%]">Halo! Saya Asisten Rekap Kuliner Anda. Ada yang bisa saya bantu hari ini? Silakan sebutkan perintahnya (misal: "Beli ayam" atau "Jual bakso").</div></div>`;
       }
       document.getElementById('btnFinishVoice').classList.add('hidden');
       document.getElementById('btnFinishVoice').classList.remove('flex');
@@ -6364,25 +6364,62 @@
       if (/^(selesai|simpan|cukup|sudah)$/i.test(teks)) { eksekusiVoiceWizard(); return; }
       if (/^(batal|ulang)$/i.test(teks)) { resetVoiceWizard(); balasSistem('Obrolan direset. Mau input apa?'); return; }
 
-      // 2. Perintah Koreksi
+      // --- Bagian 1: Koreksi (Salah) ---
       if (/^(salah|ralat|bukan|koreksi)/i.test(teks)) {
         let sisaTeks = teks.replace(/^(salah|ralat|bukan|koreksi)\s*/i, '').trim();
         if (sisaTeks.includes('jumlah') || sisaTeks.includes('qty')) { 
             voiceWizard.data.qty = null; voiceWizard.step = 'EXTRACT'; 
-            balasSistem(`Oke, ${voiceWizard.data.nama} & Harga aman. Berapa jumlah yang benar?`); 
+            balasSistem(`Tentu, mari kita perbaiki. Nama dan harganya tetap aman. Berapa jumlah yang benar?`); 
         }
         else if (sisaTeks.includes('harga')) { 
             voiceWizard.data.harga = null; voiceWizard.step = 'EXTRACT'; 
-            balasSistem(`Oke, ${voiceWizard.data.nama} & Jumlah aman. Berapa harga yang benar?`); 
+            balasSistem(`Baik, saya perbaiki harganya. Berapa harga yang sebenarnya?`); 
         }
         else if (sisaTeks.includes('nama')) { 
             voiceWizard.data.nama = ''; voiceWizard.step = 'EXTRACT'; 
-            balasSistem('Oke, siapa nama yang benar?'); 
+            balasSistem('Oke, mohon sebutkan nama barang atau menu yang benar.'); 
         }
         else { 
             if (sisaTeks) { teks = sisaTeks; } 
-            else { balasSistem('Apa yang mau dikoreksi? (Salah Jumlah / Salah Harga / Salah Nama)'); return; }
+            else { balasSistem('Mohon maaf, bagian mana yang ingin diperbaiki? Nama, Jumlah, atau Harga?'); return; }
         }
+      }
+
+      // --- Bagian 2: Intent Awal ---
+      if (!aksi) {
+          balasSistem('Maaf, saya belum mengenali perintah itu. Silakan awali dengan kata: Beli, Jual, Basi, Makan, Buat Menu, atau Rencana.');
+          return;
+      }
+
+      // --- Bagian 3: Pertanyaan Kelengkapan Data ---
+      // (Cari di dalam blok validasi / D. VALIDASI & TANYA YANG KURANG)
+      if (!voiceWizard.data.nama) {
+          balasSistem('Baik, apa nama barang atau menu yang dimaksud?');
+          return;
+      }
+
+      if (voiceWizard.intent === 'buat-menu') {
+          if (voiceWizard.data.harga === null) {
+              if (/tanpa harga|gratis|0/i.test(teks)) {
+                  voiceWizard.data.harga = 0;
+              } else {
+                  balasSistem(`Berapa harga jual untuk menu ${voiceWizard.data.nama}? (Sebutkan 'tanpa harga' jika ini hanya bahan pendukung)`);
+                  return;
+              }
+          }
+          voiceWizard.step = 'BAHAN_MENU';
+          balasSistem(`Siap, menu ${voiceWizard.data.nama} sudah dicatat. Sekarang, sebutkan bahan-bahannya satu per satu ya. Ucapkan 'Selesai' jika sudah.`);
+          return;
+      }
+
+      if (butuhQty && voiceWizard.data.qty === null) {
+          balasSistem(`Berapa banyak ${voiceWizard.data.nama} yang ingin dicatat?`);
+          return;
+      }
+
+      if (butuhHarga && voiceWizard.data.harga === null) {
+          balasSistem(`Baik, kira-kira berapa nominal harga untuk ${voiceWizard.data.nama}?`);
+          return;
       }
 
       // 3. TENTUKAN INTENT (Wajib di awal)
@@ -6503,7 +6540,7 @@
         let namaBahan = teks.replace(/^(dan|terus|tambah|bahan)\s+/i, '').trim();
         voiceWizard.data.resep.push({ nama: namaBahan, takaran: 1 });
         tambahChat('system', `✅ ${namaBahan} ditambahkan ke resep.`);
-        balasSistem('Lagi? Atau selesai?');
+        balasSistem('Oke, ada bahan lain lagi? Atau kita selesaikan?');
         return;
       }
 
@@ -6533,7 +6570,7 @@
         if (/^(tambah|lagi|ya|iya)/i.test(teks)) { 
             voiceWizard.data.nama = ''; voiceWizard.data.qty = null; voiceWizard.data.harga = null; voiceWizard.data.unit = '';
             voiceWizard.step = 'EXTRACT'; 
-            balasSistem('Oke, apa lagi?'); 
+            balasSistem('Siap, silakan sebutkan item berikutnya.'); 
         } else if (/^(selesai|cukup|sudah|tidak|engga|no)$/i.test(teks)) { 
             eksekusiVoiceWizard(); 
         } else { 
@@ -6543,7 +6580,6 @@
         }
         return;
       }
-    }
 
     function konfirmasiData() {
       voiceWizard.step = 'KONFIRMASI';
@@ -6567,7 +6603,7 @@
       
       tambahChat('system', info);
       voiceWizard.step = 'NEXT';
-      balasSistem('Mantap. Mau tambah lagi atau Selesai?');
+      balasSistem('Baik, data sudah saya simpan sementara. Apakah ada yang mau ditambahkan lagi, atau kita selesaikan sekarang?');
       
       const listSementara = voiceWizard.data.list;
       voiceWizard.data = { nama: '', qty: null, unit: '', harga: null, resep: [], list: listSementara };
