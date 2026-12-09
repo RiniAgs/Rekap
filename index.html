@@ -786,14 +786,26 @@
       </div>
     </div>
 
-    <!-- Modal Voice Command (Chat Wizard & Text Mode) -->
+    <!-- Modal Voice Command (Chat Wizard) -->
     <div id="modalVoice" class="modal-sheet hidden">
       <div class="modal-sheet-content w-full max-w-md flex flex-col h-[85vh] relative">
         
         <!-- Header -->
         <div class="flex justify-between items-center mb-3 shrink-0">
           <h2 class="text-sm font-extrabold text-slate-900">🎤 Asisten Suara</h2>
-          <button type="button" onclick="tutupModalVoice()" class="text-slate-400 text-2xl font-bold">&times;</button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleHintVoice()" class="text-blue-500 hover:text-blue-700 text-lg font-bold" title="Panduan Singkat">ℹ️</button>
+            <button type="button" onclick="tutupModalVoice()" class="text-slate-400 text-2xl font-bold">&times;</button>
+          </div>
+        </div>
+
+        <!-- Kotak Panduan Singkat (Tersembunyi) -->
+        <div id="voiceHintBox" class="hidden shrink-0 bg-blue-50 border border-blue-100 rounded-xl p-3 mb-3 text-[11px] text-blue-800 leading-relaxed">
+          <strong class="block mb-1">Panduan Singkat:</strong>
+          - Ucapkan langsung: <em>"Beli Ayam 1 kg 20 ribu"</em> (bisa sekaligus).<br>
+          - Jika salah: <em>"Salah jumlah"</em> atau <em>"Salah harga"</em>.<br>
+          - Jika sudah selesai: Ucapkan <em>"Selesai"</em> atau klik tombol <strong>Simpan</strong>.<br>
+          - Menambah bahan lain: Ucapkan <em>"Tambah [Nama Bahan]"</em>.
         </div>
 
         <!-- Tab Mode -->
@@ -853,40 +865,6 @@
           </div>
         </div>
 
-      </div>
-    </div>
-
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-left mb-3 max-h-60 overflow-y-auto">
-          <h3 class="text-[11px] font-extrabold text-slate-800 mb-2 border-b border-slate-200 pb-1">💡 Kamus Perintah</h3>
-          <div class="text-[10px] text-slate-600 space-y-2 leading-relaxed">
-            <div>
-              <strong class="text-slate-800">Aksi Utama:</strong>
-              <ul class="list-disc pl-4 mt-1 space-y-0.5">
-                <li><strong>Belanja:</strong> "Beli", "Tambah", "Catat"</li>
-                <li><strong>Rencana:</strong> "Rencana", "Wishlist"</li>
-                <li><strong>Jual:</strong> "Jual", "Laku", "Terjual"</li>
-                <li><strong>Basi:</strong> "Basi", "Buang", "Rusak"</li>
-                <li><strong>Makan:</strong> "Makan", "Pakai"</li>
-              </ul>
-            </div>
-            <div class="bg-amber-50 p-2 rounded-lg border border-amber-200">
-              <strong class="text-amber-800 block mb-1">Belanja & Rencana:</strong>
-              Porsi <strong>otomatis</strong> dari TMP. Anda hanya bisa menambahkan <strong>Satuan</strong> (opsional) dan <strong>Harga</strong>.
-              <br><span class="italic">"Beli ayam setengah kilo 50000"</span>
-            </div>
-            <div>
-              <strong class="text-slate-800">Jual & Basi/Makan:</strong> <br>
-              Sebutkan porsi jika perlu (misal: "Jual bakso 2 porsi dan mie ayam").
-            </div>
-            <div>
-              <strong class="text-slate-800">Multi-Item:</strong> <br>
-              Gunakan kata "dan". <br>
-              <span class="italic text-slate-500">"Beli ayam dan bumbu dan minyak"</span>
-            </div>
-          </div>
-        </div>
-
-        <button type="button" onclick="tutupModalVoice()" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Tutup</button>
       </div>
     </div>
 
@@ -6248,6 +6226,11 @@
     let voiceRecognition = null;
     let currentInputMode = 'voice';
     let isTtsEnabled = true; 
+
+    function toggleHintVoice() {
+      const box = document.getElementById('voiceHintBox');
+      if (box) box.classList.toggle('hidden');
+    }
     
     // State untuk Voice (Wizard)
     let voiceState = {
