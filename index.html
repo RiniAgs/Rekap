@@ -1165,9 +1165,9 @@
             <input type="text" inputmode="numeric" id="menuHargaInput" placeholder="Contoh: 12.000" required oninput="this.value = formatRibuanInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:bg-white focus:border-blue-500 outline-none">
           </div>
           <div class="w-full">
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">Resep Bahan (Per 1 Porsi Menu)</label>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">Resep Bahan & Sub-Menu (Per 1 Porsi)</label>
             <select id="selectBahanMenu" onchange="tambahBahanMenu(this.value); this.value='';" class="w-full mb-2 text-xs bg-white border border-slate-200 rounded-lg p-2 text-slate-700 outline-none font-semibold">
-              <option value="">+ Pilih Bahan untuk Ditambahkan</option>
+              <option value="">+ Pilih Bahan / Sub-Menu untuk Ditambahkan</option>
             </select>
             <div id="listBahanMenuResep" class="space-y-1.5 max-h-56 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200 w-full">
               <div class="text-[10px] text-slate-400 text-center py-2 italic">Belum ada bahan dipilih.</div>
@@ -6231,7 +6231,7 @@
       const box = document.getElementById('voiceHintBox');
       if (box) box.classList.toggle('hidden');
     }
-    
+
     // State untuk Voice (Wizard)
     let voiceState = {
       listening: false,
