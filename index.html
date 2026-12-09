@@ -3226,6 +3226,31 @@
       );
     }
 
+    // Fungsi untuk melacak bahan dasar dari sebuah resep (termasuk jika resepnya berisi menu lain)
+    function dapatkanBahanDasar(resep, multiplier = 1, visited = new Set()) {
+      let hasil = [];
+      if (!Array.isArray(resep)) return hasil;
+      
+      resep.forEach(r => {
+        // Cari apakah bahan ini sebenarnya adalah sebuah Menu (menggunakan prefix MN- atau cocokkan namanya)
+        let subMenu = state.menuList.find(m => m.id === r.bahanId.replace('MN-', '') || m.id === r.bahanId || m.nama === r.bahanNama);
+
+        if (subMenu && Array.isArray(subMenu.resep) && !visited.has(subMenu.id)) {
+           visited.add(subMenu.id); // Mencegah infinite loop jika menu saling memakai
+           const qtyMultiplier = multiplier * (parseFloat(r.takaran) || 0);
+           const subHasil = dapatkanBahanDasar(subMenu.resep, qtyMultiplier, new Set(visited));
+           hasil = hasil.concat(subHasil);
+        } else {
+           hasil.push({ 
+             bahanId: r.bahanId, 
+             bahanNama: r.bahanNama, 
+             takaran: (parseFloat(r.takaran) || 0) * multiplier 
+           });
+        }
+      });
+      return hasil;
+    }
+
     // =========================================================
     // MENU & KAPASITAS
     // =========================================================
@@ -3242,9 +3267,10 @@
 
     function hitungKapasitasMenu(resep) {
       if (!Array.isArray(resep) || resep.length === 0) return 0;
+      const flatResep = dapatkanBahanDasar(resep, 1); // <-- Gunakan bahan dasar
       let maxPorsi = Infinity;
       let ada = false;
-      resep.forEach(r => {
+      flatResep.forEach(r => {
         const takaran = parseFloat(r.takaran) || 0;
         if (takaran > 0) {
           ada = true;
@@ -3287,14 +3313,14 @@
 
     function hitungModalPerPorsiMenu(resep) {
       if (!Array.isArray(resep) || resep.length === 0) return 0;
+      const flatResep = dapatkanBahanDasar(resep, 1); // <-- Gunakan bahan dasar
       let total = 0;
-      resep.forEach(r => {
+      flatResep.forEach(r => {
         const takaran = parseFloat(r.takaran) || 0;
         if (takaran > 0) {
           const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
           if (bahan) {
             if (bahan.mode === 'persen') {
-              // Modal = (Total Modal Bahan / 100) * Takaran (%)
               total += (bahan.totalModal / 100) * takaran;
             } else {
               const totalPorsiAwal = (parseInt(bahan.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
@@ -3310,22 +3336,33 @@
     function renderDropdownBahanMenu() {
       const sel = document.getElementById('selectBahanMenu');
       if (!sel) return;
-      sel.innerHTML = '<option value="">+ Pilih Bahan untuk Ditambahkan</option>';
+      sel.innerHTML = '<option value="">+ Pilih Bahan / Sub-Menu untuk Ditambahkan</option>';
 
       const usedIds = currentResepMenu.map(r => r.bahanId);
       const stokNames = state.bahanStok.map(b => b.nama.toLowerCase());
 
+      // 1. Bahan dari Stok
       state.bahanStok.forEach(b => {
         if (usedIds.includes(b.id)) return;
         const sisa = b.mode === 'persen' ? `${b.persenSisa}%` : `${b.sisaPorsi} porsi`;
         sel.innerHTML += `<option value="${b.id}">${esc(b.nama)} (${sisa})</option>`;
       });
 
+      // 2. Bahan TMP (Kosong)
       state.masterTMP.forEach(t => {
         const tmpId = 'TMP-' + t.id;
         if (stokNames.includes(t.nama.toLowerCase())) return;
         if (usedIds.includes(tmpId)) return;
         sel.innerHTML += `<option value="${tmpId}">${esc(t.nama)} (TMP - Stok Kosong)</option>`;
+      });
+
+      // 3. Bahan Jadi (Menu yang sudah ada)
+      state.menuList.forEach(m => {
+        if (editMenuId && m.id === editMenuId) return; // Cegah menu pakai dirinya sendiri
+        const menuId = 'MN-' + m.id;
+        if (usedIds.includes(menuId) || usedIds.includes(m.id)) return;
+        const cap = hitungKapasitasMenu(m.resep);
+        sel.innerHTML += `<option value="${menuId}">[MENU] ${esc(m.nama)} (Max ${cap} porsi)</option>`;
       });
     }
 
@@ -3340,11 +3377,16 @@
       }
 
       container.innerHTML = currentResepMenu.map((r, idx) => {
+        const isMenu = r.bahanId.startsWith('MN-') || state.menuList.some(m => m.id === r.bahanId);
         const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
-        const isPersen = bahan && bahan.mode === 'persen';
-        const sisaText = bahan
-          ? (isPersen ? `${bahan.persenSisa}%` : `${bahan.sisaPorsi} porsi`)
-          : 'Stok Kosong';
+        let sisaText = 'Stok Kosong';
+
+        if (isMenu) {
+            const subMenu = state.menuList.find(m => m.id === r.bahanId.replace('MN-','') || m.nama === r.bahanNama);
+            if (subMenu) sisaText = `[MENU] Max ${hitungKapasitasMenu(subMenu.resep)} porsi`;
+        } else if (bahan) {
+            sisaText = bahan.mode === 'persen' ? `${bahan.persenSisa}%` : `${bahan.sisaPorsi} porsi`;
+        }
 
         return `
           <div class="flex items-center justify-between gap-2 bg-white p-2 rounded border border-slate-100">
@@ -3377,6 +3419,12 @@
         if (!tmp) return;
         nama = tmp.nama;
         mode = tmp.mode || 'porsi';
+      } else if (bahanId.startsWith('MN-')) {
+        const menuId = bahanId.replace('MN-', '');
+        const menu = state.menuList.find(m => m.id === menuId);
+        if (!menu) return;
+        nama = menu.nama;
+        mode = 'porsi';
       } else {
         const bahan = state.bahanStok.find(b => b.id === bahanId);
         if (!bahan) return;
@@ -3533,9 +3581,16 @@
       }
 
       container.innerHTML = currentResepJual.map((r, idx) => {
+        const isMenu = r.bahanId.startsWith('MN-') || state.menuList.some(m => m.id === r.bahanId);
         const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
         let sisaText = '0';
-        if (bahan) sisaText = bahan.mode === 'persen' ? `${bahan.persenSisa}%` : `${bahan.sisaPorsi} porsi`;
+        
+        if (isMenu) {
+            const subMenu = state.menuList.find(m => m.id === r.bahanId.replace('MN-','') || m.nama === r.bahanNama);
+            if (subMenu) sisaText = `[MENU] Max ${hitungKapasitasMenu(subMenu.resep)} porsi`;
+        } else if (bahan) {
+            sisaText = bahan.mode === 'persen' ? `${bahan.persenSisa}%` : `${bahan.sisaPorsi} porsi`;
+        }
         
         return `
           <div class="flex items-center justify-between gap-2 bg-white p-1.5 rounded border border-slate-100">
@@ -3597,7 +3652,9 @@
       const harga = parseRibuanInput(document.getElementById('jualHargaInput').value);
       
       let modalPerPorsi = 0;
-      currentResepJual.forEach(r => {
+      const flatJual = dapatkanBahanDasar(currentResepJual, 1); // <-- Flatten
+      
+      flatJual.forEach(r => {
         const takaran = parseFloat(r.takaran) || 0;
         if (takaran > 0) {
           const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
@@ -3616,6 +3673,46 @@
 
       document.getElementById('jualRingkasanOmzet').textContent = formatRupiah(qty * harga);
       document.getElementById('jualRingkasanModal').textContent = formatRupiah(qty * modalPerPorsi);
+    }
+
+    function tambahKeKeranjang() {
+      const menuId = document.getElementById('jualMenuSelect').value;
+      const qty = Math.max(1, parseInt(document.getElementById('jualQtyInput').value, 10) || 1);
+      const harga = parseRibuanInput(document.getElementById('jualHargaInput').value);
+      const menu = state.menuList.find(m => m.id === menuId);
+
+      if (!menu) { showToast('Pilih menu terlebih dahulu!', 'error'); return; }
+      if (currentResepJual.length === 0) { showToast('Bahan tidak boleh kosong.', 'error'); return; }
+
+      let modalPerPorsi = 0;
+      const flatJual = dapatkanBahanDasar(currentResepJual, 1);
+      flatJual.forEach(r => {
+        const takaran = parseFloat(r.takaran) || 0;
+        if (takaran > 0) {
+          const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
+          if (bahan) {
+            if (bahan.mode === 'persen') {
+              modalPerPorsi += (bahan.totalModal / 100) * takaran;
+            } else {
+              const totalPorsiAwal = (parseInt(bahan.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
+              const hargaPerPorsi = totalPorsiAwal > 0 ? (bahan.totalModal / totalPorsiAwal) : 0;
+              modalPerPorsi += hargaPerPorsi * takaran;
+            }
+          }
+        }
+      });
+
+      keranjangPenjualan.push({
+        menuId: menu.id,
+        namaMenu: menu.nama,
+        qty: qty,
+        harga: harga,
+        modalBahanTerpakai: Math.round(modalPerPorsi) * qty,
+        resepAsli: JSON.parse(JSON.stringify(currentResepJual))
+      });
+
+      renderKeranjang();
+      resetFormJual();
     }
 
     function tambahKeKeranjang() {
@@ -3732,13 +3829,14 @@
       
       // 1. VALIDASI STOK
       for (const item of keranjangPenjualan) {
-        for (const r of item.resepAsli) {
+        const flatResep = dapatkanBahanDasar(item.resepAsli, 1); // <-- Flatten
+        for (const r of flatResep) {
           const butuhTotal = (parseFloat(r.takaran) || 0) * item.qty;
           if (butuhTotal <= 0) continue;
           const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
           if (!bahan) { showToast(`Bahan "${r.bahanNama}" tidak ditemukan di stok.`, 'error'); return; }
           
-          const sisaStok = Number(bahan.sisaPorsi) || 0; // Pastikan jadi angka
+          const sisaStok = Number(bahan.sisaPorsi) || 0; 
           if (bahan.mode === 'persen' && Number(bahan.persenSisa) < butuhTotal) { 
             showToast(`Gagal: Stok ${bahan.nama} tidak cukup.`, 'error'); return; 
           }
@@ -3748,13 +3846,15 @@
         }
       }
 
-      // 2. POTONG STOK & SIMPAN (Sama seperti sebelumnya, tapi tambahkan orderId & jam)
+      // 2. POTONG STOK
       const nowIso = getWaktuLokal();
       let totalTransaksiSukses = 0;
 
       keranjangPenjualan.forEach(item => {
         const consumedBatches = [];
-        item.resepAsli.forEach(r => {
+        const flatResep = dapatkanBahanDasar(item.resepAsli, 1); // <-- Flatten
+        
+        flatResep.forEach(r => {
           const butuhTotal = (parseFloat(r.takaran) || 0) * item.qty;
           if (butuhTotal <= 0) return;
           const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
@@ -6440,12 +6540,22 @@
              if (!b) return;
              const cariBahan = b.toLowerCase();
              const namaBahanRapi = b.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-             let found = state.bahanStok.find(x => x.nama.toLowerCase() === cariBahan) || state.masterTMP.find(x => x.nama.toLowerCase() === cariBahan);
-             if (!found) found = state.bahanStok.find(x => x.nama.toLowerCase().includes(cariBahan)) || state.masterTMP.find(x => x.nama.toLowerCase().includes(cariBahan));
-             if (!found) found = state.bahanStok.find(x => cariBahan.includes(x.nama.toLowerCase())) || state.masterTMP.find(x => cariBahan.includes(x.nama.toLowerCase()));
+             let found = state.bahanStok.find(x => x.nama.toLowerCase() === cariBahan) 
+                      || state.masterTMP.find(x => x.nama.toLowerCase() === cariBahan)
+                      || state.menuList.find(x => x.nama.toLowerCase() === cariBahan);
+                      
+             if (!found) found = state.bahanStok.find(x => x.nama.toLowerCase().includes(cariBahan)) 
+                            || state.masterTMP.find(x => x.nama.toLowerCase().includes(cariBahan))
+                            || state.menuList.find(x => x.nama.toLowerCase().includes(cariBahan));
+                            
+             if (!found) found = state.bahanStok.find(x => cariBahan.includes(x.nama.toLowerCase())) 
+                            || state.masterTMP.find(x => cariBahan.includes(x.nama.toLowerCase()))
+                            || state.menuList.find(x => cariBahan.includes(x.nama.toLowerCase()));
 
              if (found) {
-               if (!arrayResep.find(r => r.bahanNama.toLowerCase() === found.nama.toLowerCase())) arrayResep.push({ bahanId: found.id, bahanNama: found.nama, takaran: 1 });
+               let bId = found.id;
+               if (state.menuList.some(m => m.id === found.id)) bId = 'MN-' + found.id;
+               if (!arrayResep.find(r => r.bahanNama.toLowerCase() === found.nama.toLowerCase())) arrayResep.push({ bahanId: bId, bahanNama: found.nama, takaran: 1 });
              } else {
                const newTmpId = 'TMP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
                // Note: state.masterTMP.push() sengaja TIDAK di sini agar tidak ada side-effect saat ngetik
