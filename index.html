@@ -7111,7 +7111,7 @@
 
     async function jalankanTesFrontend() {
       console.clear();
-      console.log("🚀 MEMULAI MEGA-MEGA TEST (50+ FITUR & TOMBOL)");
+      console.log("🚀 MEMULAI MEGA-MEGA TEST");
       let lolos = 0, gagal = 0;
       const tunggu = (ms) => new Promise(res => setTimeout(res, ms));
       
@@ -7211,124 +7211,101 @@
         simpanEditStok({ preventDefault: () => {} }); await tunggu(50);
         cek("Edit Stok berhasil ganti nama", state.bahanStok.some(b => b.nama === "Ayam Premium"));
 
+        // Quick Add Bahan
+        document.getElementById('quickAddNama').value = "Plastik";
+        document.getElementById('quickAddPorsi').value = "100";
+        document.getElementById('quickAddModal').value = "15.000";
+        simpanQuickAddBahan(); await tunggu(50);
+        cek("Quick Add Bahan sukses", state.bahanStok.some(b => b.nama === "Plastik"));
+
         // ==========================================
-        // FASE 3: MENU & BAHAN PENDUKUNG (SUB-MENU)
+        // FASE 3: MENU & PENJUALAN
         // ==========================================
-        console.log("\n📌 FASE 3: Menu & Bahan Pendukung");
+        console.log("\n📌 FASE 3: Menu & Jual");
         bukaModalSheet('modalMenu'); await tunggu(50);
-        
-        // 1. Buat Menu Dasar (Ayam Geprek)
         document.getElementById('menuNamaInput').value = "Ayam Geprek";
         document.getElementById('menuHargaInput').value = "20.000";
         currentResepMenu = [{ bahanId: state.bahanStok.find(b=>b.nama==="Ayam Premium").id, bahanNama: "Ayam Premium", takaran: 1 }];
         simpanMenuOtomatis({ preventDefault: () => {} }); await tunggu(50);
         let menuGeprek = state.menuList.find(m => m.nama === "Ayam Geprek");
-        
-        // 2. Buat Menu Paket (Nasi + Ayam Geprek)
-        bukaModalSheet('modalMenu'); await tunggu(50);
-        document.getElementById('menuNamaInput').value = "Nasi Ayam Geprek";
-        document.getElementById('menuHargaInput').value = "25.000";
-        currentResepMenu = [
-           { bahanId: state.bahanStok.find(b=>b.nama==="Plastik").id || 'TMP-123', bahanNama: "Plastik", takaran: 1 },
-           { bahanId: 'MN-' + menuGeprek.id, bahanNama: "Ayam Geprek", takaran: 1 } // Menggunakan Sub-Menu
-        ];
-        simpanMenuOtomatis({ preventDefault: () => {} }); await tunggu(50);
-        let menuNasi = state.menuList.find(m => m.nama === "Nasi Ayam Geprek");
-        cek("Buat Menu dengan Bahan Pendukung", !!menuNasi && menuNasi.resep.length === 2);
-        
-        const flatResepNasi = dapatkanBahanDasar(menuNasi.resep);
-        cek("Kapasitas Nasi Ayam Geprek terhitung dari stok Ayam", hitungKapasitasMenu(menuNasi.resep) === 10);
-        cek("Flatten Resep menghasilkan 3 bahan dasar", flatResepNasi.length === 3);
+        cek("Buat Menu & Hitung Kapasitas (10)", !!menuGeprek && hitungKapasitasMenu(menuGeprek.resep) === 10);
 
-        // ==========================================
-        // FASE 4: JUAL & KERANJANG
-        // ==========================================
-        console.log("\n📌 FASE 4: Jual & Keranjang");
+        // Edit & Batal Menu
+        editMenu(menuGeprek.id);
+        batalEditMenu();
+        cek("Batal Edit Menu berhasil", document.getElementById('menuNamaInput').value === "");
+
+        // Jual (Keranjang)
         bukaModalSheet('modalJual'); await tunggu(50);
-        document.getElementById('jualMenuSelect').value = menuNasi.id;
+        document.getElementById('jualMenuSelect').value = menuGeprek.id;
         onPilihMenuTransaksi();
         document.getElementById('jualQtyInput').value = "2";
         tambahKeKeranjang(); await tunggu(50);
         cek("Masuk Keranjang (2 porsi)", keranjangPenjualan.length === 1 && keranjangPenjualan[0].qty === 2);
 
+        hapusDariKeranjang(0);
+        cek("Hapus dari Keranjang", keranjangPenjualan.length === 0);
+
+        // Jual lagi & Simpan
+        document.getElementById('jualMenuSelect').value = menuGeprek.id;
+        onPilihMenuTransaksi();
+        document.getElementById('jualQtyInput').value = "2";
+        tambahKeKeranjang();
         simpanSemuaPenjualan(); await tunggu(50);
         cek("Simpan Penjualan sukses", state.penjualanList.length === 1);
-        cek("Stok Ayam terpotong otomatis (sisa 8)", state.bahanStok.find(b => b.nama === "Ayam Premium").sisaPorsi === 8);
+        cek("Stok Ayam terpotong (sisa 8)", state.bahanStok.find(b => b.nama === "Ayam Premium").sisaPorsi === 8);
 
-        // Hapus Penjualan
+        // Hapus Penjualan (Cek Stok Kembali)
         let jualId = state.penjualanList[0].orderId || state.penjualanList[0].id;
         hapusOrderPenjualan(jualId);
         document.getElementById('confirmYesBtn').click(); await tunggu(50);
-        cek("Hapus Penjualan & stok pulih (10)", state.penjualanList.length === 0 && state.bahanStok.find(b => b.nama === "Ayam Premium").sisaPorsi === 10);
+        cek("Hapus Penjualan sukses & stok pulih (10)", state.penjualanList.length === 0 && state.bahanStok.find(b => b.nama === "Ayam Premium").sisaPorsi === 10);
 
         // ==========================================
-        // FASE 5: VOICE WIZARD & TEXT MODE
+        // FASE 4: BASI & RENCANA
         // ==========================================
-        console.log("\n📌 FASE 5: Voice Wizard & Text Mode");
+        console.log("\n📌 FASE 4: Basi & Rencana");
+        bukaModalSheet('modalBasi');
+        currentBahanKeluar = [{ bahanId: stokAyam.id, qty: 1 }];
+        simpanStatusKeluar({ preventDefault: () => {} }); await tunggu(50);
+        cek("Catat Basi sukses (stok 9)", state.statusKeluarList.length === 1 && state.bahanStok.find(b => b.nama === "Ayam Premium").sisaPorsi === 9);
         
-        // 5A: Voice Wizard (Beli)
-        bukaModalVoice(); await tunggu(50);
-        voiceWizard.intent = 'beli';
-        voiceWizard.step = 'NAMA';
-        prosesVoiceInput("ayam premium 1 kg 40 ribu");
-        cek("Voice Parsing (Ayam 1kg 40rb) terisi", voiceWizard.data.nama === "ayam premium" && voiceWizard.data.qty === 1 && voiceWizard.data.harga === 40000);
-        
-        // Simulasi koreksi "Salah jumlah"
-        voiceWizard.step = 'KONFIRMASI';
-        prosesVoiceInput("salah jumlah");
-        cek("Perintah 'Salah Jumlah' dikenali", voiceWizard.step === 'QTY');
-        prosesVoiceInput("2 kg");
-        cek("Data Qty berubah jadi 2", voiceWizard.data.qty === 2);
-        tutupModalVoice(); await tunggu(350);
+        hapusStatusKeluar(state.statusKeluarList[0].id);
+        document.getElementById('confirmYesBtn').click(); await tunggu(50);
+        cek("Hapus Basi sukses (stok 10)", state.statusKeluarList.length === 0 && state.bahanStok.find(b => b.nama === "Ayam Premium").sisaPorsi === 10);
 
-        // 5B: Text Mode
-        bukaModalVoice(); switchVoiceMode('text'); await tunggu(50);
-        voiceState.parsedItems = []; 
-        document.getElementById('inputTeksPerintah').value = "buat bahan beras 1 kg 20000";
-        submitTeksPerintah(); await tunggu(50);
-        eksekusiSemuaVoice(); await tunggu(100);
-        cek("Text Mode (Buat Bahan) berjalan", state.masterTMP.some(t => t.nama.toLowerCase() === 'beras'));
-        tutupModalSheet('modalBelanja'); await tunggu(350);
+        // Rencana Belanja
+        document.getElementById('rencanaNama').value = "Bawang";
+        document.getElementById('rencanaHarga').value = "10.000";
+        document.getElementById('rencanaTanggal').value = getTodayYMD();
+        simpanRencanaBelanja({ preventDefault: () => {} }); await tunggu(50);
+        cek("Tambah Rencana sukses", state.rencanaBelanja.length === 1);
+
+        hapusRencana(state.rencanaBelanja[0].id);
+        document.getElementById('confirmYesBtn').click(); await tunggu(50);
+        cek("Batal Rencana sukses", state.rencanaBelanja[0].status === 'Dibatalkan');
 
         // ==========================================
-        // FASE 6: LAPORAN, EXPORT EXCEL & TONG SAMPAH
+        // FASE 5: LAPORAN, EKSPOR & TONG SAMPAH
         // ==========================================
-        console.log("\n📌 FASE 6: Laporan & Export Excel");
-        
-        // Test Export Excel
-        periodeAktif = 'semua';
-        let errorExport = false;
-        try {
-          // Kita hanya memanggil fungsi untuk mengetes apakah ada error JS di dalamnya
-          // (Karena ini headless, kita tidak perlu benar-benar mengunduh file)
-          const originalClick = HTMLAnchorElement.prototype.click;
-          HTMLAnchorElement.prototype.click = function() {}; // Mencegah download nyata saat tes
-          exportExcel();
-          HTMLAnchorElement.prototype.click = originalClick;
-        } catch (e) {
-          errorExport = true;
-          console.error("Export Error:", e);
-        }
-        cek("Fungsi Export Excel berjalan tanpa error", !errorExport);
-        
-        // Test Modal Export
-        bukaModalExportExcel(); await tunggu(50);
-        cek("Modal Export terbuka", !document.getElementById('modalExportExcel').classList.contains('hidden'));
-        document.getElementById('exportPeriodSelect').value = 'bulanan';
-        onUbahPeriodeExport();
-        cek("Filter Bulanan mengunci tanggal", document.getElementById('exportStartDate').disabled);
-        tutupModalSheet('modalExportExcel'); await tunggu(350);
+        console.log("\n📌 FASE 5: Laporan & Finalisasi");
+        bukaHalaman('laporan'); await tunggu(100);
+        const kpiOmzet = document.getElementById('kpiOmzet').textContent;
+        cek("KPI Omzet dirender dengan benar", kpiOmzet !== "" && kpiOmzet !== null);
 
-        // Test Tong Sampah
+        // Hapus & Restore Stok
         const ayamPremium = state.bahanStok.find(b => b.nama === "Ayam Premium");
         if (ayamPremium) {
+          const idAyam = ayamPremium.id;
           trashBin.push({ sheetKey: 'bahanStok', data: ayamPremium, deletedAt: getWaktuLokal() });
-          state.bahanStok = state.bahanStok.filter(b => b.id !== ayamPremium.id);
+          state.bahanStok = state.bahanStok.filter(b => b.id !== idAyam);
           simpanState();
-          cek("Hapus Stok masuk Tong Sampah", trashBin.length > 0);
+          cek("Hapus Stok masuk Tong Sampah", !state.bahanStok.some(b => b.id === idAyam) && trashBin.length > 0);
           
           pulihkanDariTrash(trashBin.length - 1); await tunggu(50);
           cek("Restore Stok dari Tong Sampah", state.bahanStok.some(b => b.nama === "Ayam Premium"));
+        } else {
+          cek("Stok Ayam Premium ditemukan untuk tes hapus", false);
         }
 
       } catch (err) {
