@@ -6356,15 +6356,29 @@
       });
     }
 
+    function resetVoiceWizard() {
+      voiceWizard = { active: false, step: 'INTENT', intent: '', data: { nama: '', qty: null, unit: '', harga: null, resep: [], list: [] } };
+      voiceState.finalTranscript = '';
+      voiceState.userStopped = false;
+      const container = document.getElementById('voiceChatContainer');
+      if (container) {
+        container.innerHTML = `<div class="flex justify-start"><div class="bg-slate-100 text-slate-800 text-xs px-3 py-2 rounded-2xl rounded-tl-sm max-w-[85%]">Halo! Saya Asisten Rekap Kuliner Anda. Ada yang bisa saya bantu hari ini? Silakan sebutkan perintahnya (misal: "Beli ayam" atau "Jual bakso").</div></div>`;
+      }
+      document.getElementById('btnFinishVoice').classList.add('hidden');
+      document.getElementById('btnFinishVoice').classList.remove('flex');
+      document.getElementById('voiceStatus').textContent = 'Tekan Mic untuk mulai bicara';
+      updateMicToggleUI(false);
+    }
+
     function prosesVoiceInput(teks) {
       teks = teks.toLowerCase().trim();
       if (!teks) return;
 
       // 1. Perintah Global
       if (/^(selesai|simpan|cukup|sudah)$/i.test(teks)) { eksekusiVoiceWizard(); return; }
-      if (/^(batal|ulang)$/i.test(teks)) { resetVoiceWizard(); balasSistem('Obrolan direset. Mau input apa?'); return; }
+      if (/^(batal|ulang)$/i.test(teks)) { resetVoiceWizard(); balasSistem('Baik, obrolan kita ulangi dari awal ya. Mau input apa?'); return; }
 
-      // --- Bagian 1: Koreksi (Salah) ---
+      // 2. Perintah Koreksi
       if (/^(salah|ralat|bukan|koreksi)/i.test(teks)) {
         let sisaTeks = teks.replace(/^(salah|ralat|bukan|koreksi)\s*/i, '').trim();
         if (sisaTeks.includes('jumlah') || sisaTeks.includes('qty')) { 
@@ -6385,43 +6399,6 @@
         }
       }
 
-      // --- Bagian 2: Intent Awal ---
-      if (!aksi) {
-          balasSistem('Maaf, saya belum mengenali perintah itu. Silakan awali dengan kata: Beli, Jual, Basi, Makan, Buat Menu, atau Rencana.');
-          return;
-      }
-
-      // --- Bagian 3: Pertanyaan Kelengkapan Data ---
-      // (Cari di dalam blok validasi / D. VALIDASI & TANYA YANG KURANG)
-      if (!voiceWizard.data.nama) {
-          balasSistem('Baik, apa nama barang atau menu yang dimaksud?');
-          return;
-      }
-
-      if (voiceWizard.intent === 'buat-menu') {
-          if (voiceWizard.data.harga === null) {
-              if (/tanpa harga|gratis|0/i.test(teks)) {
-                  voiceWizard.data.harga = 0;
-              } else {
-                  balasSistem(`Berapa harga jual untuk menu ${voiceWizard.data.nama}? (Sebutkan 'tanpa harga' jika ini hanya bahan pendukung)`);
-                  return;
-              }
-          }
-          voiceWizard.step = 'BAHAN_MENU';
-          balasSistem(`Siap, menu ${voiceWizard.data.nama} sudah dicatat. Sekarang, sebutkan bahan-bahannya satu per satu ya. Ucapkan 'Selesai' jika sudah.`);
-          return;
-      }
-
-      if (butuhQty && voiceWizard.data.qty === null) {
-          balasSistem(`Berapa banyak ${voiceWizard.data.nama} yang ingin dicatat?`);
-          return;
-      }
-
-      if (butuhHarga && voiceWizard.data.harga === null) {
-          balasSistem(`Baik, kira-kira berapa nominal harga untuk ${voiceWizard.data.nama}?`);
-          return;
-      }
-
       // 3. TENTUKAN INTENT (Wajib di awal)
       if (voiceWizard.step === 'INTENT') {
         let aksi = '';
@@ -6435,7 +6412,7 @@
         else if (/^(rencana|wishlist)\s*(.*)/i.test(teks)) { aksi = 'rencana'; sisa = teks.replace(/^(rencana|wishlist)\s*/i, '').trim(); }
 
         if (!aksi) {
-          balasSistem('Perintah awal tidak dikenali. Sebutkan: Beli, Jual, Basi, Makan, Buat Menu, atau Rencana.');
+          balasSistem('Maaf, saya belum mengenali perintah itu. Silakan awali dengan kata: Beli, Jual, Basi, Makan, Buat Menu, atau Rencana.');
           return;
         }
 
@@ -6449,7 +6426,7 @@
         voiceWizard.step = 'EXTRACT';
         let t = teks;
 
-        // A. Ekstrak Harga (misal: 10.000, 10rb, 10 ribu)
+        // A. Ekstrak Harga
         let matchHarga = t.match(/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(ribu|rb|juta|jt|k)?/i);
         if (matchHarga) {
             let hargaStr = matchHarga[1];
@@ -6470,7 +6447,7 @@
             }
         }
 
-        // B. Ekstrak Qty (misal: 1 kg, 2 porsi)
+        // B. Ekstrak Qty
         let matchQty = t.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|porsi|pcs|bungkus)/i);
         if (matchQty) {
             let qty = parseFloat(matchQty[1].replace(',', '.'));
@@ -6481,7 +6458,6 @@
                 voiceWizard.data.unit = unit;
             }
         } else {
-            // Jika hanya angka tanpa satuan (misal: "2")
             let matchAngka = t.match(/\b(\d+(?:[.,]\d+)?)\b/);
             if (matchAngka && voiceWizard.data.qty === null) {
                 voiceWizard.data.qty = parseFloat(matchAngka[1].replace(',', '.'));
@@ -6499,7 +6475,7 @@
 
         // D. VALIDASI & TANYA YANG KURANG
         if (!voiceWizard.data.nama) {
-            balasSistem('Apa nama barang/menu yang dimaksud?');
+            balasSistem('Baik, apa nama barang atau menu yang dimaksud?');
             return;
         }
 
@@ -6508,12 +6484,12 @@
                 if (/tanpa harga|gratis|0/i.test(teks)) {
                     voiceWizard.data.harga = 0;
                 } else {
-                    balasSistem(`Berapa harga jual untuk menu ${voiceWizard.data.nama}? (Ucapkan 'tanpa harga' jika ini sub-menu)`);
+                    balasSistem(`Berapa harga jual untuk menu ${voiceWizard.data.nama}? (Sebutkan 'tanpa harga' jika ini hanya bahan pendukung)`);
                     return;
                 }
             }
             voiceWizard.step = 'BAHAN_MENU';
-            balasSistem(`Oke, menu ${voiceWizard.data.nama} ${voiceWizard.data.harga > 0 ? 'seharga ' + formatRupiah(voiceWizard.data.harga) : 'tanpa harga'}. Sebutkan bahannya satu per satu. Ucapkan 'Selesai' jika sudah.`);
+            balasSistem(`Siap, menu ${voiceWizard.data.nama} sudah dicatat. Sekarang, sebutkan bahan-bahannya satu per satu ya. Ucapkan 'Selesai' jika sudah.`);
             return;
         }
 
@@ -6521,12 +6497,12 @@
         let butuhHarga = ['beli', 'rencana'].includes(voiceWizard.intent); 
 
         if (butuhQty && voiceWizard.data.qty === null) {
-            balasSistem(`Berapa jumlah/satuan untuk ${voiceWizard.data.nama}?`);
+            balasSistem(`Berapa banyak ${voiceWizard.data.nama} yang ingin dicatat?`);
             return;
         }
 
         if (butuhHarga && voiceWizard.data.harga === null) {
-            balasSistem(`Berapa harganya untuk ${voiceWizard.data.nama}?`);
+            balasSistem(`Baik, kira-kira berapa nominal harga untuk ${voiceWizard.data.nama}?`);
             return;
         }
 
@@ -6580,6 +6556,7 @@
         }
         return;
       }
+    }
 
     function konfirmasiData() {
       voiceWizard.step = 'KONFIRMASI';
@@ -6588,7 +6565,7 @@
       if (voiceWizard.data.qty !== null && voiceWizard.data.qty !== undefined) info += `, Jumlah: ${voiceWizard.data.qty} ${voiceWizard.data.unit}`.trim();
       if (voiceWizard.data.harga !== null && voiceWizard.data.harga !== undefined) info += `, Harga: ${formatRupiah(voiceWizard.data.harga)}`;
       
-      const teksKonfirmasi = `Oke konfirmasi data. ${info}. Apakah sudah benar? Ucapkan Ya atau Salah.`;
+      const teksKonfirmasi = `Saya rangkum ya, Anda memasukkan ${info}. Apakah data ini sudah sesuai?`;
       tambahChat('system', teksKonfirmasi);
       sistemBicara(teksKonfirmasi, () => { mulaiMendengarWizard(); });
     }
@@ -6614,7 +6591,6 @@
       const intent = voiceWizard.intent;
       let dataList = voiceWizard.data.list || [];
       
-      // Jika masih ada data yang belum di-konfirmasi (misal user buru-buru klik simpan)
       if (voiceWizard.data.nama && voiceWizard.data.nama !== '') {
         dataList.push({ ...voiceWizard.data });
       }
