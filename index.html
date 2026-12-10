@@ -6404,7 +6404,7 @@
     }
 
     function prosesVoiceInput(teks) {
-      // 1. Normalisasi Angka (Ubah kata "satu", "dua", "setengah" jadi angka)
+      // 1. Normalisasi Angka
       const normalisasiAngka = (str) => {
         return str
           .replace(/satu setengah/g, '1.5').replace(/setengah|tengah/g, '0.5').replace(/seperempat/g, '0.25')
@@ -6417,41 +6417,21 @@
       teks = normalisasiAngka(teks.toLowerCase().trim());
       if (!teks) return;
 
-      // 2. Perintah Global
-      if (/^(selesai|simpan|cukup|sudah)$/i.test(teks)) { 
-        voiceWizard.step = 'NEXT';
-        jawabCepat('selesai'); 
-        return; 
-      }
-      if (/^(batal|ulang|reset)$/i.test(teks)) { 
-        resetVoiceWizard(); 
-        balasSistem('Baik, obrolan kita ulang dari awal ya. Mau catat apa hari ini?'); 
-        return; 
-      }
+      // 2. Perintah Global & Koreksi
+      if (/^(selesai|simpan|cukup|sudah)$/i.test(teks)) { voiceWizard.step = 'NEXT'; jawabCepat('selesai'); return; }
+      if (/^(batal|ulang|reset)$/i.test(teks)) { resetVoiceWizard(); balasSistem('Baik, obrolan kita ulang dari awal ya. Mau catat apa hari ini?'); return; }
 
-      // 3. Perintah Koreksi
       if (/^(salah|ralat|bukan|koreksi)/i.test(teks)) {
         let sisaTeks = teks.replace(/^(salah|ralat|bukan|koreksi)\s*/i, '').trim();
-        if (sisaTeks.includes('jumlah') || sisaTeks.includes('qty')) { 
-            voiceWizard.data.qty = null; voiceWizard.step = 'EXTRACT'; 
-            balasSistem(`Oke, nama dan harganya aman. Berapa jumlah yang benar?`); 
-        } else if (sisaTeks.includes('harga')) { 
-            voiceWizard.data.harga = null; voiceWizard.step = 'EXTRACT'; 
-            balasSistem(`Oke, nama dan jumlahnya aman. Berapa harga yang benar?`); 
-        } else if (sisaTeks.includes('nama')) { 
-            voiceWizard.data.nama = ''; voiceWizard.step = 'EXTRACT'; 
-            balasSistem('Oke, siapa nama barang yang benar?'); 
-        } else { 
-            if (sisaTeks) { teks = sisaTeks; } 
-            else { balasSistem('Bagian mana yang ingin diperbaiki? Nama, Jumlah, atau Harga?'); return; }
-        }
+        if (sisaTeks.includes('jumlah') || sisaTeks.includes('qty')) { voiceWizard.data.qty = null; voiceWizard.step = 'EXTRACT'; balasSistem(`Oke, nama dan harganya aman. Berapa jumlah yang benar?`); } 
+        else if (sisaTeks.includes('harga')) { voiceWizard.data.harga = null; voiceWizard.step = 'EXTRACT'; balasSistem(`Oke, nama dan jumlahnya aman. Berapa harga yang benar?`); } 
+        else if (sisaTeks.includes('nama')) { voiceWizard.data.nama = ''; voiceWizard.step = 'EXTRACT'; balasSistem('Oke, siapa nama barang yang benar?'); } 
+        else { if (sisaTeks) { teks = sisaTeks; } else { balasSistem('Bagian mana yang ingin diperbaiki? Nama, Jumlah, atau Harga?'); return; } }
       }
 
-      // 4. TAHAP INTENT (Hanya jika belum ada intent)
+      // 3. TAHAP INTENT
       if (voiceWizard.step === 'INTENT') {
-        let aksi = '';
-        let sisa = teks;
-
+        let aksi = '', sisa = teks;
         if (/^(beli|tambah|stok|beliin|tambahin|catat)\s*(.*)/i.test(teks)) { aksi = 'beli'; sisa = teks.replace(/^(beli|tambah|stok|beliin|tambahin|catat)\s*/i, '').trim(); }
         else if (/^(jual|jualin|laku|terjual)\s*(.*)/i.test(teks)) { aksi = 'jual'; sisa = teks.replace(/^(jual|jualin|laku|terjual)\s*/i, '').trim(); }
         else if (/^(basi|buang|buangin|rusak)\s*(.*)/i.test(teks)) { aksi = 'basi'; sisa = teks.replace(/^(basi|buang|buangin|rusak)\s*/i, '').trim(); }
@@ -6465,37 +6445,37 @@
           ]);
           return;
         }
-
-        voiceWizard.intent = aksi;
-        voiceWizard.step = 'EXTRACT'; 
-        teks = sisa; 
+        voiceWizard.intent = aksi; voiceWizard.step = 'EXTRACT'; teks = sisa; 
       }
 
-      // 5. TAHAP EKSTRAKSI DATA (Berlaku untuk step EXTRACT, NAMA, QTY, HARGA)
+      // 4. TAHAP EKSTRAKSI DATA
       if (['EXTRACT', 'NAMA', 'QTY', 'HARGA'].includes(voiceWizard.step)) {
         voiceWizard.step = 'EXTRACT';
         let t = teks;
 
-        // A. Ekstrak Harga (Prioritaskan yang ada "Rp", "rb", "ribu", atau titik ribuan)
-        let matchHarga = t.match(/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(ribu|rb|juta|jt|k)\b/i);
-        if (!matchHarga) {
-            // Jika tidak ada penanda, cari angka besar (>= 4 digit)
-            matchHarga = t.match(/\b(\d{4,})\b/);
-        }
-        
+        // A. Ekstrak Harga (Perbaikan Regex: Mendeteksi Rp10.000 tanpa spasi)
+        let matchHarga = t.match(/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(ribu|rb|juta|jt|k)?/i);
         if (matchHarga) {
             let hargaStr = matchHarga[1];
             let suffix = (matchHarga[2] || '').toLowerCase();
-            let harga = parseFloat(hargaStr.replace(/\./g, '')); 
-            if (suffix === 'ribu' || suffix === 'rb' || suffix === 'k') harga *= 1000;
-            if (suffix === 'juta' || suffix === 'jt') harga *= 1000000;
-            
-            t = t.replace(matchHarga[0], ' ').trim();
-            if (voiceWizard.data.harga === null) voiceWizard.data.harga = harga;
+            let isHarga = false;
+            // Anggap harga jika ada "Rp", suffix (rb/juta), angka >= 4 digit, atau ada titik ribuan
+            if (/rp\.?/i.test(matchHarga[0]) || suffix !== '' || hargaStr.includes('.') || hargaStr.length >= 4) {
+                 isHarga = true;
+            }
+
+            if (isHarga) {
+                let harga = parseFloat(hargaStr.replace(/\./g, '')); 
+                if (suffix === 'ribu' || suffix === 'rb' || suffix === 'k') harga *= 1000;
+                if (suffix === 'juta' || suffix === 'jt') harga *= 1000000;
+                
+                t = t.replace(matchHarga[0], ' ').trim();
+                if (voiceWizard.data.harga === null) voiceWizard.data.harga = harga;
+            }
         }
 
-        // B. Ekstrak Qty & Satuan
-        let matchQty = t.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|porsi|piring|pcs|bungkus|ekor|ikat)?/i);
+        // B. Ekstrak Qty & Satuan (Cari 1 kilo, 20 porsi, dll)
+        let matchQty = t.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|porsi|piring|pcs|bungkus|ekor|ikat)/i);
         if (matchQty) {
             let qty = parseFloat(matchQty[1].replace(',', '.'));
             let unit = matchQty[2] || '';
@@ -6505,6 +6485,7 @@
                 voiceWizard.data.unit = unit;
             }
         } else {
+            // Jika tidak ada satuan, cari angka sisa
             let matchAngka = t.match(/\b(\d+(?:[.,]\d+)?)\b/);
             if (matchAngka && voiceWizard.data.qty === null) {
                 voiceWizard.data.qty = parseFloat(matchAngka[1].replace(',', '.'));
@@ -6512,34 +6493,43 @@
             }
         }
 
-        // C. Ekstrak Kategori (Auto-Guess)
-        if (/bumbu|rempah/i.test(t)) { voiceWizard.data.kategori = 'Bumbu & Pelengkap'; t = t.replace(/bumbu|rempah/gi, '').trim(); }
-        else if (/minyak|gas|energi/i.test(t)) { voiceWizard.data.kategori = 'Minyak, Gas & Energi'; t = t.replace(/minyak|gas|energi/gi, '').trim(); }
-        else if (/kemasan|plastik|kantong/i.test(t)) { voiceWizard.data.kategori = 'Kemasan & Perlengkapan'; t = t.replace(/kemasan|plastik|kantong/gi, '').trim(); }
-        else if (/operasional|sabun|alat/i.test(t)) { voiceWizard.data.kategori = 'Operasional & Lainnya'; t = t.replace(/operasional|sabun|alat/gi, '').trim(); }
-
-        // D. Sisa Teks adalah Nama
+        // C. Bersihkan sisa teks (Rp, dan, dll) menjadi Nama
         let sisaNama = t.replace(/rp\.?/gi, ' ').replace(/\b(dan|terus|tambah|dengan|seharga|sebesar|harga|total|kategori)\b/gi, ' ').replace(/\s+/g, ' ').trim();
         
         if (sisaNama && sisaNama.length > 0) {
             voiceWizard.data.nama = sisaNama;
         }
 
-        // E. VALIDASI KURANG DATA
         if (!voiceWizard.data.nama) {
             balasSistem('Baik, apa nama barang atau menu yang dimaksud?');
             return;
         }
 
-        // F. KHUSUS BUAT MENU
+        // D. FITUR TMP & AMBIGUITAS (Sesuai Blueprint)
+        if (['beli', 'rencana'].includes(voiceWizard.intent)) {
+            let kandidat = state.masterTMP.filter(x => x.nama.toLowerCase().includes(voiceWizard.data.nama.toLowerCase()));
+            
+            // Jika ada lebih dari 1 (Ambiguitas)
+            if (kandidat.length > 1) {
+                voiceWizard.step = 'AMBIGU';
+                tambahChat('system', `Bentar, ada beberapa bahan yang mirip nih. Maksud kamu yang mana?`);
+                
+                let tombol = kandidat.slice(0, 4).map(k => ({ label: k.nama, value: k.nama }));
+                balasSistem('Pilih salah satu:', false, tombol);
+                return; // Tunggu user milih
+            } 
+            // Jika ada 1 (Exact Match) - Opsional: langsung pakai nama dari TMP
+            else if (kandidat.length === 1) {
+                voiceWizard.data.nama = kandidat[0].nama; 
+            }
+        }
+
+        // E. KHUSUS BUAT MENU
         if (voiceWizard.intent === 'buat-menu') {
             if (voiceWizard.data.harga === null) {
-                if (/tanpa harga|gratis|0/i.test(teks)) { 
-                    voiceWizard.data.harga = 0; 
-                } else {
-                    balasSistem(`Berapa harga jual untuk menu ${voiceWizard.data.nama}?`, true, [
-                        { label: 'Tanpa Harga', value: '0' }, { label: 'Batal', value: 'Batal' }
-                    ]);
+                if (/tanpa harga|gratis|0/i.test(teks)) { voiceWizard.data.harga = 0; } 
+                else {
+                    balasSistem(`Berapa harga jual untuk menu ${voiceWizard.data.nama}?`, true, [{ label: 'Tanpa Harga', value: '0' }, { label: 'Batal', value: 'Batal' }]);
                     return;
                 }
             }
@@ -6548,7 +6538,7 @@
             return;
         }
 
-        // G. VALIDASI QTY & HARGA UNTUK BELI/RENCANA/JUAL/BASI
+        // F. VALIDASI QTY & HARGA
         let butuhQty = ['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent);
         let butuhHarga = ['beli', 'rencana'].includes(voiceWizard.intent); 
 
@@ -6565,35 +6555,38 @@
         return;
       }
 
+      // 5. TAHAP AMBIGUITAS (Saat user memilih dari tombol)
+      if (voiceWizard.step === 'AMBIGU') {
+        // Karena klik tombol langsung memanggil jawabCepat -> prosesVoiceInput,
+        // teks yang masuk adalah nama persis dari tombol (misal: "Bumbu Ayam").
+        voiceWizard.data.nama = teks;
+        
+        // Lanjut ke validasi Qty/Harga
+        let butuhQty = ['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent);
+        let butuhHarga = ['beli', 'rencana'].includes(voiceWizard.intent); 
+
+        if (butuhQty && voiceWizard.data.qty === null) { balasSistem(`Berapa banyak ${voiceWizard.data.nama} yang ingin dicatat?`); return; }
+        if (butuhHarga && voiceWizard.data.harga === null) { balasSistem(`Baik, kira-kira berapa nominal harga untuk ${voiceWizard.data.nama}?`); return; }
+        
+        konfirmasiData();
+        return;
+      }
+
       // 6. TAHAP BAHAN MENU
       if (voiceWizard.step === 'BAHAN_MENU') {
-        if (/^(selesai|cukup|sudah)$/i.test(teks)) { 
-            eksekusiVoiceWizard(); 
-            return; 
-        }
+        if (/^(selesai|cukup|sudah)$/i.test(teks)) { eksekusiVoiceWizard(); return; }
         let namaBahan = teks.replace(/^(dan|terus|tambah|bahan)\s+/i, '').trim();
         voiceWizard.data.resep.push({ nama: namaBahan, takaran: 1 });
         tambahChat('system', `✅ ${namaBahan} ditambahkan ke resep.`);
-        balasSistem('Oke, ada bahan lain lagi? Atau kita selesaikan?', true, [
-            { label: 'Tambah Bahan', value: 'Tambah' }, { label: 'Selesai', value: 'Selesai' }
-        ]);
+        balasSistem('Oke, ada bahan lain lagi? Atau kita selesaikan?', true, [{ label: 'Tambah Bahan', value: 'Tambah' }, { label: 'Selesai', value: 'Selesai' }]);
         return;
       }
 
       // 7. TAHAP KONFIRMASI
       if (voiceWizard.step === 'KONFIRMASI') {
-        if (/^(ya|iya|benar|betul|ok|oke)$/i.test(teks)) { 
-            prosesSelesaiItem(); 
-        } else if (/^(tidak|bukan|salah)$/i.test(teks)) { 
-            balasSistem('Bagian mana yang salah? Nama, Jumlah, atau Harga?', true, [
-                { label: 'Nama', value: 'Salah Nama' }, { label: 'Jumlah', value: 'Salah Jumlah' }, { label: 'Harga', value: 'Salah Harga' }
-            ]); 
-            voiceWizard.step = 'PILIH_KOREKSI'; 
-        } else { 
-            balasSistem('Apakah data ini sudah benar?', true, [
-                { label: '✅ Ya', value: 'Ya' }, { label: '✏️ Salah', value: 'Salah' }
-            ]); 
-        }
+        if (/^(ya|iya|benar|betul|ok|oke)$/i.test(teks)) { prosesSelesaiItem(); } 
+        else if (/^(tidak|bukan|salah)$/i.test(teks)) { balasSistem('Bagian mana yang salah? Nama, Jumlah, atau Harga?', true, [{ label: 'Nama', value: 'Salah Nama' }, { label: 'Jumlah', value: 'Salah Jumlah' }, { label: 'Harga', value: 'Salah Harga' }]); voiceWizard.step = 'PILIH_KOREKSI'; } 
+        else { balasSistem('Apakah data ini sudah benar?', true, [{ label: '✅ Ya', value: 'Ya' }, { label: '✏️ Salah', value: 'Salah' }]); }
         return;
       }
 
@@ -6606,7 +6599,7 @@
         return;
       }
 
-      // 9. TAHAP NEXT (Tambah Lagi / Selesai)
+      // 9. TAHAP NEXT
       if (voiceWizard.step === 'NEXT') {
         if (/^(tambah|lagi|ya|iya)$/i.test(teks)) { 
             voiceWizard.data = { nama: '', qty: null, unit: '', harga: null, kategori: 'Bahan Baku Utama', resep: [], list: voiceWizard.data.list || [] };
@@ -7541,46 +7534,6 @@
         }
       }
     }
-
-    async function tesSimulasiVoice() {
-  console.clear();
-  console.log("🎤 MEMULAI SIMULASI VOICE TAHAP 1...");
-  
-  // 1. Buka Modal
-  bukaModalVoice();
-  await new Promise(r => setTimeout(r, 500));
-  
-  // 2. Simulasi Sapaan Awal
-  tambahChat('system', 'Halo! Saya Asisten Rekap Kuliner. Mau input apa hari ini?');
-  console.log("✅ Sapaan awal muncul.");
-  await new Promise(r => setTimeout(r, 2000));
-  
-  // 3. Simulasi User Bicara
-  tambahChat('user', 'Beli ayam');
-  console.log("✅ Bubble User muncul.");
-  await new Promise(r => setTimeout(r, 1000));
-  
-  // 4. Simulasi Sistem Membalas dengan TTS dan Quick Reply
-  // (Pastikan Speaker menyala agar suara TTS keluar)
-  balasSistem('Baik, apa nama barang yang dimaksud?', false, [
-    { label: 'Ayam Fillet', value: 'Ayam Fillet' },
-    { label: 'Batal', value: 'Batal' }
-  ]);
-  console.log("✅ Sistem membalas & memunculkan Quick Reply. (Perhatikan suara TTS)");
-  await new Promise(r => setTimeout(r, 3000));
-  
-  // 5. Simulasi Klik Quick Reply
-  console.log("⚡ Simulasi klik Quick Reply 'Ayam Fillet'...");
-  jawabCepat('Ayam Fillet');
-  await new Promise(r => setTimeout(r, 1000));
-  
-  // 6. Simulasi Barge-in (Hentikan TTS)
-  console.log("⚡ Simulasi Barge-in: Mematikan TTS paksa...");
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
-  
-  console.log("🎉 SIMULASI SELESAI! Silakan cek UI dan pastikan tombol Speaker & Mic bekerja.");
-}
-tesSimulasiVoice();
 
   </script>
 </body>
