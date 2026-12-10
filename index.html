@@ -827,22 +827,25 @@
           
           <!-- Tombol Kontrol Melayang (Bawah) -->
           <div class="absolute bottom-0 left-0 right-0 flex flex-col items-center gap-2 bg-gradient-to-t from-white via-white to-transparent pt-6 pb-3 shrink-0 z-10">
-            <!-- Status & Tombol Speaker -->
-            <div class="flex items-center gap-2 bg-white/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-slate-200 shadow-sm">
-              <button id="btnSpeakerToggle" type="button" onclick="toggleSpeaker()" class="text-sm text-slate-600 hover:text-blue-600 transition" title="Suara Sistem">🔊</button>
+            <!-- Status Indikator -->
+            <div class="flex items-center gap-2 bg-white/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-slate-200 shadow-sm mb-2">
               <span id="voiceStatus" class="text-[10px] font-bold text-slate-500">Tekan Mic untuk mulai bicara</span>
             </div>
             
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-4">
               <button id="btnFinishVoice" type="button" onclick="eksekusiVoiceWizard()" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md transition active:scale-95 border-2 border-white items-center">
                 ✅ Simpan
               </button>
+              
+              <!-- Tombol Mic & Speaker -->
               <button id="btnMicToggle" type="button" onclick="toggleMicWizard()" class="w-16 h-16 rounded-full bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center text-3xl shadow-lg transition active:scale-95 border-4 border-white">
                 🎤
               </button>
+              <button id="btnSpeakerToggle" type="button" onclick="toggleSpeaker()" class="w-12 h-12 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xl shadow-md transition active:scale-95 border-2 border-white" title="Suara Sistem">
+                🔊
+              </button>
             </div>
           </div>
-        </div>
 
         <!-- ================= AREA TEXT (KETIK LAMA) ================= -->
         <div id="areaText" class="py-2 hidden text-left flex-1 flex flex-col min-h-0 relative">
@@ -4388,8 +4391,11 @@
       let totalInvestasiBesok = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          const totalPorsiAwal = (parseInt(b.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(b.id);
-          const hargaPerPorsi = totalPorsiAwal > 0 ? (b.totalModal / totalPorsiAwal) : 0;
+          // Gunakan Riwayat Belanja (Sama seperti Spreadsheet)
+          const totalPorsiBeli = state.riwayatBelanja
+              .filter(r => r.nama.toLowerCase() === b.nama.toLowerCase())
+              .reduce((sum, r) => sum + (Number(r.porsiAwal) || 0), 0);
+          const hargaPerPorsi = totalPorsiBeli > 0 ? (b.totalModal / totalPorsiBeli) : 0;
           totalInvestasiBesok += Math.round(hargaPerPorsi * (parseInt(b.sisaPorsi, 10) || 0));
         } else if (b.mode === 'persen') {
           totalInvestasiBesok += Math.round((b.totalModal * (Number(b.persenSisa) || 0)) / 100);
@@ -6292,9 +6298,9 @@
       isTtsEnabled = !isTtsEnabled;
       const btn = document.getElementById('btnSpeakerToggle');
       if (isTtsEnabled) {
-        btn.textContent = '🔊'; btn.classList.remove('opacity-50');
+        btn.textContent = '🔊'; btn.classList.remove('opacity-50'); btn.classList.add('bg-slate-100');
       } else {
-        btn.textContent = '🔇'; btn.classList.add('opacity-50');
+        btn.textContent = '🔇'; btn.classList.add('opacity-50'); btn.classList.remove('bg-slate-100');
         if (window.speechSynthesis) window.speechSynthesis.cancel();
       }
     }
@@ -6308,7 +6314,7 @@
       window.speechSynthesis.cancel(); 
       const utterance = new SpeechSynthesisUtterance(teks);
       utterance.lang = 'id-ID';
-      utterance.rate = 0.95; 
+      utterance.rate = 1.25; // TTS Lebih Cepat (Sesuai Blueprint)
       
       utterance.onstart = () => {
         if (voiceState.listening) hentikanMendengar(); 
@@ -6339,18 +6345,41 @@
       updateMicToggleUI(false);
     }
 
-    function tambahChat(role, text) {
+    function tambahChat(role, text, quickReplies = []) {
       const container = document.getElementById('voiceChatContainer');
       const isUser = role === 'user';
       const bubble = document.createElement('div');
       bubble.className = isUser ? 'flex justify-end' : 'flex justify-start';
-      bubble.innerHTML = `<div class="${isUser ? 'bg-blue-600 text-white rounded-tr-sm' : 'bg-slate-100 text-slate-800 rounded-tl-sm'} text-xs px-3 py-2 rounded-2xl max-w-[85%] shadow-sm">${esc(text)}</div>`;
+      
+      let innerHtml = `
+        <div class="${isUser ? 'bg-blue-600 text-white rounded-tr-sm' : 'bg-slate-100 text-slate-800 rounded-tl-sm'} text-xs px-3 py-2 rounded-2xl max-w-[85%] shadow-sm">
+          ${esc(text)}
+      `;
+
+      // Render tombol quick reply jika ada
+      if (quickReplies.length > 0) {
+        innerHtml += `<div class="flex flex-wrap gap-2 mt-3 pt-2 border-t border-slate-200/50">`;
+        quickReplies.forEach(reply => {
+          innerHtml += `<button type="button" onclick="jawabCepat('${reply.value}')" class="px-3 py-1.5 bg-white border border-blue-200 text-blue-700 rounded-lg text-[10px] font-bold hover:bg-blue-50 transition shadow-sm">${reply.label}</button>`;
+        });
+        innerHtml += `</div>`;
+      }
+
+      innerHtml += `</div>`;
+      bubble.innerHTML = innerHtml;
+      
       container.appendChild(bubble);
       container.scrollTop = container.scrollHeight;
     }
+
+    // Fungsi saat tombol quick reply diklik
+    function jawabCepat(teksJawaban) {
+      tambahChat('user', teksJawaban); // Tampilkan seolah-olah user yang menjawab
+      prosesVoiceInput(teksJawaban);   // Lempar ke mesin pemroses
+    }
     
-    function balasSistem(teks, autoListen = true) {
-      tambahChat('system', teks);
+    function balasSistem(teks, autoListen = true, quickReplies = []) {
+      tambahChat('system', teks, quickReplies);
       sistemBicara(teks, () => {
          if (autoListen && !voiceState.userStopped) mulaiMendengarWizard();
       });
@@ -6688,8 +6717,15 @@
     }
 
     function toggleMicWizard() {
-      if (voiceState.listening) hentikanMendengar();
-      else mulaiMendengarWizard();
+      if (voiceState.listening) {
+        hentikanMendengar();
+      } else {
+        // FITUR BARGE-IN: Jika sistem sedang bersuara, matikan suaranya saat mic ditekan
+        if (window.speechSynthesis && window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+        }
+        mulaiMendengarWizard();
+      }
     }
 
     function mulaiMendengarWizard() {
@@ -7433,6 +7469,46 @@
         }
       }
     }
+
+    async function tesSimulasiVoice() {
+  console.clear();
+  console.log("🎤 MEMULAI SIMULASI VOICE TAHAP 1...");
+  
+  // 1. Buka Modal
+  bukaModalVoice();
+  await new Promise(r => setTimeout(r, 500));
+  
+  // 2. Simulasi Sapaan Awal
+  tambahChat('system', 'Halo! Saya Asisten Rekap Kuliner. Mau input apa hari ini?');
+  console.log("✅ Sapaan awal muncul.");
+  await new Promise(r => setTimeout(r, 2000));
+  
+  // 3. Simulasi User Bicara
+  tambahChat('user', 'Beli ayam');
+  console.log("✅ Bubble User muncul.");
+  await new Promise(r => setTimeout(r, 1000));
+  
+  // 4. Simulasi Sistem Membalas dengan TTS dan Quick Reply
+  // (Pastikan Speaker menyala agar suara TTS keluar)
+  balasSistem('Baik, apa nama barang yang dimaksud?', false, [
+    { label: 'Ayam Fillet', value: 'Ayam Fillet' },
+    { label: 'Batal', value: 'Batal' }
+  ]);
+  console.log("✅ Sistem membalas & memunculkan Quick Reply. (Perhatikan suara TTS)");
+  await new Promise(r => setTimeout(r, 3000));
+  
+  // 5. Simulasi Klik Quick Reply
+  console.log("⚡ Simulasi klik Quick Reply 'Ayam Fillet'...");
+  jawabCepat('Ayam Fillet');
+  await new Promise(r => setTimeout(r, 1000));
+  
+  // 6. Simulasi Barge-in (Hentikan TTS)
+  console.log("⚡ Simulasi Barge-in: Mematikan TTS paksa...");
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  
+  console.log("🎉 SIMULASI SELESAI! Silakan cek UI dan pastikan tombol Speaker & Mic bekerja.");
+}
+tesSimulasiVoice();
 
   </script>
 </body>
