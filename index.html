@@ -817,7 +817,7 @@
         <!-- ================= AREA VOICE (CHAT WIZARD) ================= -->
         <div id="areaVoice" class="flex-1 flex flex-col min-h-0 relative">
           <!-- Chat Container -->
-          <div id="voiceChatContainer" class="flex-1 overflow-y-auto space-y-3 pb-24 px-1">
+          <div id="voiceChatContainer" class="flex-1 overflow-y-auto space-y-3 pb-40 px-1">
             <div class="flex justify-start">
               <div class="bg-slate-100 text-slate-800 text-xs px-3 py-2 rounded-2xl rounded-tl-sm max-w-[85%]">
                 Halo! Mau input apa hari ini? (Buat Menu / Beli / Jual / Basi / Makan / Rencana)
@@ -826,9 +826,10 @@
           </div>
           
           <!-- Tombol Kontrol Melayang (Bawah) -->
-          <div class="absolute bottom-0 left-0 right-0 flex flex-col items-center gap-2 bg-gradient-to-t from-white via-white to-transparent pt-6 pb-3 shrink-0 z-10">
+          <div class="absolute bottom-0 left-0 right-0 flex flex-col items-center bg-gradient-to-t from-white via-white to-transparent pt-12 pb-4 shrink-0 z-10">
+            
             <!-- Status Indikator -->
-            <div class="flex items-center gap-2 bg-white/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-slate-200 shadow-sm mb-2">
+            <div class="flex items-center gap-2 bg-white/90 backdrop-blur-sm px-4 py-1.5 rounded-full border border-slate-200 shadow-sm mb-4">
               <span id="voiceStatus" class="text-[10px] font-bold text-slate-500">Tekan Mic untuk mulai bicara</span>
             </div>
             
@@ -6314,7 +6315,7 @@
       window.speechSynthesis.cancel(); 
       const utterance = new SpeechSynthesisUtterance(teks);
       utterance.lang = 'id-ID';
-      utterance.rate = 1.05; // TTS Lebih Cepat (Sesuai Blueprint)
+      utterance.rate = 1.05; 
       
       utterance.onstart = () => {
         if (voiceState.listening) hentikanMendengar(); 
@@ -6322,7 +6323,10 @@
         clearTimeout(voiceState.silenceTimer);
       };
       
-      utterance.onend = () => { if (onSelesai) onSelesai(); };
+      utterance.onend = () => { 
+        // Jeda 800ms sebelum Mic menyala agar tidak merekam gema TTS
+        setTimeout(() => { if (onSelesai) onSelesai(); }, 800); 
+      };
       utterance.onerror = () => { if (onSelesai) onSelesai(); };
       window.speechSynthesis.speak(utterance);
     }
@@ -6796,7 +6800,6 @@
       voiceRecognition.lang = 'id-ID';
       voiceRecognition.continuous = true;
       voiceRecognition.interimResults = true;
-      voiceRecognition.maxAlternatives = 1;
       voiceState.userStopped = false;
       voiceState.finalTranscript = '';
 
@@ -6807,6 +6810,9 @@
       };
 
       voiceRecognition.onresult = function (event) {
+        // ANTI-GEMA: Abaikan suara yang masuk jika sistem masih bersuara
+        if (window.speechSynthesis && window.speechSynthesis.speaking) return;
+
         let interim = '';
         let final = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
