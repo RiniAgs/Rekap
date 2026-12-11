@@ -6361,6 +6361,40 @@
     let isVoiceProcessing = false;
     let voiceQueue = []; 
 
+        function fetchGroqJSONP(teks, context) {
+        return new Promise((resolve, reject) => {
+            const callbackName = 'jsonp_callback_' + Math.round(100000 * Math.random());
+            const script = document.createElement('script');
+            
+            window[callbackName] = function(data) {
+                delete window[callbackName];
+                document.body.removeChild(script);
+                resolve(data);
+            };
+            
+            // Batasi context agar URL tidak terlalu panjang (maks 50 item)
+            let limitedContext = { ...context };
+            if (limitedContext.daftarTersedia && limitedContext.daftarTersedia.length > 50) {
+                limitedContext.daftarTersedia = limitedContext.daftarTersedia.slice(0, 50);
+            }
+
+            const url = syncConfig.webAppUrl + 
+                        '?token=' + encodeURIComponent(syncConfig.apiToken) + 
+                        '&action=groq' + 
+                        '&text=' + encodeURIComponent(teks) + 
+                        '&context=' + encodeURIComponent(JSON.stringify(limitedContext)) + 
+                        '&callback=' + callbackName;
+                        
+            script.src = url;
+            script.onerror = function() {
+                delete window[callbackName];
+                document.body.removeChild(script);
+                reject(new Error('JSONP request failed'));
+            };
+            document.body.appendChild(script);
+        });
+    }
+
     async function prosesVoiceInput(teks) {
       if (isVoiceProcessing) return;
       isVoiceProcessing = true;
