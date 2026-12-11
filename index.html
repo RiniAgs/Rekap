@@ -6368,12 +6368,12 @@
       });
     }
 
-    function resetVoiceWizard() {
-      voiceWizard = { active: false, step: 'INTENT', intent: '', data: { nama: '', qty: null, unit: '', harga: null, resep: [], list: [] } };
+    function resetVoiceWizard(keepChatOpen = false) {
+      voiceWizard = { active: false, step: 'INTENT', intent: '', data: { nama: '', qty: null, unit: '', harga: null, porsiAwal: null, resep: [], list: [] } };
       voiceState.finalTranscript = '';
       voiceState.userStopped = false;
       const container = document.getElementById('voiceChatContainer');
-      if (container) {
+      if (container && !keepChatOpen) {
         container.innerHTML = `<div class="flex justify-start"><div class="bg-slate-100 text-slate-800 text-xs px-3 py-2 rounded-2xl rounded-tl-sm max-w-[85%]">Halo! Saya Asisten Rekap Kuliner Anda. Ada yang bisa saya bantu hari ini? Silakan sebutkan perintahnya (misal: "Beli ayam" atau "Jual bakso").</div></div>`;
       }
       document.getElementById('btnFinishVoice').classList.add('hidden');
@@ -6403,30 +6403,51 @@
         if (!teks) return;
 
         // 1. PERINTAH GLOBAL
+        if (/^(tutup|keluar)$/i.test(teks)) { 
+          tutupModalVoice(); 
+          return; 
+        }
         if (/^(batal|ulang|ulangin|reset)$/i.test(teks)) { 
           voiceQueue = [];
           resetVoiceWizard(); 
           balasSistem('Baik, obrolan kita ulang dari awal ya. Mau catat apa hari ini?'); 
           return; 
         }
+
+        // FITUR GANTI INTENT DI TENGAH JALAN
+        const matchIntentBaru = teks.match(/^(beli|jual|basi|makan|buat menu|rencana)\b/i);
+        if (matchIntentBaru && voiceWizard.step !== 'INTENT' && voiceWizard.step !== 'NEXT' && voiceWizard.step !== 'KONFIRMASI') {
+            voiceWizard.intent = matchIntentBaru[1].toLowerCase();
+            voiceWizard.data = { nama: '', qty: null, unit: '', harga: null, porsiAwal: null, kategori: 'Bahan Baku Utama', resep: [], list: voiceWizard.data.list || [] };
+            voiceWizard.step = 'EXTRACT';
+            voiceQueue = []; 
+            
+            teks = teks.replace(matchIntentBaru[0], '').trim(); 
+            balasSistem(`Oke, beralih ke mode ${voiceWizard.intent.toUpperCase()}. Silakan lanjutkan.`);
+        }
         
         // FITUR BARU: "Selesai" di tengah jalan
         if (/^(selesai|simpan|cukup|sudah)$/i.test(teks)) { 
           if (voiceWizard.step === 'INTENT') { resetVoiceWizard(); return; }
-          if (voiceWizard.step === 'KONFIRMASI' || voiceWizard.step === 'NEXT') {
-              prosesSelesaiItem(); return;
+          
+          // JIKA USER BILANG SELESAI SAAT DI TAHAP NEXT (Artinya semua item sudah lengkap)
+          if (voiceWizard.step === 'NEXT') {
+              eksekusiVoiceWizard(); 
+              return;
+          }
+
+          // JIKA USER BILANG SELESAI SAAT DI TAHAP KONFIRMASI
+          if (voiceWizard.step === 'KONFIRMASI') {
+              balasSistem('Apakah data ini sudah benar? Pilih Ya atau Salah dulu ya.', true, [{ label: '✅ Ya', value: 'Ya' }, { label: '✏️ Salah', value: 'Salah' }]); 
+              return;
           }
           
-          // Jika user bilang selesai tapi data belum lengkap, tawarkan opsi
-          let butuhQty = ['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent);
-          let butuhHarga = ['beli', 'rencana'].includes(voiceWizard.intent); 
-          let butuhPorsi = ['beli', 'rencana'].includes(voiceWizard.intent);
-          
+          // JIKA USER BILANG SELESAI SAAT MASIH MENGISI DATA (Tapi belum lengkap)
           let missing = [];
           if (!voiceWizard.data.nama) missing.push("nama");
-          if (butuhQty && !voiceWizard.data.qty) missing.push("jumlah");
-          if (butuhHarga && !voiceWizard.data.harga) missing.push("harga");
-          if (butuhPorsi && !voiceWizard.data.porsiAwal) missing.push("porsi");
+          if (['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.qty) missing.push("jumlah");
+          if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.harga) missing.push("harga");
+          if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.porsiAwal) missing.push("porsi");
 
           if (missing.length > 0) {
               voiceWizard.step = 'ASK_INCOMPLETE';
@@ -6437,7 +6458,6 @@
               ]);
               return;
           } else {
-              // Jika data lengkap, langsung konfirmasi
               konfirmasiData(); return;
           }
         }
@@ -6570,9 +6590,18 @@
 
         // 5. TAHAP MENJAWAB AMBIGUITAS
         if (voiceWizard.step === 'AMBIGU') {
-          voiceWizard.data.nama = teks;
+          voiceWizard.data.nama = teks; // Teks ini didapat dari klik tombol pilihan
+          
+          if (voiceWizard.data.ambiguContext === 'bahan_menu') {
+              // Jika tadi ambigu saat mengisi resep menu
+              let item = voiceQueue.shift(); // Ambil antrean yang tadi ditahan
+              voiceWizard.data.resep.push({ nama: teks, takaran: item.takaran });
+              tambahChat('system', `✅ ${teks} (${item.takaran} ${item.unit}) ditambahkan ke resep.`);
+              prosesQueueBahanMenu();
+              return;
+          }
+
           let missing = [];
-          if (!voiceWizard.data.nama) missing.push("nama barang/menu");
           if (['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.qty) missing.push("jumlah/satuan");
           if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.harga) missing.push("harga");
           if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.porsiAwal) missing.push("porsi jadi");
@@ -6731,6 +6760,34 @@
       return data;
     }
 
+    function cekAmbiguitas(namaBarang, listSource, konteks) {
+        if (!namaBarang) return false;
+        let kandidat = listSource.filter(x => x.nama.toLowerCase().includes(namaBarang.toLowerCase()));
+        
+        if (kandidat.length > 1) {
+            voiceWizard.step = 'AMBIGU';
+            voiceWizard.data.ambiguContext = konteks; // Simpan konteks agar tahu ini menu atau bahan
+            tambahChat('system', `Bentar, ada beberapa ${konteks} yang mirip nih. Maksud kamu yang mana?`);
+            let tombol = kandidat.slice(0, 4).map(k => ({ label: k.nama, value: k.nama }));
+            balasSistem('Pilih salah satu:', false, tombol);
+            return true; 
+        } else if (kandidat.length === 1) {
+            voiceWizard.data.nama = kandidat[0].nama; // Samakan nama persis dengan database
+        } else {
+            // Jika tidak ketemu sama sekali
+            if (konteks === 'menu') {
+                balasSistem(`Menu "${namaBarang}" tidak ditemukan. Silakan buat menu dulu di halaman Menu.`, true, [{label: 'Buka Menu', value: 'Batal'}]);
+                voiceWizard.step = 'INTENT';
+                return true;
+            } else if (konteks === 'bahan') {
+                balasSistem(`Stok bahan "${namaBarang}" tidak ditemukan. Silakan belanja dulu.`, true, [{label: 'Batal', value: 'Batal'}]);
+                voiceWizard.step = 'INTENT';
+                return true;
+            }
+        }
+        return false; 
+    }
+
     // ==========================================
     // FUNGSI ANTREAN (MULTI-ITEM)
     // ==========================================
@@ -6743,8 +6800,22 @@
         let parsed = voiceQueue.shift();
         voiceWizard.data = { ...voiceWizard.data, ...parsed };
 
+        // --- PENGECEKAN DATA & AMBIGUITAS ---
+        if (['beli', 'rencana'].includes(voiceWizard.intent)) {
+            // Beli cek ke Master TMP
+            if (cekAmbiguitas(voiceWizard.data.nama, state.masterTMP, 'bahan')) return; 
+        } 
+        else if (voiceWizard.intent === 'jual') {
+            // Jual cek ke Daftar Menu
+            if (cekAmbiguitas(voiceWizard.data.nama, state.menuList, 'menu')) return; 
+        } 
+        else if (['basi', 'makan'].includes(voiceWizard.intent)) {
+            // Basi cek ke Stok Bahan
+            if (cekAmbiguitas(voiceWizard.data.nama, state.bahanStok, 'bahan')) return; 
+        }
+
         let missing = [];
-        if (!voiceWizard.data.nama) missing.push("nama barang/menu");
+        if (!voiceWizard.data.nama) missing.push("nama");
         if (['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.qty) missing.push("jumlah/satuan");
         if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.harga) missing.push("harga");
         if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.porsiAwal) missing.push("porsi jadi");
@@ -6761,23 +6832,39 @@
 
     function prosesQueueBahanMenu() {
       if (voiceQueue.length === 0) {
-          // Panggil fungsi selesai untuk memunculkan ringkasan dan tombol
-          if (voiceWizard.data.resep.length > 0) {
-              konfirmasiData();
-          } else {
-              balasSistem('Oke, ada bahan lain lagi? Atau kita selesaikan?', true, [{ label: 'Tambah Bahan', value: 'Tambah' }, { label: 'Selesai', value: 'Selesai' }]);
-          }
+          if (voiceWizard.data.resep.length > 0) konfirmasiData();
+          else balasSistem('Oke, ada bahan lain lagi? Atau kita selesaikan?', true, [{ label: 'Tambah Bahan', value: 'Tambah' }, { label: 'Selesai', value: 'Selesai' }]);
           return;
       }
 
       let item = voiceQueue.shift();
-      // Jika user hanya menyebut nama tanpa takaran (misal "bumbu")
+      let namaFix = item.nama;
+
+      // Cek apakah bahan ini ada di Stok Bahan (atau TMP)
+      let kandidatStok = state.bahanStok.filter(b => b.nama.toLowerCase().includes(namaFix.toLowerCase()));
+      let kandidatTMP = state.masterTMP.filter(t => t.nama.toLowerCase().includes(namaFix.toLowerCase()));
+      let semuaKandidat = [...kandidatStok, ...kandidatTMP];
+
+      // Jika ada lebih dari 1 bahan yang mirip, kita tahan antrean dan tanya user
+      if (semuaKandidat.length > 1) {
+          voiceQueue.unshift(item); // Kembalikan ke antrean depan
+          voiceWizard.data.ambiguContext = 'bahan_menu';
+          voiceWizard.step = 'AMBIGU';
+          tambahChat('system', `Bentar, bahan "${namaFix}" ada beberapa versi. Mau pakai yang mana?`);
+          let tombol = semuaKandidat.slice(0, 4).map(k => ({ label: k.nama, value: k.nama }));
+          balasSistem('Pilih salah satu:', false, tombol);
+          return;
+      } else if (semuaKandidat.length === 1) {
+          namaFix = semuaKandidat[0].nama; // Samakan namanya
+      }
+
+      // Jika user hanya menyebut nama tanpa takaran
       if (item.takaran === 1 && item.unit === 'porsi' && !item.nama.includes(' ')) {
-          voiceWizard.data.pendingBahan = item;
-          balasSistem(`Berapa takaran untuk ${item.nama}? (misal: 5 persen / 1 porsi)`);
+          voiceWizard.data.pendingBahan = { ...item, nama: namaFix };
+          balasSistem(`Berapa takaran untuk ${namaFix}? (misal: 5 persen / 1 porsi)`);
       } else {
-          voiceWizard.data.resep.push({ nama: item.nama, takaran: item.takaran });
-          tambahChat('system', `✅ ${item.nama} (${item.takaran} ${item.unit}) ditambahkan ke resep.`);
+          voiceWizard.data.resep.push({ nama: namaFix, takaran: item.takaran });
+          tambahChat('system', `✅ ${namaFix} (${item.takaran} ${item.unit}) ditambahkan ke resep.`);
           prosesQueueBahanMenu();
       }
     }
@@ -6936,11 +7023,29 @@
         const newMenu = { id: 'MN-' + Date.now(), nama: voiceWizard.data.nama, harga: voiceWizard.data.harga || 0, resep: arrResep, updatedAt: new Date().toISOString() };
         state.menuList.push(newMenu);
         simpanState(); simpanAntreanSync('menu', { mode: 'voice' });
-        tutupModalVoice(); renderSemua();
+        renderSemua();
         setTimeout(() => showToast(`✅ Menu "${newMenu.nama}" berhasil dibuat!`), 500);
       }
       
-      resetVoiceWizard();
+      // --- JANGAN TUTUP MODAL, TAPI TAWARKAN OPSI LANJUT ---
+      let pesanAkhir = '';
+      if (intent === 'beli' || intent === 'rencana') pesanAkhir = "Sip, data belanja sudah tersimpan. Mau catat lagi?";
+      else if (intent === 'jual') pesanAkhir = "Sip, pesanan sudah masuk keranjang. Mau catat lagi?";
+      else if (intent === 'basi' || intent === 'makan') pesanAkhir = "Oke, data bahan keluar sudah disimpan. Mau catat lagi?";
+      else if (intent === 'buat-menu') pesanAkhir = "Mantap, menu baru sudah dibuat. Mau catat lagi?";
+      
+      tambahChat('system', pesanAkhir, [
+          { label: '🛒 Beli', value: 'Beli' },
+          { label: '🧾 Jual', value: 'Jual' },
+          { label: '🥀 Basi', value: 'Basi' },
+          { label: '🍽️ Makan', value: 'Makan' },
+          { label: '🍲 Buat Menu', value: 'Buat Menu' },
+          { label: '📝 Rencana', value: 'Rencana' },
+          { label: '🏁 Tutup', value: 'Tutup' }
+      ]);
+      sistemBicara(pesanAkhir, () => { mulaiMendengarWizard(); });
+
+      resetVoiceWizard(true);
       isVoiceProcessing = false;
     }
 
