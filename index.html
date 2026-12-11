@@ -6589,8 +6589,10 @@
 
         // 7. TAHAP KONFIRMASI
         if (voiceWizard.step === 'KONFIRMASI') {
-          if (/^(ya|iya|benar|betul|ok|oke)$/i.test(teks)) { prosesSelesaiItem(); } 
-          else if (/^(tidak|bukan|salah|ubah|ganti)/i.test(teks)) { 
+          // Menggunakan .includes agar "benar benar", "ya ya", atau "iya benar" tetap terbaca
+          if (/ya|benar|betul|ok|oke|bener/i.test(teks)) { 
+              prosesSelesaiItem(); 
+          } else if (/tidak|bukan|salah|ubah|ganti/i.test(teks)) { 
               let sisaTeks = teks.replace(/^(tidak|bukan|salah|ubah|ganti)\s*/i, '').trim();
               if (sisaTeks.length > 0) {
                   voiceWizard.step = 'EXTRACT';
@@ -6600,7 +6602,9 @@
                   balasSistem('Bagian mana yang salah? Nama, Jumlah, atau Harga?', true, [{ label: 'Nama', value: 'Salah Nama' }, { label: 'Jumlah', value: 'Salah Jumlah' }, { label: 'Harga', value: 'Salah Harga' }]); 
                   voiceWizard.step = 'PILIH_KOREKSI';
               }
-          } else { balasSistem('Apakah data ini sudah benar?', true, [{ label: '✅ Ya', value: 'Ya' }, { label: '✏️ Salah', value: 'Salah' }]); }
+          } else { 
+              balasSistem('Apakah data ini sudah benar?', true, [{ label: '✅ Ya', value: 'Ya' }, { label: '✏️ Salah', value: 'Salah' }]); 
+          }
           return;
         }
 
@@ -6651,6 +6655,26 @@
           { label: '✅ Ya, Benar', value: 'Ya' }, 
           { label: '✏️ Salah, Ubah', value: 'Salah' }
       ]);
+    }
+
+    function prosesSelesaiItem() {
+      let info = `✅ ${voiceWizard.data.nama}`;
+      if (voiceWizard.data.qty !== null) info += ` ${voiceWizard.data.qty} ${voiceWizard.data.unit}`.trim();
+      if (voiceWizard.data.harga !== null) info += ` (Rp ${formatRupiah(voiceWizard.data.harga)})`;
+      if (voiceWizard.data.porsiAwal) info += ` - Menjadi ${voiceWizard.data.porsiAwal} Porsi`;
+      
+      if (!voiceWizard.data.list) voiceWizard.data.list = [];
+      voiceWizard.data.list.push({ ...voiceWizard.data });
+      
+      tambahChat('system', info);
+      voiceWizard.step = 'NEXT';
+      balasSistem('Mantap. Mau tambah lagi atau selesai?', true, [
+          { label: '➕ Tambah Lagi', value: 'Tambah' }, 
+          { label: '🏁 Selesai', value: 'Selesai' }
+      ]);
+      
+      const listSementara = voiceWizard.data.list;
+      voiceWizard.data = { nama: '', qty: null, unit: '', harga: null, porsiAwal: null, kategori: 'Bahan Baku Utama', resep: [], list: listSementara };
     }
 
     // FUNGSI EKSEKUSI (DIPERBARUI DENGAN ANTI-SPAM & PORSI AWAL)
