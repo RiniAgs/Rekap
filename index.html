@@ -6385,6 +6385,9 @@
     // Kunci Anti-Spam Klik
     let isVoiceProcessing = false;
 
+    let isVoiceProcessing = false;
+    let voiceQueue = []; // Antrean untuk multi-item
+
     function prosesVoiceInput(teks) {
       if (isVoiceProcessing) return;
       isVoiceProcessing = true;
@@ -6403,45 +6406,15 @@
         if (!teks) return;
 
         // 1. PERINTAH GLOBAL
-        if (/^(selesai|simpan|cukup|sudah)$/i.test(teks)) { voiceWizard.step = 'NEXT'; jawabCepat('selesai'); return; }
+        if (/^(selesai|simpan|cukup|sudah)$/i.test(teks)) { eksekusiVoiceWizard(); return; }
         if (/^(batal|ulang|ulangin|reset)$/i.test(teks)) { 
+          voiceQueue = [];
           resetVoiceWizard(); 
           balasSistem('Baik, obrolan kita ulang dari awal ya. Mau catat apa hari ini?'); 
           return; 
         }
 
-        // 2. PERINTAH KOREKSI
-        if (/^(salah|ralat|bukan|koreksi|ubah|ganti)/i.test(teks)) {
-          let sisaTeks = teks.replace(/^(salah|ralat|bukan|koreksi|ubah|ganti)\s*/i, '').trim();
-          let matchUbah = sisaTeks.match(/(?:jadi|menjadi)\s*(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|porsi|piring|pcs|bungkus|ekor|ikat)?/i);
-          
-          if (matchUbah) {
-              let newVal = parseFloat(matchUbah[1].replace(',', '.'));
-              let newUnit = matchUbah[2] ? matchUbah[2].toLowerCase() : '';
-              
-              if (newUnit && ['porsi','piring'].includes(newUnit)) {
-                  voiceWizard.data.porsiAwal = newVal;
-              } else if (newUnit) {
-                  voiceWizard.data.qty = newVal;
-                  voiceWizard.data.unit = newUnit;
-              } else {
-                  if (voiceWizard.data.qty !== null && voiceWizard.data.porsiAwal === null) {
-                      voiceWizard.data.porsiAwal = newVal; 
-                  } else {
-                      voiceWizard.data.qty = newVal;
-                  }
-              }
-              sisaTeks = sisaTeks.replace(matchUbah[0], '').trim();
-          }
-
-          if (sisaTeks.includes('jumlah') || sisaTeks.includes('qty')) { voiceWizard.data.qty = null; voiceWizard.step = 'EXTRACT'; balasSistem(`Oke, nama dan harganya aman. Berapa jumlah yang benar?`); } 
-          else if (sisaTeks.includes('harga')) { voiceWizard.data.harga = null; voiceWizard.step = 'EXTRACT'; balasSistem(`Oke, nama dan jumlahnya aman. Berapa harga yang benar?`); } 
-          else if (sisaTeks.includes('nama')) { voiceWizard.data.nama = ''; voiceWizard.step = 'EXTRACT'; balasSistem('Oke, siapa nama barang yang benar?'); } 
-          else if (sisaTeks) { teks = sisaTeks; } 
-          else { balasSistem('Bagian mana yang ingin diperbaiki? Nama, Jumlah, atau Harga?'); return; }
-        }
-
-        // 3. TAHAP INTENT
+        // 2. TAHAP INTENT (Awal Mula)
         if (voiceWizard.step === 'INTENT') {
           let aksi = '', sisa = teks;
           if (/^(beli|tambah|stok|beliin|tambahin|catat)\s*(.*)/i.test(teks)) { aksi = 'beli'; sisa = teks.replace(/^(beli|tambah|stok|beliin|tambahin|catat)\s*/i, '').trim(); }
@@ -6460,8 +6433,8 @@
           voiceWizard.intent = aksi; voiceWizard.step = 'EXTRACT'; teks = sisa; 
         }
 
-        // 4. TAHAP EKSTRAKSI (REMIX LOGIKA LAMA YANG BERHASIL)
-        if (['EXTRACT', 'NAMA', 'QTY', 'HARGA'].includes(voiceWizard.step)) {
+        // 3. TAHAP EKSTRAKSI CERDAS (Menyedot semua info sekaligus)
+        if (voiceWizard.step === 'EXTRACT' || voiceWizard.step === 'AMBIGU') {
           voiceWizard.step = 'EXTRACT';
           let t = teks;
 
@@ -6470,12 +6443,10 @@
           if (matchPorsi) {
               let porsi = parseFloat(matchPorsi[1].replace(',', '.'));
               t = t.replace(matchPorsi[0], ' ').trim();
-              if (voiceWizard.data.porsiAwal === undefined || voiceWizard.data.porsiAwal === null) {
-                  voiceWizard.data.porsiAwal = porsi;
-              }
+              if (!voiceWizard.data.porsiAwal) voiceWizard.data.porsiAwal = porsi;
           }
 
-          // B. SEDOT HARGA (Prioritas Rp, Ribu, Titik Ribuan)
+          // B. SEDOT HARGA
           let matchRp = t.match(/rp\.?\s*(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt|k)?\b/i);
           let matchRibu = t.match(/(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt)\b/i);
           let matchAngkaBesar = t.match(/\b(\d{1,3}(?:\.\d{3})+|\d{4,})\b/);
@@ -6486,49 +6457,55 @@
               if (suffix === 'ribu' || suffix === 'rb' || suffix === 'k') harga *= 1000;
               if (suffix === 'juta' || suffix === 'jt') harga *= 1000000;
               t = t.replace(matchRp[0], ' ').trim();
-              if (voiceWizard.data.harga === null) voiceWizard.data.harga = harga;
+              if (!voiceWizard.data.harga) voiceWizard.data.harga = harga;
           } else if (matchRibu) {
               let harga = parseFloat(matchRibu[1].replace(',', '.'));
               let suffix = matchRibu[2].toLowerCase();
               if (suffix === 'ribu' || suffix === 'rb') harga *= 1000;
               if (suffix === 'juta' || suffix === 'jt') harga *= 1000000;
               t = t.replace(matchRibu[0], ' ').trim();
-              if (voiceWizard.data.harga === null) voiceWizard.data.harga = harga;
+              if (!voiceWizard.data.harga) voiceWizard.data.harga = harga;
           } else if (matchAngkaBesar) {
               let harga = parseFloat(matchAngkaBesar[1].replace(/\./g, ''));
               t = t.replace(matchAngkaBesar[0], ' ').trim();
-              if (voiceWizard.data.harga === null) voiceWizard.data.harga = harga;
+              if (!voiceWizard.data.harga) voiceWizard.data.harga = harga;
           }
 
-          // C. SEDOT QTY BELANJA (1 kilo, 2 kg)
+          // C. SEDOT QTY BELANJA
           let matchQty = t.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|pcs|bungkus|ekor|ikat)/i);
           if (matchQty) {
               let qty = parseFloat(matchQty[1].replace(',', '.'));
               let unit = matchQty[2] || '';
               t = t.replace(matchQty[0], ' ').trim();
-              if (voiceWizard.data.qty === null) {
+              if (!voiceWizard.data.qty) {
                   voiceWizard.data.qty = qty;
                   voiceWizard.data.unit = unit;
               }
           } else {
-              // Jika tidak ada satuan, cari angka sisa
               let matchAngka = t.match(/\b(\d+(?:[.,]\d+)?)\b/);
-              if (matchAngka && voiceWizard.data.qty === null) {
+              if (matchAngka && !voiceWizard.data.qty) {
                   voiceWizard.data.qty = parseFloat(matchAngka[1].replace(',', '.'));
                   t = t.replace(matchAngka[0], ' ').trim();
               }
           }
 
-          // D. SISA TEKS JADI NAMA
-          let sisaNama = t.replace(/rp\.?/gi, ' ').replace(/\b(dan|terus|tambah|dengan|seharga|sebesar|harga|total|kategori)\b/gi, ' ').replace(/\s+/g, ' ').trim();
-          if (sisaNama && sisaNama.length > 0 && (!voiceWizard.data.nama || voiceWizard.data.nama === '')) {
+          // D. SISA TEKS JADI NAMA (Membersihkan kata kerja)
+          let sisaNama = t.replace(/rp\.?/gi, ' ')
+                           .replace(/\b(dan|terus|tambah|dengan|seharga|sebesar|harga|total|kategori|beli|beliin|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist)\b/gi, ' ')
+                           .replace(/\s+/g, ' ').trim();
+                           
+          if (sisaNama && sisaNama.length > 0 && !voiceWizard.data.nama) {
               voiceWizard.data.nama = sisaNama;
           }
 
-          if (!voiceWizard.data.nama) { balasSistem('Baik, apa nama barang atau menu yang dimaksud?'); return; }
+          // JIKA NAMA BELUM ADA, TANYA NAMA
+          if (!voiceWizard.data.nama) { 
+              balasSistem('Baik, apa nama barang atau menu yang dimaksud?'); 
+              return; 
+          }
 
           // E. AMBIGUITAS TMP
-          if (['beli', 'rencana'].includes(voiceWizard.intent)) {
+          if (['beli', 'rencana'].includes(voiceWizard.intent) && voiceWizard.step !== 'AMBIGU') {
               let kandidat = state.masterTMP.filter(x => x.nama.toLowerCase().includes(voiceWizard.data.nama.toLowerCase()));
               if (kandidat.length > 1) {
                   voiceWizard.step = 'AMBIGU';
@@ -6541,55 +6518,56 @@
               }
           }
 
-          // F. BUAT MENU
-          if (voiceWizard.intent === 'buat-menu') {
-              if (voiceWizard.data.harga === null) {
-                  if (/tanpa harga|gratis|0/i.test(teks)) { voiceWizard.data.harga = 0; } 
-                  else {
-                      balasSistem(`Berapa harga jual untuk menu ${voiceWizard.data.nama}?`, true, [{ label: 'Tanpa Harga', value: '0' }, { label: 'Batal', value: 'Batal' }]);
-                      return;
-                  }
-              }
-              voiceWizard.step = 'BAHAN_MENU';
-              balasSistem(`Siap, menu ${voiceWizard.data.nama} sudah dicatat. Sekarang, sebutkan bahan-bahannya satu per satu ya.`);
+          // F. VALIDASI PERTANYAAN PINTAR (Hanya tanya yang kurang)
+          let butuhQty = ['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent);
+          let butuhHarga = ['beli', 'rencana'].includes(voiceWizard.intent); 
+          let butuhPorsi = ['beli', 'rencana'].includes(voiceWizard.intent); // Khusus belanja butuh porsi
+
+          let missing = [];
+          if (butuhQty && !voiceWizard.data.qty) missing.push("jumlah/satuan");
+          if (butuhHarga && !voiceWizard.data.harga) missing.push("harga");
+          if (butuhPorsi && !voiceWizard.data.porsiAwal) missing.push("porsi jadi");
+
+          if (missing.length > 0) {
+              balasSistem(`Baik, untuk ${voiceWizard.data.nama}, berapa ${missing.join(" dan ")}?`);
               return;
           }
 
-          // G. VALIDASI KURANG DATA
-          let butuhQty = ['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent);
-          let butuhHarga = ['beli', 'rencana'].includes(voiceWizard.intent); 
-
-          if (butuhQty && voiceWizard.data.qty === null) { balasSistem(`Berapa banyak ${voiceWizard.data.nama} yang ingin dicatat?`); return; }
-          if (butuhHarga && voiceWizard.data.harga === null) { balasSistem(`Baik, kira-kira berapa nominal harga untuk ${voiceWizard.data.nama}?`); return; }
-
           konfirmasiData();
           return;
         }
 
-        // 5. TAHAP AMBIGUITAS
-        if (voiceWizard.step === 'AMBIGU') {
-          voiceWizard.data.nama = teks;
-          let butuhQty = ['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent);
-          let butuhHarga = ['beli', 'rencana'].includes(voiceWizard.intent); 
-          if (butuhQty && voiceWizard.data.qty === null) { balasSistem(`Berapa banyak ${voiceWizard.data.nama} yang ingin dicatat?`); return; }
-          if (butuhHarga && voiceWizard.data.harga === null) { balasSistem(`Baik, kira-kira berapa nominal harga untuk ${voiceWizard.data.nama}?`); return; }
-          konfirmasiData();
-          return;
-        }
-
-        // 6. TAHAP BAHAN MENU
+        // 4. TAHAP BAHAN MENU (Untuk Buat Menu)
         if (voiceWizard.step === 'BAHAN_MENU') {
           if (/^(selesai|cukup|sudah)$/i.test(teks)) { eksekusiVoiceWizard(); return; }
-          let namaBahan = teks.replace(/^(dan|terus|tambah|bahan)\s+/i, '').trim();
-          voiceWizard.data.resep.push({ nama: namaBahan, takaran: 1 });
-          tambahChat('system', `✅ ${namaBahan} ditambahkan ke resep.`);
-          balasSistem('Oke, ada bahan lain lagi? Atau kita selesaikan?', true, [{ label: 'Tambah Bahan', value: 'Tambah' }, { label: 'Selesai', value: 'Selesai' }]);
+          
+          // Cek jika user menyebut "bumbu dan gas"
+          let items = teks.replace(/^(dan|terus|tambah|bahan)\s+/i, '').split(/\s+dan\s+/i).map(s => s.trim()).filter(s => s);
+          
+          items.forEach(itemStr => {
+              let qty = 1;
+              let unit = 'porsi';
+              let nama = itemStr;
+              
+              // Ekstrak takaran jika ada (misal: "ayam 1 porsi")
+              let matchQty = itemStr.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|porsi|piring|pcs|bungkus|ekor|ikat|%)/i);
+              if (matchQty) {
+                  qty = parseFloat(matchQty[1].replace(',', '.'));
+                  unit = matchQty[2] ? matchQty[2].toLowerCase() : 'porsi';
+                  nama = itemStr.replace(matchQty[0], '').trim();
+              }
+              
+              if (nama) {
+                  voiceQueue.push({ nama, takaran: qty, unit });
+              }
+          });
+          
+          prosesQueueBahanMenu();
           return;
         }
 
-        // 7. TAHAP KONFIRMASI
+        // 5. TAHAP KONFIRMASI
         if (voiceWizard.step === 'KONFIRMASI') {
-          // Menggunakan .includes agar "benar benar", "ya ya", atau "iya benar" tetap terbaca
           if (/ya|benar|betul|ok|oke|bener/i.test(teks)) { 
               prosesSelesaiItem(); 
           } else if (/tidak|bukan|salah|ubah|ganti/i.test(teks)) { 
@@ -6608,16 +6586,17 @@
           return;
         }
 
-        // 8. TAHAP PILIH KOREKSI
+        // 6. TAHAP PILIH KOREKSI
         if (voiceWizard.step === 'PILIH_KOREKSI') {
           if (/nama/i.test(teks)) { voiceWizard.data.nama = ''; voiceWizard.step = 'EXTRACT'; balasSistem('Siapa nama yang benar?'); }
           else if (/jumlah|qty/i.test(teks)) { voiceWizard.data.qty = null; voiceWizard.step = 'EXTRACT'; balasSistem('Berapa jumlah yang benar?'); }
           else if (/harga/i.test(teks)) { voiceWizard.data.harga = null; voiceWizard.step = 'EXTRACT'; balasSistem('Berapa harga yang benar?'); }
-          else { balasSistem('Ucapkan Nama, Jumlah, atau Harga.'); }
+          else if (/porsi/i.test(teks)) { voiceWizard.data.porsiAwal = null; voiceWizard.step = 'EXTRACT'; balasSistem('Berapa porsinya?'); }
+          else { balasSistem('Ucapkan Nama, Jumlah, Harga, atau Porsi.'); }
           return;
         }
 
-        // 9. TAHAP NEXT
+        // 7. TAHAP NEXT (Tambah Lagi / Selesai)
         if (voiceWizard.step === 'NEXT') {
           if (/^(tambah|lagi|ya|iya)$/i.test(teks)) { 
               voiceWizard.data = { nama: '', qty: null, unit: '', harga: null, porsiAwal: null, kategori: 'Bahan Baku Utama', resep: [], list: voiceWizard.data.list || [] };
@@ -6634,6 +6613,29 @@
         }
       } finally {
         isVoiceProcessing = false;
+      }
+    }
+
+    // Fungsi bantuan untuk memproses antrean bahan menu (Bumbu & Gas)
+    function prosesQueueBahanMenu() {
+      if (voiceQueue.length === 0) {
+          balasSistem('Oke, ada bahan lain lagi? Atau kita selesaikan?', true, [{ label: 'Tambah Bahan', value: 'Tambah' }, { label: 'Selesai', value: 'Selesai' }]);
+          return;
+      }
+
+      let item = voiceQueue.shift();
+      let isTakaranMissing = (item.takaran === 1 && item.unit === 'porsi' && item.nama.split(' ').length === 1); // Asumsi default belum diisi manual
+      
+      // Jika user hanya menyebut nama tanpa takaran (misal "bumbu")
+      if (item.takaran === 1 && item.unit === 'porsi' && !item.nama.includes(' ')) {
+          // Kita simpan dulu, tunggu user jawab takarannya
+          voiceWizard.data.pendingBahan = item;
+          balasSistem(`Berapa takaran untuk ${item.nama}? (misal: 5 persen / 1 porsi)`);
+      } else {
+          // Jika takaran sudah ada, langsung simpan
+          voiceWizard.data.resep.push({ nama: item.nama, takaran: item.takaran });
+          tambahChat('system', `✅ ${item.nama} (${item.takaran} ${item.unit}) ditambahkan ke resep.`);
+          prosesQueueBahanMenu(); // Lanjut ke item berikutnya di antrean
       }
     }
 
