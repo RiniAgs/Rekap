@@ -6361,7 +6361,7 @@
     let isVoiceProcessing = false;
     let voiceQueue = []; 
 
-    function prosesVoiceInput(teks) {
+    async function prosesVoiceInput(teks) {
       if (isVoiceProcessing) return;
       isVoiceProcessing = true;
       
@@ -6378,47 +6378,19 @@
         teks = normalisasiAngka(teks.toLowerCase().trim());
         if (!teks) return;
 
-        // 1. PERINTAH GLOBAL
-        if (/^(tutup|keluar)$/i.test(teks)) { 
-          tutupModalVoice(); 
-          return; 
-        }
+        // 1. PERINTAH GLOBAL & TUTUP
+        if (/^(tutup|keluar)$/i.test(teks)) { tutupModalVoice(); return; }
         if (/^(batal|ulang|ulangin|reset)$/i.test(teks)) { 
           voiceQueue = [];
           resetVoiceWizard(); 
           balasSistem('Baik, obrolan kita ulang dari awal ya. Mau catat apa hari ini?'); 
           return; 
         }
-
-        // FITUR GANTI INTENT DI TENGAH JALAN
-        const matchIntentBaru = teks.match(/^(beli|jual|basi|makan|buat menu|rencana)\b/i);
-        if (matchIntentBaru && voiceWizard.step !== 'INTENT' && voiceWizard.step !== 'NEXT' && voiceWizard.step !== 'KONFIRMASI') {
-            voiceWizard.intent = matchIntentBaru[1].toLowerCase();
-            voiceWizard.data = { nama: '', qty: null, unit: '', harga: null, porsiAwal: null, kategori: 'Bahan Baku Utama', resep: [], list: voiceWizard.data.list || [] };
-            voiceWizard.step = 'EXTRACT';
-            voiceQueue = []; 
-            
-            teks = teks.replace(matchIntentBaru[0], '').trim(); 
-            balasSistem(`Oke, beralih ke mode ${voiceWizard.intent.toUpperCase()}. Silakan lanjutkan.`);
-        }
-        
-        // FITUR BARU: "Selesai" di tengah jalan
         if (/^(selesai|simpan|cukup|sudah)$/i.test(teks)) { 
           if (voiceWizard.step === 'INTENT') { resetVoiceWizard(); return; }
+          if (voiceWizard.step === 'NEXT') { eksekusiVoiceWizard(); return; }
+          if (voiceWizard.step === 'KONFIRMASI') { balasSistem('Apakah data ini sudah benar? Pilih Ya atau Salah dulu ya.', true, [{ label: '✅ Ya', value: 'Ya' }, { label: '✏️ Salah', value: 'Salah' }]); return; }
           
-          // JIKA USER BILANG SELESAI SAAT DI TAHAP NEXT (Artinya semua item sudah lengkap)
-          if (voiceWizard.step === 'NEXT') {
-              eksekusiVoiceWizard(); 
-              return;
-          }
-
-          // JIKA USER BILANG SELESAI SAAT DI TAHAP KONFIRMASI
-          if (voiceWizard.step === 'KONFIRMASI') {
-              balasSistem('Apakah data ini sudah benar? Pilih Ya atau Salah dulu ya.', true, [{ label: '✅ Ya', value: 'Ya' }, { label: '✏️ Salah', value: 'Salah' }]); 
-              return;
-          }
-          
-          // JIKA USER BILANG SELESAI SAAT MASIH MENGISI DATA (Tapi belum lengkap)
           let missing = [];
           if (!voiceWizard.data.nama) missing.push("nama");
           if (['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.qty) missing.push("jumlah");
@@ -6429,8 +6401,7 @@
               voiceWizard.step = 'ASK_INCOMPLETE';
               balasSistem(`Data masih kurang (${missing.join(', ')}). Mau dilanjutkan isi manual atau pakai data dari TMP?`, true, [
                   { label: '📝 Buka Form', value: 'Buka Form' }, 
-                  { label: '📦 Pakai TMP', value: 'Pakai TMP' },
-                  { label: '🏁 Batal', value: 'Batal' }
+                  { label: '📦 Pakai TMP', value: 'Pakai TMP' }
               ]);
               return;
           } else {
@@ -6438,7 +6409,64 @@
           }
         }
 
-        // 2. TAHAP INTENT
+        // 2. FITUR BARU: GROQ AI (Hanya dipanggil saat awal atau ekstraksi)
+        if (['INTENT', 'EXTRACT'].includes(voiceWizard.step)) {
+            // Hanya panggil Groq jika online dan token tersedia
+            if (navigator.onLine && syncConfig.webAppUrl) {
+                tambahChat('system', '⏳ Sebentar ya, saya pahami dulu maksudnya...');
+                
+                try {
+                    const resp = await fetch(syncConfig.webAppUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ token: syncConfig.apiToken, action: 'groq', text: teks })
+                    });
+                    const hasil = await resp.json();
+                    
+                    if (hasil.success && hasil.data && hasil.data.intent) {
+                        let aiData = hasil.data;
+                        
+                        // Set State dari AI
+                        voiceWizard.intent = aiData.intent;
+                        voiceWizard.data = {
+                            nama: aiData.nama || '',
+                            qty: aiData.qty || null,
+                            unit: aiData.unit || '',
+                            harga: aiData.harga || null,
+                            porsiAwal: aiData.porsiAwal || null,
+                            kategori: 'Bahan Baku Utama',
+                            resep: voiceWizard.data.resep || [],
+                            list: voiceWizard.data.list || []
+                        };
+
+                        // Validasi kelengkapan
+                        let missing = [];
+                        if (!voiceWizard.data.nama) missing.push("nama");
+                        if (['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.qty) missing.push("jumlah");
+                        if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.harga) missing.push("harga");
+                        if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.porsiAwal) missing.push("porsi");
+
+                        if (missing.length > 0) {
+                            voiceWizard.step = 'EXTRACT'; // Lanjut tanya manual
+                            balasSistem(`Oke, untuk ${voiceWizard.data.nama || 'barang ini'}, berapa ${missing.join(" dan ")}?`);
+                        } else {
+                            if (voiceWizard.intent === 'buat-menu') {
+                                voiceWizard.step = 'BAHAN_MENU';
+                                balasSistem(`Siap, menu ${voiceWizard.data.nama} sudah dicatat. Sebutkan bahannya satu per satu.`);
+                            } else {
+                                konfirmasiData();
+                            }
+                        }
+                        return; // Selesai diproses AI, hentikan fungsi di sini
+                    }
+                } catch (e) {
+                    console.warn("Groq AI gagal, beralih ke Regex lokal:", e);
+                    // Jika AI gagal, biarkan kode lanjut ke Regex di bawah
+                }
+            }
+        }
+
+        // 3. TAHAP INTENT (FALLBACK JIKA AI OFFLINE)
         if (voiceWizard.step === 'INTENT') {
           let aksi = '', sisa = teks;
           if (/^(beli|tambah|stok|beliin|tambahin|catat)\s*(.*)/i.test(teks)) { aksi = 'beli'; sisa = teks.replace(/^(beli|tambah|stok|beliin|tambahin|catat)\s*/i, '').trim(); }
@@ -6454,55 +6482,12 @@
             ]);
             return;
           }
-          voiceWizard.intent = aksi; 
-          voiceWizard.step = 'EXTRACT'; 
-          teks = sisa; 
+          voiceWizard.intent = aksi; voiceWizard.step = 'EXTRACT'; teks = sisa; 
         }
 
-        // 3. TAHAP JAWABAN DARI "ASK_INCOMPLETE"
-        if (voiceWizard.step === 'ASK_INCOMPLETE') {
-            if (/buka form/i.test(teks)) {
-                eksekusiVoiceWizard(true); // true = buka form manual
-            } else if (/pakai tmp/i.test(teks)) {
-                // Cari di TMP berdasarkan nama yang sudah diinput
-                let tmp = state.masterTMP.find(t => t.nama.toLowerCase() === voiceWizard.data.nama.toLowerCase());
-                if (tmp) {
-                    voiceWizard.data.qty = voiceWizard.data.qty || tmp.defaultVal;
-                    voiceWizard.data.harga = voiceWizard.data.harga || tmp.harga || 0;
-                    voiceWizard.data.porsiAwal = voiceWizard.data.porsiAwal || tmp.defaultVal;
-                    voiceWizard.data.unit = voiceWizard.data.unit || tmp.mode;
-                    eksekusiVoiceWizard(false);
-                } else {
-                    balasSistem('Data TMP tidak ditemukan. Silakan buka form manual atau ulangi perintah.');
-                    voiceWizard.step = 'EXTRACT';
-                }
-            } else {
-                balasSistem('Silakan pilih "Buka Form" atau "Pakai TMP".', true, [
-                  { label: '📝 Buka Form', value: 'Buka Form' }, 
-                  { label: '📦 Pakai TMP', value: 'Pakai TMP' }
-                ]);
-            }
-            return;
-        }
-
-        // 4. TAHAP EKSTRAKSI CERDAS (Mendukung Multi-Item via kata "dan", "terus", koma)
+        // 4. TAHAP EKSTRAKSI REGEX (FALLBACK)
         if (voiceWizard.step === 'EXTRACT' || voiceWizard.step === 'AMBIGU') {
           voiceWizard.step = 'EXTRACT';
-          
-          let splitRegex = /\s+dan\s+|\s*,\s*|\s+terus\s+/i;
-          let hasMultiple = splitRegex.test(teks) || teks.includes(' dan ') || teks.includes(',');
-
-          // Jika ini bukan Buat Menu, dan ada pemisah kata (dan/terus/koma), kita pecah
-          if (voiceWizard.intent !== 'buat-menu' && hasMultiple && voiceQueue.length === 0) {
-              let items = teks.split(splitRegex).map(s => s.trim()).filter(s => s);
-              items.forEach(itemStr => {
-                  voiceQueue.push(parseSingleItem(itemStr));
-              });
-              prosesQueue(); 
-              return;
-          }
-
-          // Ekstraksi single item
           let parsed = parseSingleItem(teks);
           
           if (voiceWizard.data.nama && !parsed.nama) parsed.nama = voiceWizard.data.nama;
@@ -6512,42 +6497,17 @@
 
           voiceWizard.data = { ...voiceWizard.data, ...parsed };
 
-          // AMBIGUITAS TMP (Ayam vs Bumbu Ayam)
+          // Cek Ambiguitas TMP
           if (['beli', 'rencana'].includes(voiceWizard.intent) && voiceWizard.step !== 'AMBIGU') {
-              let kandidat = state.masterTMP.filter(x => x.nama.toLowerCase().includes(voiceWizard.data.nama.toLowerCase()));
-              if (kandidat.length > 1) {
-                  voiceWizard.step = 'AMBIGU';
-                  tambahChat('system', `Bentar, ada beberapa bahan yang mirip nih. Maksud kamu yang mana?`);
-                  let tombol = kandidat.slice(0, 4).map(k => ({ label: k.nama, value: k.nama }));
-                  balasSistem('Pilih salah satu:', false, tombol);
-                  return;
-              } else if (kandidat.length === 1) {
-                  voiceWizard.data.nama = kandidat[0].nama; 
-              }
+              if (cekAmbiguitas(voiceWizard.data.nama, state.masterTMP, 'bahan')) return;
+          } else if (voiceWizard.intent === 'jual' && voiceWizard.step !== 'AMBIGU') {
+              if (cekAmbiguitas(voiceWizard.data.nama, state.menuList, 'menu')) return;
+          } else if (['basi', 'makan'].includes(voiceWizard.intent) && voiceWizard.step !== 'AMBIGU') {
+              if (cekAmbiguitas(voiceWizard.data.nama, state.bahanStok, 'bahan')) return;
           }
 
-          // FITUR BARU: Deteksi Menu yang sudah ada
-          if (voiceWizard.intent === 'buat-menu') {
-              let existingMenu = state.menuList.find(m => m.nama.toLowerCase() === voiceWizard.data.nama.toLowerCase());
-              if (existingMenu) {
-                  let listBahan = existingMenu.resep.map(r => `${r.bahanNama} (${r.takaran})`).join(', ');
-                  voiceWizard.data.existingMenuId = existingMenu.id;
-                  balasSistem(`Menu ${existingMenu.nama} sudah terdaftar dengan bahan: ${listBahan}. Mau tambah bahan atau kurangi bahan?`, true, [
-                      { label: '➕ Tambah Bahan', value: 'Tambah Bahan' }, 
-                      { label: '✏️ Ganti Resep', value: 'Ganti Resep' }
-                  ]);
-                  voiceWizard.step = 'EXISTING_MENU';
-                  return;
-              } else {
-                  voiceWizard.step = 'BAHAN_MENU';
-                  balasSistem(`Siap, menu ${voiceWizard.data.nama} baru. Sebutkan bahan-bahannya satu per satu ya.`);
-                  return;
-              }
-          }
-
-          // Validasi kelengkapan (Hanya tanya yang kurang)
           let missing = [];
-          if (!voiceWizard.data.nama) missing.push("nama barang/menu");
+          if (!voiceWizard.data.nama) missing.push("nama");
           if (['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.qty) missing.push("jumlah/satuan");
           if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.harga) missing.push("harga");
           if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.porsiAwal) missing.push("porsi jadi");
@@ -6559,24 +6519,13 @@
               balasSistem(tanya);
               return;
           }
-
           konfirmasiData();
           return;
         }
 
-        // 5. TAHAP MENJAWAB AMBIGUITAS
+        // 5. TAHAP AMBIGUITAS
         if (voiceWizard.step === 'AMBIGU') {
-          voiceWizard.data.nama = teks; // Teks ini didapat dari klik tombol pilihan
-          
-          if (voiceWizard.data.ambiguContext === 'bahan_menu') {
-              // Jika tadi ambigu saat mengisi resep menu
-              let item = voiceQueue.shift(); // Ambil antrean yang tadi ditahan
-              voiceWizard.data.resep.push({ nama: teks, takaran: item.takaran });
-              tambahChat('system', `✅ ${teks} (${item.takaran} ${item.unit}) ditambahkan ke resep.`);
-              prosesQueueBahanMenu();
-              return;
-          }
-
+          voiceWizard.data.nama = teks;
           let missing = [];
           if (['beli', 'jual', 'basi', 'makan', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.qty) missing.push("jumlah/satuan");
           if (['beli', 'rencana'].includes(voiceWizard.intent) && !voiceWizard.data.harga) missing.push("harga");
@@ -6590,13 +6539,13 @@
           return;
         }
 
-        // 6. TAHAP EXISTING MENU (Revisi Resep Menu Lama)
+        // 6. TAHAP EXISTING MENU
         if (voiceWizard.step === 'EXISTING_MENU') {
             if (/tambah bahan/i.test(teks)) {
                 voiceWizard.step = 'BAHAN_MENU';
                 balasSistem('Oke, sebutkan bahan apa yang ingin ditambahkan (beserta takarannya).', true, [{label: 'Selesai Tambah', value: 'Selesai'}]);
             } else if (/ganti resep/i.test(teks)) {
-                voiceWizard.data.resep = []; // Reset resep lama
+                voiceWizard.data.resep = [];
                 voiceWizard.step = 'BAHAN_MENU';
                 balasSistem('Baik, resep lama dihapus. Sebutkan resep baru dari awal.');
             } else {
@@ -6605,33 +6554,24 @@
             return;
         }
 
-        // 7. TAHAP BAHAN MENU (Untuk Buat Menu)
+        // 7. TAHAP BAHAN MENU
         if (voiceWizard.step === 'BAHAN_MENU') {
-          
-          // --- FIX BUG: HANDLER PENDING BAHAN ---
-          // Jika sistem sebelumnya sudah menanyakan takaran, simpan jawabannya di sini
           if (voiceWizard.data.pendingBahan) {
               const match = teks.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|porsi|piring|pcs|bungkus|ekor|ikat|%)/i);
               const qty = match ? parseFloat(match[1].replace(',', '.')) : 1;
-              
               voiceWizard.data.resep.push({ nama: voiceWizard.data.pendingBahan.nama, takaran: qty });
               tambahChat('system', `✅ ${voiceWizard.data.pendingBahan.nama} (${qty} ${voiceWizard.data.pendingBahan.unit || 'porsi'}) ditambahkan ke resep.`);
-              
-              voiceWizard.data.pendingBahan = null; // Hapus memori pending
-              prosesQueueBahanMenu(); // Lanjut ke bahan berikutnya
+              voiceWizard.data.pendingBahan = null;
+              prosesQueueBahanMenu();
               return;
           }
-          // -----------------------------------------
-
           if (/^(selesai|cukup|sudah)$/i.test(teks)) { konfirmasiData(); return; } 
           
           let items = teks.replace(/^(dan|terus|tambah|bahan)\s+/i, '').split(/\s+dan\s+|\s*,\s*/i).map(s => s.trim()).filter(s => s);
-          
           items.forEach(itemStr => {
               let qty = 1;
               let unit = 'porsi';
               let nama = itemStr;
-              
               let matchQty = itemStr.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|porsi|piring|pcs|bungkus|ekor|ikat|%)/i);
               if (matchQty) {
                   qty = parseFloat(matchQty[1].replace(',', '.'));
@@ -6689,6 +6629,9 @@
           }
           return;
         }
+      } catch (err) {
+        console.error("Voice Error:", err);
+        showToast("Gagal memproses suara, coba lagi.", "error");
       } finally {
         isVoiceProcessing = false;
       }
