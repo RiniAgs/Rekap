@@ -6344,6 +6344,10 @@
       container.scrollTop = container.scrollHeight;
     }
 
+        // DEBOUNCE: Mencegah suara ganda
+    let lastVoiceInputTime = 0;
+    let lastVoiceInputText = '';
+
     // Fungsi saat tombol quick reply diklik
     function jawabCepat(teksJawaban) {
       const now = Date.now();
@@ -6356,8 +6360,6 @@
       tambahChat('user', teksJawaban);
       prosesVoiceInput(teksJawaban);
     }
-
-    let isVoiceProcessing = false;
     
     function balasSistem(teks, autoListen = true, quickReplies = []) {
       tambahChat('system', teks, quickReplies);
