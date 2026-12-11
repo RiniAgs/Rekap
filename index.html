@@ -1463,17 +1463,35 @@
       const modal = document.getElementById(id);
       if (modal) {
         modal.classList.remove('hidden');
-        setTimeout(() => modal.classList.add('show'), 10);
+        modal.classList.add('show');
+        document.body.style.overflow = 'hidden';
         
-        if (id === 'modalJual') {
-          renderDropdownBahanEkstra();
+        try {
+          if (id === 'modalJual') renderDropdownBahanEkstra();
+          if (id === 'modalMenu') {
+            renderDropdownBahanMenu();
+            renderBahanMenuResep();
+          }
+          if (id === 'modalBasi') {
+            renderDropdownBahanKeluar();
+            renderBahanKeluarTerpilih();
+          }
+          if (id === 'modalPanduan') {
+            renderPanduan();
+            renderPanduanManual();
+            switchPanduanTab('manual');
+          }
+        } catch (err) {
+          console.error("Gagal memuat isi modal:", err);
         }
-        // ... (dst)
+      }
+    }
 
     function tutupModalSheet(id) {
       const modal = document.getElementById(id);
       if (modal) {
         modal.classList.remove('show');
+        document.body.style.overflow = ''; 
         setTimeout(() => modal.classList.add('hidden'), 300);
         
         if (id === 'modalJual') {
@@ -3623,7 +3641,7 @@
     }
 
     function hitungRingkasanTransaksi() {
-      const qty = Math.max(1, parseInt(document.getElementById('jualQtyInput').value, 10) || 1);
+      const qty = Math.max(0.01, parseFloat(document.getElementById('jualQtyInput').value) || 1);
       const harga = parseRibuanInput(document.getElementById('jualHargaInput').value);
       
       let modalPerPorsi = 0;
@@ -3652,7 +3670,7 @@
 
     function tambahKeKeranjang() {
       const menuId = document.getElementById('jualMenuSelect').value;
-      const qty = Math.max(1, parseInt(document.getElementById('jualQtyInput').value, 10) || 1);
+      const qty = Math.max(0.01, parseFloat(document.getElementById('jualQtyInput').value) || 1); // Fix Bug #6 (parseFloat)
       const harga = parseRibuanInput(document.getElementById('jualHargaInput').value);
       const menu = state.menuList.find(m => m.id === menuId);
 
@@ -3660,7 +3678,7 @@
       if (currentResepJual.length === 0) { showToast('Bahan tidak boleh kosong.', 'error'); return; }
 
       let modalPerPorsi = 0;
-      const flatJual = dapatkanBahanDasar(currentResepJual, 1);
+      const flatJual = dapatkanBahanDasar(currentResepJual, 1); // <-- INI YANG PENTING (Fix Bug #1)
       flatJual.forEach(r => {
         const takaran = parseFloat(r.takaran) || 0;
         if (takaran > 0) {
@@ -3669,7 +3687,7 @@
             if (bahan.mode === 'persen') {
               modalPerPorsi += (bahan.totalModal / 100) * takaran;
             } else {
-              const totalPorsiAwal = (parseInt(bahan.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
+              const totalPorsiAwal = (parseFloat(bahan.sisaPorsi) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
               const hargaPerPorsi = totalPorsiAwal > 0 ? (bahan.totalModal / totalPorsiAwal) : 0;
               modalPerPorsi += hargaPerPorsi * takaran;
             }
@@ -3683,48 +3701,7 @@
         qty: qty,
         harga: harga,
         modalBahanTerpakai: Math.round(modalPerPorsi) * qty,
-        resepAsli: JSON.parse(JSON.stringify(currentResepJual))
-      });
-
-      renderKeranjang();
-      resetFormJual();
-    }
-
-    function tambahKeKeranjang() {
-      const menuId = document.getElementById('jualMenuSelect').value;
-      const qty = Math.max(1, parseInt(document.getElementById('jualQtyInput').value, 10) || 1);
-      const harga = parseRibuanInput(document.getElementById('jualHargaInput').value);
-      const menu = state.menuList.find(m => m.id === menuId);
-
-      if (!menu) { showToast('Pilih menu terlebih dahulu!', 'error'); return; }
-      if (currentResepJual.length === 0) { showToast('Bahan tidak boleh kosong.', 'error'); return; }
-
-      // Hitung modal item ini
-      let modalPerPorsi = 0;
-      currentResepJual.forEach(r => {
-        const takaran = parseFloat(r.takaran) || 0;
-        if (takaran > 0) {
-          const bahan = getBahanByIdOrName(r.bahanId, r.bahanNama);
-          if (bahan) {
-            if (bahan.mode === 'persen') {
-              modalPerPorsi += (bahan.totalModal / 100) * takaran;
-            } else {
-              const totalPorsiAwal = (parseInt(bahan.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(bahan.id);
-              const hargaPerPorsi = totalPorsiAwal > 0 ? (bahan.totalModal / totalPorsiAwal) : 0;
-              modalPerPorsi += hargaPerPorsi * takaran;
-            }
-          }
-        }
-      });
-
-      // Masukkan ke keranjang
-      keranjangPenjualan.push({
-        menuId: menu.id,
-        namaMenu: menu.nama,
-        qty: qty,
-        harga: harga,
-        modalBahanTerpakai: Math.round(modalPerPorsi) * qty,
-        resepAsli: JSON.parse(JSON.stringify(currentResepJual)) // Simpan salinan resepnya
+        resepAsli: JSON.parse(JSON.stringify(currentResepJual)) 
       });
 
       renderKeranjang();
@@ -6614,7 +6591,23 @@
 
         // 7. TAHAP BAHAN MENU (Untuk Buat Menu)
         if (voiceWizard.step === 'BAHAN_MENU') {
-          if (/^(selesai|cukup|sudah)$/i.test(teks)) { konfirmasiData(); return; } // Langsung konfirmasi jika bahan selesai
+          
+          // --- FIX BUG: HANDLER PENDING BAHAN ---
+          // Jika sistem sebelumnya sudah menanyakan takaran, simpan jawabannya di sini
+          if (voiceWizard.data.pendingBahan) {
+              const match = teks.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|ons|liter|ltr|pack|porsi|piring|pcs|bungkus|ekor|ikat|%)/i);
+              const qty = match ? parseFloat(match[1].replace(',', '.')) : 1;
+              
+              voiceWizard.data.resep.push({ nama: voiceWizard.data.pendingBahan.nama, takaran: qty });
+              tambahChat('system', `✅ ${voiceWizard.data.pendingBahan.nama} (${qty} ${voiceWizard.data.pendingBahan.unit || 'porsi'}) ditambahkan ke resep.`);
+              
+              voiceWizard.data.pendingBahan = null; // Hapus memori pending
+              prosesQueueBahanMenu(); // Lanjut ke bahan berikutnya
+              return;
+          }
+          // -----------------------------------------
+
+          if (/^(selesai|cukup|sudah)$/i.test(teks)) { konfirmasiData(); return; } 
           
           let items = teks.replace(/^(dan|terus|tambah|bahan)\s+/i, '').split(/\s+dan\s+|\s*,\s*/i).map(s => s.trim()).filter(s => s);
           
