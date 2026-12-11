@@ -1462,24 +1462,43 @@
     function bukaModalSheet(id) {
       const modal = document.getElementById(id);
       if (modal) {
-        modal.classList.remove('hidden');
-        setTimeout(() => modal.classList.add('show'), 10);
+        // 1. PASTIKAN MODAL MENEMPEL DI BODY (Lepas dari kurungan <main> / page-section)
+        if (modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
         
-        if (id === 'modalJual') {
-          renderDropdownBahanEkstra();
-        }
-        if (id === 'modalMenu') {
-          renderDropdownBahanMenu();
-          renderBahanMenuResep();
-        }
-        if (id === 'modalBasi') {
-          renderDropdownBahanKeluar();
-          renderBahanKeluarTerpilih();
-        }
-        if (id === 'modalPanduan') {
-          renderPanduan();
-          renderPanduanManual();
-          switchPanduanTab('manual');
+        // 2. PAKSA Z-INDEX TERTINGGI
+        modal.style.zIndex = '99999';
+        
+        // 3. MUNCULKAN
+        modal.classList.remove('hidden');
+        
+        // 4. PAKSA BROWSER RE-RENDER (Kunci utama)
+        void modal.offsetWidth;
+        
+        // 5. JALANKAN ANIMASI
+        modal.classList.add('show');
+        
+        // 6. Kunci scroll
+        document.body.style.overflow = 'hidden';
+        
+        try {
+          if (id === 'modalJual') renderDropdownBahanEkstra();
+          if (id === 'modalMenu') {
+            renderDropdownBahanMenu();
+            renderBahanMenuResep();
+          }
+          if (id === 'modalBasi') {
+            renderDropdownBahanKeluar();
+            renderBahanKeluarTerpilih();
+          }
+          if (id === 'modalPanduan') {
+            renderPanduan();
+            renderPanduanManual();
+            switchPanduanTab('manual');
+          }
+        } catch (err) {
+          console.error("Gagal memuat isi modal:", err);
         }
       }
     }
