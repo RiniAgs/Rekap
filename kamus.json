@@ -1,14 +1,14 @@
 {
   "intents": {
-    "belanja": ["beli", "belanja", "beliin", "tambah stok", "tambahin stok", "restock", "kulakan", "isi stok"],
-    "jual": ["jual", "jualan", "jualin", "laku", "terjual", "pesanan", "pesen", "order", "omzet"],
-    "basi": ["basi", "buang", "buangin", "rusak", "kedaluwarsa", "expire", "busuk", "afkir"],
+    "belanja": ["beli", "belanja", "beliin", "tambah stok", "tambahin stok", "restock", "kulakan", "isi stok", "tambah bahan"],
+    "jual": ["jual", "jualan", "jualin", "laku", "terjual", "pesanan", "pesen", "order", "omzet", "jual menu"],
+    "basi": ["basi", "buang", "buangin", "rusak", "kedaluwarsa", "expire", "busuk", "afkir", "rugi bahan"],
     "makan": ["makan", "pakai", "pakaiin", "konsumsi", "sendiri", "karyawan", "dimakan", "dipakai"],
-    "buat_menu": ["buat menu", "bikin menu", "menu baru", "tambah menu", "resep baru"],
-    "rencana": ["rencana", "wishlist", "beli nanti", "list belanja", "rencana beli", "besok beli"]
+    "buat_menu": ["buat menu", "bikin menu", "menu baru", "tambah menu", "resep baru", "daftarin menu"],
+    "rencana": ["rencana", "wishlist", "beli nanti", "list belanja", "catatan belanja", "rencana beli"]
   },
   "kata_sampah": [
-    "tolong", "bantuin", "bantu", "coba", "mohon", "plis", "please", "ya", "dong", "nih", "sih", "kan", "deh", "kok",
+    "tolong", "bantuin", "bantu", "coba", "mohon", "plis", "ya", "dong", "nih", "sih", "kan", "deh", "kok",
     "tadi", "pagi", "siang", "sore", "malam", "kemarin", "besok", "lusa", "minggu", "bulan", "hari ini", "sekarang", "nanti", "depan",
     "aku", "saya", "gue", "gua", "kita", "kami", "kamu", "lu", "lo", "anda", "dia", "mereka",
     "habis", "lumayan", "sisa", "dibuang", "karena", "buat", "bikin", "baru", "masukin", "tambahin", "jualan", "udah", "sudah", "lagi", "sama", "terus", "dan", "dengan", "untuk", "sedang", "akan", "mau", "pengen", "ingin", "bisa", "boleh", "harus",
@@ -16,6 +16,6 @@
   ],
   "satuan": [
     "kg", "kilo", "kilogram", "gram", "gr", "ons", "liter", "ltr", "ml", "mili",
-    "piring", "mangkok", "gelas", "cup", "botol", "kaleng", "bungkus", "bks", "pack", "pak", "pax", "sachet", "pcs", "biji", "buah", "butir", "ekor", "ikat", "batang", "lembar", "karung", "dus", "box", "tabung"
+    "botol", "kaleng", "bungkus", "bks", "pack", "pak", "pax", "sachet", "pcs", "biji", "buah", "butir", "ekor", "ikat", "batang", "lembar", "karung", "dus", "box", "tabung"
   ]
 }
