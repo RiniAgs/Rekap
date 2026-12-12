@@ -7307,6 +7307,181 @@
       }
     }
 
+        async function jalankanTesVoiceCommand() {
+      console.clear();
+      console.log("%c🚀 MEMULAI TES VOICE COMMAND & NLP", "color: #0ea5e9; font-weight: bold; font-size: 16px;");
+      
+      // 1. BACKUP STATE & FUNGSI ASLI
+      const backupState = JSON.parse(JSON.stringify(state));
+      const backupVoiceWizard = JSON.parse(JSON.stringify(voiceWizard));
+      const backupVoiceQueue = [...voiceQueue];
+      
+      const originalTambahChat = tambahChat;
+      const originalSistemBicara = sistemBicara;
+      const originalMulaiMendengar = mulaiMendengarWizard;
+
+      // 2. MOCKING (Mematikan efek suara & mic agar tes berjalan cepat)
+      sistemBicara = (teks, onSelesai) => { if (onSelesai) onSelesai(); };
+      mulaiMendengarWizard = () => {};
+      
+      let chatLog = [];
+      tambahChat = (role, text, quickReplies = []) => {
+        chatLog.push({ role, text, quickReplies });
+      };
+
+      // 3. SETUP DUMMY DATABASE (Agar sistem punya data untuk dicocokkan)
+      state.masterTMP = [
+        { id: 'TMP-1', nama: 'Ayam', mode: 'porsi', defaultVal: 1 },
+        { id: 'TMP-2', nama: 'Bumbu Ayam', mode: 'porsi', defaultVal: 1 },
+        { id: 'TMP-3', nama: 'Beras', mode: 'porsi', defaultVal: 1 },
+        { id: 'TMP-4', nama: 'Gas LPG', mode: 'persen', defaultVal: 100 }
+      ];
+      state.menuList = [
+        { id: 'MN-1', nama: 'Nasi Goreng', harga: 15000, resep: [] },
+        { id: 'MN-2', nama: 'Es Teh', harga: 5000, resep: [] }
+      ];
+      state.bahanStok = [
+        { id: 'BHN-1', nama: 'Ayam', mode: 'porsi', sisaPorsi: 10 },
+        { id: 'BHN-2', nama: 'Gas LPG', mode: 'persen', persenSisa: 100 }
+      ];
+
+      function resetWizardState() {
+        voiceWizard = { active: false, step: 'INTENT', intent: '', data: { nama: '', qtyVoice: null, unit: '', hargaVoice: null, mode: 'porsi', resep: [], list: [] } };
+        voiceQueue = [];
+        chatLog = [];
+      }
+
+      function printLog(judul, inputUser) {
+        console.log(`\n%c[SKENARIO] ${judul}`, "color: #d97706; font-weight: bold;");
+        console.log(`👤 User : "${inputUser}"`);
+        
+        let botReply = "";
+        chatLog.forEach(c => {
+          if (c.role === 'system') botReply += c.text + " | ";
+        });
+        console.log(`🤖 Bot  : ${botReply || "(Tidak ada balasan / Eksekusi Langsung)"}`);
+        
+        const d = voiceWizard.data;
+        if (d && d.nama) {
+          console.log(`📦 Data : Nama="${d.nama || d.selected?.nama}", Qty=${d.qtyVoice}, Mode=${d.mode}, Harga=${d.hargaVoice}, Unit=${d.unit}`);
+        }
+      }
+
+      // ==========================================
+      // SKENARIO 1: Belanja Normal (Lengkap)
+      // ==========================================
+      resetWizardState();
+      await prosesVoiceInput("beli ayam 1 kg 40000 20 porsi");
+      printLog("Belanja Lengkap (Porsi)", "beli ayam 1 kg 40000 20 porsi");
+      if (voiceWizard.data.qtyVoice !== 20 || voiceWizard.data.mode !== 'porsi' || voiceWizard.data.unit !== '1 kg') {
+        console.error("❌ GAGAL: Ekstraksi Qty/Mode/Unit salah!"); 
+      } else { console.log("✅ SUKSES: Data terekstrak dengan benar."); }
+
+      // ==========================================
+      // SKENARIO 2: Belanja Natural (Banyak Kata Sampah)
+      // ==========================================
+      resetWizardState();
+      await prosesVoiceInput("tolong bantuin catat ya tadi pagi aku habis beli bumbu ayam 2 bungkus 10 ribu");
+      printLog("Belanja Natural", "tolong bantuin catat... beli bumbu ayam 2 bungkus 10 ribu");
+      if (voiceWizard.data.selected && voiceWizard.data.selected.nama === 'Bumbu Ayam') {
+         console.log("✅ SUKSES: Kata sampah dibuang, nama 'Bumbu Ayam' dikenali.");
+      } else {
+         console.error("❌ GAGAL: Gagal mendeteksi nama atau salah mendeteksi.");
+      }
+
+      // ==========================================
+      // SKENARIO 3: Belanja Mode Persen
+      // ==========================================
+      resetWizardState();
+      await prosesVoiceInput("beli gas lpg 25000 50 persen");
+      printLog("Belanja Mode Persen", "beli gas lpg 25000 50 persen");
+      if (voiceWizard.data.mode === 'persen' && voiceWizard.data.qtyVoice === 50) {
+         console.log("✅ SUKSES: Mode Persen dan Qty 50 terbaca.");
+      } else {
+         console.error("❌ GAGAL: Gagal mendeteksi mode persen.");
+      }
+
+      // ==========================================
+      // SKENARIO 4: Ambiguitas (Ayam vs Bumbu Ayam)
+      // ==========================================
+      resetWizardState();
+      await prosesVoiceInput("beli ayam 2 kg");
+      printLog("Deteksi Ambiguitas", "beli ayam 2 kg");
+      if (voiceWizard.step === 'AMBIGU' || (voiceWizard.data.selected && voiceWizard.data.selected.nama === 'Ayam')) {
+         console.log("✅ SUKSES: Mendeteksi pilihan ganda atau memilih yang paling pas.");
+      } else {
+         console.error("❌ GAGAL: Tidak mendeteksi ambiguitas.");
+      }
+
+      // ==========================================
+      // SKENARIO 5: Percakapan Kurang Data & Koreksi
+      // ==========================================
+      resetWizardState();
+      console.log(`\n%c[SKENARIO] Percakapan Kurang Data & Koreksi`, "color: #d97706; font-weight: bold;");
+      
+      await prosesVoiceInput("beli ayam");
+      printLog("Step 1 (Kurang Data)", "beli ayam");
+      
+      await prosesVoiceInput("50rb");
+      printLog("Step 2 (Jawab Harga)", "50rb");
+      
+      await prosesVoiceInput("tidak");
+      printLog("Step 3 (Salah)", "tidak");
+      
+      await prosesVoiceInput("salah harga");
+      printLog("Step 4 (Pilih Koreksi)", "salah harga");
+      
+      await prosesVoiceInput("60000");
+      printLog("Step 5 (Harga Baru)", "60000");
+      
+      await prosesVoiceInput("ya");
+      printLog("Step 6 (Konfirmasi)", "ya");
+      
+      if (voiceWizard.data.hargaVoice === 60000 && voiceWizard.step === 'NEXT') {
+         console.log("✅ SUKSES: Alur koreksi harga berjalan natural.");
+      } else {
+         console.error("❌ GAGAL: Alur koreksi berantakan.");
+      }
+
+      // ==========================================
+      // SKENARIO 6: Multi-Item (Dan / Terus)
+      // ==========================================
+      resetWizardState();
+      await prosesVoiceInput("beli beras 5kg 60rb dan gas lpg 50 persen");
+      printLog("Multi-Item", "beli beras 5kg 60rb dan gas lpg 50 persen");
+      if (voiceQueue.length > 0) {
+         console.log("✅ SUKSES: Multi-item masuk ke antrean (voiceQueue) dengan benar.");
+      } else {
+         console.error("❌ GAGAL: Multi-item tidak dipecah.");
+      }
+
+      // ==========================================
+      // SKENARIO 7: Perubahan Intent di Tengah Kalimat
+      // ==========================================
+      resetWizardState();
+      await prosesVoiceInput("beli beras 1kg 20rb terus jual nasi goreng 2 porsi");
+      printLog("Ganti Intent", "beli beras... terus jual nasi goreng...");
+      // Sistem harusnya memproses ini satu per satu di antrean
+      if (voiceQueue.length > 0 || voiceWizard.intent === 'jual') {
+         console.log("✅ SUKSES: Intent baru ('jual') dikenali di tengah kalimat.");
+      } else {
+         console.error("❌ GAGAL: Gagal mendeteksi intent baru.");
+      }
+
+      // ==========================================
+      // RESTORE SEMUA FUNGSI & DATA ASLI
+      // ==========================================
+      tambahChat = originalTambahChat;
+      sistemBicara = originalSistemBicara;
+      mulaiMendengarWizard = originalMulaiMendengar;
+      
+      state = backupState;
+      voiceWizard = backupVoiceWizard;
+      voiceQueue = backupVoiceQueue;
+      
+      console.log("\n%c✅ TES SELESAI. Data asli Anda aman.", "color: #10b981; font-weight: bold; font-size: 14px;");
+    }
+
     // =========================================================
     // INIT
     // =========================================================
