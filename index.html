@@ -7324,14 +7324,48 @@
 
     function tentukanTipePerintah(text) {
       const t = text.toLowerCase();
-      if (/buat bahan|bikin bahan|tambah bahan baru|bahan baru/i.test(t)) return 'buat-bahan';
-      if (/buat menu|bikin menu|tambah menu baru|menu baru/i.test(t)) return 'buat-menu';
-      if (/rencana|wishlist|beli nanti/i.test(t)) return 'rencana';
-      if (/beli|tambah|beliin|tambahin|catat|stok/i.test(t)) return 'belanja';
-      if (/jual|jualin|laku|terjual/i.test(t)) return 'jual';
-      if (/basi|buang|buangin|rusak/i.test(t)) return 'keluar-basi';
-      if (/makan|pakai|pakaiin/i.test(t)) return 'keluar-sendiri';
+      if (/buat bahan|bikin bahan|tambah bahan baru|bahan baru|masukin bahan/i.test(t)) return 'buat-bahan';
+      if (/buat menu|bikin menu|tambah menu|menu baru|tambahin menu/i.test(t)) return 'buat-menu';
+      if (/rencana|wishlist|beli nanti|buat besok/i.test(t)) return 'rencana';
+      if (/beli|belanja|tambah stok|stok|beliin|tambahin|catat beli/i.test(t)) return 'belanja';
+      if (/jual|jualan|jualin|laku|terjual|pesen|pesanan|ada yang beli/i.test(t)) return 'jual';
+      if (/basi|buang|buangin|rusak|rugi/i.test(t)) return 'keluar-basi';
+      if (/makan|pakai|pakaiin|sendiri|masak buat/i.test(t)) return 'keluar-sendiri';
       return null;
+    }
+
+        function cariNamaDiDatabase(teks, listSource) {
+      if (!teks) return { status: 'not-found', candidates: [], selected: null };
+      
+      // Cari yang namanya ada di dalam teks, ATAU teks ada di dalam nama
+      let matches = listSource.filter(item => {
+        const namaDb = item.nama.toLowerCase();
+        return teks.includes(namaDb) || namaDb.includes(teks);
+      });
+
+      if (matches.length === 0) {
+        return { status: 'not-found', candidates: [], selected: null };
+      } 
+      
+      if (matches.length === 1) {
+        return { status: 'ok', candidates: matches, selected: matches[0] };
+      }
+
+      // Jika lebih dari 1, cek apakah salah satunya adalah nama yang lebih spesifik (lebih panjang)
+      // Contoh: User ketik "ayam", DB punya "Ayam" dan "Bumbu Ayam"
+      // Maka "Bumbu Ayam" lebih panjang, jadi kita anggap itu yang dimaksud (jika teksnya "bumbu ayam")
+      // Tapi jika teksnya cuma "ayam", kita harus tanya (ambigu).
+      
+      matches.sort((a, b) => b.nama.length - a.nama.length); // Urutkan dari yang paling panjang
+      
+      const terpanjang = matches[0];
+      // Jika teks persis sama dengan nama terpanjang, atau teks mengandung nama terpanjang
+      if (teks.includes(terpanjang.nama.toLowerCase()) || terpanjang.nama.toLowerCase() === teks) {
+        // Kita pakai yang terpanjang, tapi tetap beri opsi lain jika user mau
+        return { status: 'ambiguous', candidates: matches, selected: terpanjang };
+      }
+
+      return { status: 'ambiguous', candidates: matches, selected: null };
     }
 
     function ekstrakHarga(teks) {
@@ -7356,97 +7390,86 @@
       return { nominal: null, sisaTeks: teks };
     }
 
+    // 3. Parser Satu Item (Ekstrak Harga, Qty, dan Nama)
     function parseSatuItem(seg, tipe) {
-      let t = normalisasiAngka(seg.toLowerCase());
+      let t = seg.toLowerCase().trim();
       let hargaVoice = null;
-      
-      if (tipe === 'belanja' || tipe === 'rencana' || tipe === 'buat-menu') {
-          const hargaExtract = ekstrakHarga(t);
-          if (hargaExtract.nominal) { hargaVoice = hargaExtract.nominal; t = hargaExtract.sisaTeks; }
-      }
-
-      t = t.replace(/buat|bikin|baru|bahan|menu|beli|beliin|tambah|tambahin|catat|stok|jual|jualin|laku|terjual|basi|buang|buangin|rusak|makan|pakai|pakaiin|rencana|wishlist|nanti|besok/g, ' ');
-      t = t.replace(/\b(dan|sama|terus)\b/g, ' ');
-
-      let unit = '';
-      const unitRegex = /(\d+(?:[.,]\d+)?)\s*(kilo|kage|kg|kilogram|gram|gr|ons|liter|ltr|literan|pack|pak|pax|pek|peck|bag|bungkus|bks|pcs|box|dus|sachet|botol|kaleng|karung)/i;
-      const unitMatch = t.match(unitRegex);
-      if (unitMatch) {
-        let satuanTeks = unitMatch[0].trim();
-        satuanTeks = satuanTeks.replace(/\b(pak|pax|pek|peck|bag)\b/gi, 'pack');
-        unit = satuanTeks;
-        t = t.replace(unitMatch[0], ' ');
-      }
-
       let qtyVoice = null;
-      if (tipe === 'jual' || tipe === 'keluar-basi' || tipe === 'keluar-sendiri') {
-         const angkaMatch = t.match(/(\d+(?:[.,]\d+)?)/);
-         if (angkaMatch) { qtyVoice = parseFloat(angkaMatch[1].replace(',', '.')); t = t.replace(angkaMatch[0], ' '); }
-      } else {
-         t = t.replace(/(\d+(?:[.,]\d+)?)/g, ' ');
+      let unit = '';
+
+      // A. Hapus Kata Sampah (Looping dari Kamus)
+      // (Kamus.json harus sudah di-load ke variabel KAMUS global)
+      if (window.KAMUS && KAMUS.kata_sampah) {
+        KAMUS.kata_sampah.forEach(kata => {
+          t = t.replace(new RegExp('\\b' + kata + '\\b', 'gi'), ' ');
+        });
       }
 
-      const nama = t.replace(/\s+/g, ' ').trim();
-      if (!nama) return null;
+      // B. Ekstrak Harga
+      const regexHargaKata = /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt|k)\b/i;
+      let matchHarga = t.match(regexHargaKata);
+      if (matchHarga) {
+        let num = parseFloat(matchHarga[1].replace(',', '.'));
+        const satuan = matchHarga[2].toLowerCase();
+        if (satuan === 'juta' || satuan === 'jt') num *= 1000000; else num *= 1000;
+        hargaVoice = num;
+        t = t.replace(matchHarga[0], ' ');
+      } else {
+        const regexAngkaBesar = /(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,})\b/i;
+        let matchBesar = t.match(regexAngkaBesar);
+        if (matchBesar) {
+          hargaVoice = parseFloat(matchBesar[1].replace(/[.,]/g, ''));
+          t = t.replace(matchBesar[0], ' ');
+        }
+      }
 
-      let kandidat = [];
-      const listSource = tipe === 'belanja' || tipe === 'rencana' ? state.masterTMP : tipe === 'jual' ? state.menuList : state.bahanStok;
+      // C. Ekstrak Satuan & Qty
+      if (window.KAMUS && KAMUS.satuan) {
+        const satuanRegexStr = KAMUS.satuan.join('|');
+        const regexUnit = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${satuanRegexStr})`, 'i');
+        let matchUnit = t.match(regexUnit);
+        if (matchUnit) {
+          qtyVoice = parseFloat(matchUnit[1].replace(',', '.'));
+          unit = matchUnit[2];
+          t = t.replace(matchUnit[0], ' ');
+        } else {
+          // Fallback jika cuma angka tanpa satuan (misal: "ayam 2")
+          let matchAngka = t.match(/\b(\d+(?:[.,]\d+)?)\b/);
+          if (matchAngka) {
+            qtyVoice = parseFloat(matchAngka[1].replace(',', '.'));
+            t = t.replace(matchAngka[0], ' ');
+          }
+        }
+      }
 
-      kandidat = listSource.filter(x => x.nama.toLowerCase().includes(nama));
-      if (kandidat.length === 0) kandidat = listSource.filter(x => nama.includes(x.nama.toLowerCase()));
+      // D. Bersihkan sisa teks untuk dijadikan kata kunci pencarian nama
+      let teksNama = t.replace(/rp\.?/gi, ' ').replace(/[^a-z0-9\s]/gi, ' ').replace(/\s+/g, ' ').trim();
       
-      if (kandidat.length === 0) {
-        const tokens = nama.split(/\s+/).filter(k => k.length > 2);
-        if (tokens.length > 0) {
-          const temp = [];
-          listSource.forEach(x => { if (tokens.some(tk => x.nama.toLowerCase().includes(tk))) temp.push(x); });
-          if (temp.length > 0) kandidat = temp;
-        }
+      // E. Cari Nama di Database
+      const listSource = tipe === 'belanja' || tipe === 'rencana' ? state.masterTMP : tipe === 'jual' ? state.menuList : state.bahanStok;
+      
+      // Jika tipe buat-menu, kita biarkan namanya manual (karena belum ada di DB)
+      if (tipe === 'buat-menu') {
+          return { 
+            type: tipe, raw: seg, nama: teksNama, qtyVoice, unit, hargaVoice, 
+            kategori: 'Bahan Baku Utama', candidates: [], selected: null, status: 'ok' 
+          };
       }
 
-      let status = 'not-found';
-      let selected = null;
-      const namaRapi = nama.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      const hasilCari = cariNamaDiDatabase(teksNama, listSource);
 
-      if (tipe === 'buat-bahan') {
-        selected = { id: 'TMP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5), nama: namaRapi, kemasan: unit || '', mode: 'porsi', defaultVal: 1, updatedAt: new Date().toISOString() };
-        status = 'ok';
-      } else if (tipe === 'buat-menu') {
-        let namaMenuSaja = namaRapi;
-        let arrayResep = [];
-        const matchBahan = seg.match(/(?:dengan\s+)?bahan\s+(.+)/i);
-        if (matchBahan) {
-           namaMenuSaja = seg.split(/(?:dengan\s+)?bahan/i)[0].replace(/buat|bikin|baru|menu|rp|rp\./gi, '').replace(/(\d+(?:[.,]\d+)?)/g, '').replace(/\s+/g, ' ').trim();
-           namaMenuSaja = namaMenuSaja.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-           const teksBahan = matchBahan[1];
-           const listBahan = teksBahan.split(/\s+dan\s+|\s*,\s*/i).map(s => s.trim());
-           
-           listBahan.forEach(b => {
-             if (!b) return;
-             const cariBahan = b.toLowerCase();
-             const namaBahanRapi = b.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-             let found = state.bahanStok.find(x => x.nama.toLowerCase() === cariBahan) || state.masterTMP.find(x => x.nama.toLowerCase() === cariBahan) || state.menuList.find(x => x.nama.toLowerCase() === cariBahan);
-             if (!found) found = state.bahanStok.find(x => x.nama.toLowerCase().includes(cariBahan)) || state.masterTMP.find(x => x.nama.toLowerCase().includes(cariBahan)) || state.menuList.find(x => x.nama.toLowerCase().includes(cariBahan));
-             if (!found) found = state.bahanStok.find(x => cariBahan.includes(x.nama.toLowerCase())) || state.masterTMP.find(x => cariBahan.includes(x.nama.toLowerCase())) || state.menuList.find(x => cariBahan.includes(x.nama.toLowerCase()));
-
-             if (found) {
-               let bId = found.id;
-               if (state.menuList.some(m => m.id === found.id)) bId = 'MN-' + found.id;
-               if (!arrayResep.find(r => r.bahanNama.toLowerCase() === found.nama.toLowerCase())) arrayResep.push({ bahanId: bId, bahanNama: found.nama, takaran: 1 });
-             } else {
-               const newTmpId = 'TMP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
-               arrayResep.push({ bahanId: newTmpId, bahanNama: namaBahanRapi, takaran: 1 });
-             }
-           });
-        }
-        selected = { id: 'MN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5), nama: namaMenuSaja, harga: hargaVoice || 0, resep: arrayResep, updatedAt: new Date().toISOString() };
-        status = 'ok';
-      } else {
-        if (kandidat.length === 1) { selected = kandidat[0]; status = 'ok'; } 
-        else if (kandidat.length > 1) { status = 'ambiguous'; }
-      }
-
-      return { type: tipe, raw: seg, nama: nama, qtyVoice, unit, hargaVoice, kategori: selected?.kategori || 'Bahan Baku Utama', candidates: kandidat, selected, status };
+      return {
+        type: tipe,
+        raw: seg,
+        nama: teksNama, // Teks asli yang diketik user
+        qtyVoice,
+        unit,
+        hargaVoice,
+        kategori: hasilCari.selected?.kategori || 'Bahan Baku Utama',
+        candidates: hasilCari.candidates,
+        selected: hasilCari.selected,
+        status: hasilCari.status
+      };
     }
 
     function prosesTeksKeDaftar(teksMentah) {
@@ -7454,43 +7477,33 @@
       if (!text) return;
       let tipe = tentukanTipePerintah(text);
 
-      if (!tipe && voiceState.parsedItems.length > 0) {
-         const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
-         tipe = lastItem.type;
-         const updated = parseSatuItem(lastItem.raw + ' ' + text, tipe);
-         if (updated) {
-            updated.raw = lastItem.raw + ' ' + text;
-            updated.candidates = lastItem.candidates;
-            updated.selected = lastItem.selected;
-            updated.status = lastItem.status;
-            voiceState.parsedItems[voiceState.parsedItems.length - 1] = updated;
-            renderVoiceParsedList();
-            document.getElementById('voiceStatus').textContent = 'Item terakhir berhasil dilengkapi.';
-            return;
-         }
-      }
-
       if (!tipe) {
         document.getElementById('voiceStatus').textContent = 'Perintah tidak dikenali.';
         return;
       }
 
       let segs = [];
-      if (tipe === 'buat-menu') segs = [text];
-      else segs = text.replace(/\bterus\b/g, ' dan ').replace(/\bsama\b/g, ' dan ').replace(/,/g, ' dan ').split(/\s+dan\s+/).map(s => s.trim()).filter(s => s);
+      if (tipe === 'buat-menu') {
+        segs = [text]; // Buat menu tidak dipecah karena ada resep
+      } else {
+        // PECAH berdasarkan "dan", "terus", "sama", atau koma
+        segs = text
+          .replace(/\bterus\b/g, ' dan ')
+          .replace(/\bsama\b/g, ' dan ')
+          .replace(/,/g, ' dan ')
+          .split(/\s+dan\s+/)
+          .map(s => s.trim())
+          .filter(s => s);
+      }
 
       let adaItemBaru = false;
       segs.forEach(seg => {
-        const parsed = parseSatuItem(seg, tipe);
+        // Tambahkan kata kunci intent ke setiap potongan agar parser tahu konteksnya
+        // (kecuali untuk buat-menu)
+        let segLengkap = tipe === 'buat-menu' ? seg : `${segs[0].split(' ')[0]} ${seg}`; 
+        
+        const parsed = parseSatuItem(segLengkap, tipe);
         if (parsed) {
-          if (parsed.status === 'ambiguous' && voiceState.parsedItems.length > 0) {
-             const lastItem = voiceState.parsedItems[voiceState.parsedItems.length - 1];
-             if (lastItem.status === 'ambiguous' || lastItem.status === 'not-found') {
-                voiceState.parsedItems[voiceState.parsedItems.length - 1] = parsed;
-                adaItemBaru = true;
-                return;
-             }
-          }
           voiceState.parsedItems.push(parsed);
           adaItemBaru = true;
         }
