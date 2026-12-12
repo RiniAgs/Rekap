@@ -4350,12 +4350,12 @@
       let totalInvestasiBesok = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          // Gunakan Riwayat Belanja (Sama seperti Spreadsheet)
+          // Gunakan Total Porsi dari Riwayat Belanja (Sama persis dengan Spreadsheet)
           const totalPorsiBeli = state.riwayatBelanja
               .filter(r => r.nama.toLowerCase() === b.nama.toLowerCase())
               .reduce((sum, r) => sum + (Number(r.porsiAwal) || 0), 0);
           const hargaPerPorsi = totalPorsiBeli > 0 ? (b.totalModal / totalPorsiBeli) : 0;
-          totalInvestasiBesok += Math.round(hargaPerPorsi * (parseInt(b.sisaPorsi, 10) || 0));
+          totalInvestasiBesok += Math.round(hargaPerPorsi * (parseFloat(b.sisaPorsi) || 0));
         } else if (b.mode === 'persen') {
           totalInvestasiBesok += Math.round((b.totalModal * (Number(b.persenSisa) || 0)) / 100);
         }
@@ -4525,9 +4525,11 @@
       let totalInvestasi = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          const totalPorsiAwal = (parseInt(b.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(b.id);
-          const hargaPer = totalPorsiAwal > 0 ? b.totalModal / totalPorsiAwal : 0;
-          totalInvestasi += Math.round(hargaPer * (parseInt(b.sisaPorsi, 10) || 0));
+          const totalPorsiBeli = state.riwayatBelanja
+              .filter(r => r.nama.toLowerCase() === b.nama.toLowerCase())
+              .reduce((sum, r) => sum + (Number(r.porsiAwal) || 0), 0);
+          const hargaPerPorsi = totalPorsiBeli > 0 ? (b.totalModal / totalPorsiBeli) : 0;
+          totalInvestasi += Math.round(hargaPerPorsi * (parseFloat(b.sisaPorsi) || 0));
         } else {
           totalInvestasi += Math.round((b.totalModal * (Number(b.persenSisa) || 0)) / 100);
         }
@@ -5509,9 +5511,11 @@
       let totalInvestasi = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          const totalPorsiAwal = (parseInt(b.sisaPorsi, 10) || 0) + getTotalTerpakaiPorsiBahan(b.id);
-          const hargaPer = totalPorsiAwal > 0 ? b.totalModal / totalPorsiAwal : 0;
-          totalInvestasi += Math.round(hargaPer * (parseInt(b.sisaPorsi, 10) || 0));
+          const totalPorsiBeli = state.riwayatBelanja
+              .filter(r => r.nama.toLowerCase() === b.nama.toLowerCase())
+              .reduce((sum, r) => sum + (Number(r.porsiAwal) || 0), 0);
+          const hargaPerPorsi = totalPorsiBeli > 0 ? (b.totalModal / b.totalPorsiBeli) : 0;
+          totalInvestasi += Math.round(hargaPerPorsi * (parseFloat(b.sisaPorsi) || 0));
         } else {
           totalInvestasi += Math.round((b.totalModal * (Number(b.persenSisa) || 0)) / 100);
         }
@@ -6891,6 +6895,14 @@
         }
 
         let parsed = voiceQueue.shift();
+        
+        // FIX BUG: Bersihkan data item sebelumnya, hanya sisakan 'list'
+        voiceWizard.data = { 
+            nama: '', qty: null, unit: '', harga: null, porsiAwal: null, 
+            kategori: 'Bahan Baku Utama', resep: [], list: voiceWizard.data.list || [] 
+        };
+        
+        // Gabungkan dengan data baru dari antrean
         voiceWizard.data = { ...voiceWizard.data, ...parsed };
 
         if (['beli', 'rencana'].includes(voiceWizard.intent)) {
@@ -6993,7 +7005,6 @@
 
       if (voiceQueue.length > 0) {
           // JIKA MASIH ADA ANTREAN, LANGSUNG PROSES BERIKUTNYA
-          voiceWizard.data = { nama: '', qty: null, unit: '', harga: null, porsiAwal: null, kategori: 'Bahan Baku Utama', resep: [], list: voiceWizard.data.list || [] };
           prosesQueue();
       } else {
           // JIKA ANTREAN HABIS
