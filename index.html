@@ -2358,6 +2358,16 @@
         }
 
         if (data.state && typeof data.state === 'object') {
+          const isServerEmpty = (!data.state.bahanStok || data.state.bahanStok.length === 0) && 
+                                (!data.state.penjualanList || data.state.penjualanList.length === 0);
+          const isLocalHasData = (state.bahanStok.length > 0 || state.penjualanList.length > 0);
+
+          if (isServerEmpty && isLocalHasData) {
+             console.warn("Server kosong. Membatalkan penarikan agar data lokal tidak terhapus.");
+             if (!silent) showToast('Server kosong. Data lokal Anda aman.', 'error');
+             isSyncRunning = false;
+             return; // Batalkan penarikan data
+          }
           state = {
             bahanStok: Array.isArray(data.state.bahanStok) ? data.state.bahanStok : [],
             riwayatBelanja: Array.isArray(data.state.riwayatBelanja) ? data.state.riwayatBelanja : [],
@@ -2376,11 +2386,6 @@
       } catch (err) {
         if (!silent) showToast('Gagal tarik data: ' + err.message, 'error');
         
-        // Jika token ternyata salah, otomatis lepas sync agar tidak nyangkut
-        if (err.message.includes('Token') || err.message.includes('valid')) {
-          syncConfig = { webAppUrl: '', apiToken: '' };
-          try { localStorage.removeItem(SYNC_CONFIG_KEY); } catch (e) {}
-          updateStatusSyncUI();
         }
       } finally {
         isSyncRunning = false;
