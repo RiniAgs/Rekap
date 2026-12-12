@@ -1884,7 +1884,7 @@
       // SYNC SPREADSHEET
       // =========================================================
     function muatKonfigurasiSync() {
-      // 1. Muat Config Token (Terpisah)
+      // 1. Baca Token (Terpisah)
       try {
         const rawCfg = localStorage.getItem(SYNC_CONFIG_KEY);
         if (rawCfg) {
@@ -1895,7 +1895,7 @@
         syncConfig = { webAppUrl: '', apiToken: '' };
       }
 
-      // 2. Muat Antrean Sync (Terpisah)
+      // 2. Baca Antrean (Terpisah)
       try {
         const rawQ = localStorage.getItem(SYNC_QUEUE_KEY);
         syncQueue = rawQ ? JSON.parse(rawQ) : [];
@@ -1904,7 +1904,7 @@
         syncQueue = [];
       }
 
-      // 3. Muat Deleted IDs (Terpisah)
+      // 3. Baca Deleted IDs (Terpisah)
       try {
         const rawD = localStorage.getItem(DELETED_IDS_KEY);
         if (rawD) {
@@ -1921,7 +1921,7 @@
         }
       } catch (e) { }
 
-      // 4. Muat Tong Sampah / Trash (Terpisah)
+      // 4. Baca Tong Sampah (Terpisah)
       try {
         const rawT = localStorage.getItem(TRASH_KEY);
         trashBin = rawT ? JSON.parse(rawT) : [];
