@@ -6513,6 +6513,10 @@
           voiceQueue = []; resetVoiceWizard(); 
           balasSistem('Baik, obrolan kita ulang dari awal ya.'); return; 
         }
+        if (/^(selesai|simpan|cukup|sudah)$/i.test(t)) {
+          if (voiceWizard.step === 'KONFIRMASI') { prosesSelesaiItem(); return; }
+          if (voiceWizard.step === 'NEXT') { eksekusiVoiceWizard(); return; }
+        }
         
         // 2. State Machine (Konfirmasi & Koreksi)
         if (voiceWizard.step === 'KONFIRMASI') {
@@ -6527,25 +6531,55 @@
           }
         }
 
-        if (voiceWizard.step === 'PILIH_KOREKSI' || voiceWizard.step.startsWith('WAITING_FIX')) {
-           let tempParse = parseSatuItem(t, voiceWizard.intent);
-           // ... (Logika State Machine lainnya sama seperti sebelumnya) ...
-           if (voiceWizard.step === 'PILIH_KOREKSI') {
-               if (tempParse.qtyVoice !== null || tempParse.hargaVoice !== null || tempParse.selected) {
-                  mergeVoiceData(tempParse); cekDanKonfirmasi(); return;
-               }
-               if (/nama/i.test(t)) { voiceWizard.data.nama=''; voiceWizard.data.selected=null; voiceWizard.step='WAITING_FIX_NAMA'; balasSistem('Sebutkan nama yang benar.'); }
-               else if (/jumlah|qty/i.test(t)) { voiceWizard.data.qtyVoice=null; voiceWizard.step='WAITING_FIX_QTY'; balasSistem('Berapa jumlahnya?'); }
-               else if (/harga/i.test(t)) { voiceWizard.data.hargaVoice=null; voiceWizard.step='WAITING_FIX_HARGA'; balasSistem('Berapa harganya?'); }
-               else if (/porsi|persen/i.test(t)) { voiceWizard.data.qtyVoice=null; voiceWizard.step='WAITING_FIX_QTY'; balasSistem('Berapa porsi/persen-nya?'); }
-               return;
-           }
-           if (voiceWizard.step === 'WAITING_FIX_NAMA') { if (tempParse.selected) { voiceWizard.data.nama = tempParse.selected.nama; voiceWizard.data.selected = tempParse.selected; } cekDanKonfirmasi(); return; }
-           if (voiceWizard.step === 'WAITING_FIX_QTY') { if (tempParse.qtyVoice !== null) { voiceWizard.data.qtyVoice = tempParse.qtyVoice; if (tempParse.mode) voiceWizard.data.mode = tempParse.mode; } cekDanKonfirmasi(); return; }
-           if (voiceWizard.step === 'WAITING_FIX_HARGA') { if (tempParse.hargaVoice !== null) { voiceWizard.data.hargaVoice = tempParse.hargaVoice; } cekDanKonfirmasi(); return; }
+        if (voiceWizard.step === 'PILIH_KOREKSI') {
+          let tempParse = parseSatuItem(t, voiceWizard.intent);
+          if (tempParse.qtyVoice !== null || tempParse.hargaVoice !== null || tempParse.selected) {
+              mergeVoiceData(tempParse);
+              cekDanKonfirmasi();
+              return;
+          }
+
+          if (/nama/i.test(t)) { voiceWizard.data.nama=''; voiceWizard.data.selected=null; voiceWizard.step='WAITING_FIX_NAMA'; balasSistem('Sebutkan nama yang benar.'); }
+          else if (/jumlah|qty/i.test(t)) { voiceWizard.data.qtyVoice=null; voiceWizard.step='WAITING_FIX_QTY'; balasSistem('Berapa jumlahnya?'); }
+          else if (/harga/i.test(t)) { voiceWizard.data.hargaVoice=null; voiceWizard.step='WAITING_FIX_HARGA'; balasSistem('Berapa harganya?'); }
+          else if (/porsi|persen/i.test(t)) { voiceWizard.data.qtyVoice=null; voiceWizard.step='WAITING_FIX_QTY'; balasSistem('Berapa porsi/persen-nya?'); }
+          else { balasSistem('Sebutkan Nama, Jumlah, Harga, atau Mode.'); }
+          return;
         }
 
-        // 3. Ekstraksi Cerdas & Multi-item (Local NLP)
+        if (voiceWizard.step === 'WAITING_FIX_NAMA') {
+          let tempParse = parseSatuItem(t, voiceWizard.intent);
+          if (tempParse.selected) { voiceWizard.data.nama = tempParse.selected.nama; voiceWizard.data.selected = tempParse.selected; }
+          else if (tempParse.nama) { voiceWizard.data.nama = tempParse.nama; }
+          cekDanKonfirmasi();
+          return;
+        }
+        
+        if (voiceWizard.step === 'WAITING_FIX_QTY') {
+          let tempParse = parseSatuItem(t, voiceWizard.intent);
+          if (tempParse.qtyVoice !== null) { voiceWizard.data.qtyVoice = tempParse.qtyVoice; if (tempParse.mode) voiceWizard.data.mode = tempParse.mode; }
+          cekDanKonfirmasi();
+          return;
+        }
+
+        if (voiceWizard.step === 'WAITING_FIX_HARGA') {
+          let tempParse = parseSatuItem(t, voiceWizard.intent);
+          if (tempParse.hargaVoice !== null) { voiceWizard.data.hargaVoice = tempParse.hargaVoice; }
+          cekDanKonfirmasi();
+          return;
+        }
+
+        // 3. Lanjutkan Data Kurang (EXTRACT STATE)
+        if (voiceWizard.step === 'EXTRACT' && voiceWizard.intent) {
+           let parsed = parseSatuItem(t, voiceWizard.intent);
+           if (parsed) {
+              mergeVoiceData(parsed);
+              cekDanKonfirmasi();
+              isVoiceProcessing = false; return;
+           }
+        }
+
+        // 4. Coba Local-First (Regex)
         let tipe = tentukanTipePerintah(t);
         
         if (tipe) {
@@ -6571,16 +6605,11 @@
                       cekDanKonfirmasi();
                       isVoiceProcessing = false; return;
                   }
-                  // Jika Lokal Ambigu -> Minta pilih
-                  if (parsed.status === 'ambiguous') {
-                      cekDanKonfirmasi(); // Akan otomatis memunculkan pilihan tombol (jika ada di UI)
-                      isVoiceProcessing = false; return;
-                  }
               }
            }
         }
 
-        // 4. FALLBACK KE GROQ (Jika Lokal Gagal/Bingung)
+        // 5. Fallback ke Groq (Jika Lokal Gagal/Bingung)
         if (navigator.onLine && syncConfig.webAppUrl) {
             tambahChat('system', '⏳ Sebentar ya, saya pahami dulu maksudnya...');
             try {
@@ -6595,7 +6624,6 @@
                     if (aiData.harga) voiceWizard.data.hargaVoice = aiData.harga;
                     if (aiData.porsiAwal) voiceWizard.data.qtyVoice = aiData.porsiAwal;
                     
-                    // Cari nama di DB lokal
                     if (aiData.nama && !voiceWizard.data.selected) {
                         let listSource = voiceWizard.intent === 'jual' ? state.menuList : state.masterTMP;
                         let hasilCari = cariNamaDiDatabase(aiData.nama, listSource);
@@ -6605,17 +6633,15 @@
                         }
                     }
                     cekDanKonfirmasi();
-                    isVoiceProcessing = false; return;
                 }
             } catch (e) {
-                console.warn("Groq gagal (semua key habis/offline):", e);
-                // Lanjut ke Fallback Manual di bawah
+                console.warn("Groq gagal:", e);
+                balasSistem('Maaf, sistem AI sedang sibuk. Silakan ulangi atau ketik manual.');
             }
+        } else {
+            balasSistem('Maaf, koneksi terputus. Silakan ulangi dengan format standar (misal: Beli ayam 1 kg).');
         }
 
-        // 5. FALLBACK TERAKHIR (Manual Tanya Jawab Jika Semua Gagal)
-        balasSistem('Maaf, sistem otomatis dan AI sedang tidak bisa memproses. Silakan sebutkan perlahan ya. Mau catat apa? (Beli/Jual/Basi/Makan)');
-        
       } catch (err) {
         console.error("Voice Error:", err);
         showToast("Gagal memproses, coba lagi.", "error");
