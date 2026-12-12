@@ -6280,13 +6280,8 @@
       updateMicToggleUI(false);
     }
 
-    function fetchGroq(teks, context) {
+    function fetchGroq(teks, context, role = 'satpam') {
         return new Promise((resolve, reject) => {
-            let limitedContext = { ...context };
-            if (limitedContext.daftarTersedia && limitedContext.daftarTersedia.length > 20) {
-                limitedContext.daftarTersedia = limitedContext.daftarTersedia.slice(0, 20);
-            }
-
             fetch(syncConfig.webAppUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -6294,7 +6289,8 @@
                     token: syncConfig.apiToken,
                     action: 'groq',
                     text: teks,
-                    context: limitedContext
+                    context: context,
+                    role: role // Kirim role ke backend
                 })
             })
             .then(res => res.json())
@@ -6651,22 +6647,49 @@
     }
 
           // --- FALLBACK GROQ ---
-          if (navigator.onLine && syncConfig.webAppUrl) {
-              tambahChat('system', '⏳ Sebentar ya, saya pahami dulu maksudnya...');
-              try {
-                  const hasil = await fetchGroq(teks, { intentSaatIni: voiceWizard.intent, dataTerisi: voiceWizard.data });
-                  if (hasil.success && hasil.data) {
-                      let aiData = hasil.data.data || {};
-                      if (aiData.intent) voiceWizard.intent = aiData.intent;
-                      voiceWizard.data = { ...voiceWizard.data, ...aiData };
-                      cekDanKonfirmasi();
-                  }
-              } catch (e) {
-                  balasSistem('Maaf, saya belum mengenali perintah itu. Silakan awali dengan kata: Beli, Jual, Basi, Makan, Buat Menu, atau Rencana.');
-              }
-          } else {
-              balasSistem('Maaf, saya belum mengenali perintah itu. Silakan awali dengan kata: Beli, Jual, Basi, Makan, Buat Menu, atau Rencana.');
-          }
+        // 5. Fallback ke Groq (Jika Lokal Gagal/Bingung)
+        if (navigator.onLine && syncConfig.webAppUrl) {
+            tambahChat('system', '⏳ Sebentar ya, Satpam AI kami sedang mengecek...');
+            try {
+                // Tentukan Role: Jika user sedang koreksi, panggil Polisi (Key 2). Jika tidak, panggil Satpam (Key 1)
+                let roleAI = (voiceWizard.step === 'PILIH_KOREKSI' || voiceWizard.step.startsWith('WAITING_FIX')) ? 'polisi' : 'satpam';
+                
+                // Jika memanggil Polisi, kirim riwayat chat agar AI tahu apa yang salah
+                let contextData = { intentSaatIni: voiceWizard.intent, dataTerisi: voiceWizard.data };
+                if (roleAI === 'polisi') {
+                    contextData.chatLog = chatLog; // Kirim riwayat obrolan
+                }
+
+                const hasil = await fetchGroq(teks, contextData, roleAI);
+                if (hasil.success && hasil.data) {
+                    let aiData = hasil.data.data || {};
+                    if (aiData.intent) voiceWizard.intent = aiData.intent;
+                    
+                    if (aiData.nama) voiceWizard.data.nama = aiData.nama;
+                    if (aiData.qty) voiceWizard.data.qtyVoice = aiData.qty;
+                    if (aiData.unit) voiceWizard.data.unit = aiData.unit;
+                    if (aiData.harga) voiceWizard.data.hargaVoice = aiData.harga;
+                    if (aiData.porsiAwal) voiceWizard.data.qtyVoice = aiData.porsiAwal;
+                    
+                    if (aiData.nama && !voiceWizard.data.selected) {
+                        let listSource = voiceWizard.intent === 'jual' ? state.menuList : state.masterTMP;
+                        let hasilCari = cariNamaDiDatabase(aiData.nama, listSource);
+                        if (hasilCari.selected) {
+                            voiceWizard.data.nama = hasilCari.selected.nama;
+                            voiceWizard.data.selected = hasilCari.selected;
+                        }
+                    }
+                    
+                    // Jika AI memberikan balasan (misal: "Oke sudah saya perbaiki"), tampilkan
+                    if (hasil.data.reply) tambahChat('system', hasil.data.reply);
+
+                    cekDanKonfirmasi();
+                }
+            } catch (e) {
+                console.warn("Groq gagal:", e);
+                balasSistem('Maaf, Satpam & Polisi AI sedang sibuk. Silakan ketik manual.');
+            }
+        }
 
         } catch (err) {
           console.error("Voice Error:", err);
