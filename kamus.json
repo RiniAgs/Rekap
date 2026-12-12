@@ -1,0 +1,76 @@
+{
+  "intents": {
+    "belanja": [
+      "beli", "belanja", "beliin", "tambah stok", "tambahin stok", "restock", "kulakan", "belanja bahan", "isi stok"
+    ],
+    "jual": [
+      "jual", "jualan", "jualin", "laku", "terjual", "pesanan", "pesen", "ada yang beli", "order", "omzet", "jual menu"
+    ],
+    "basi": [
+      "basi", "buang", "buangin", "rusak", "kedaluwarsa", "expire", "busuk", "afkir", "tidak layak", "rugi bahan"
+    ],
+    "makan": [
+      "makan", "pakai", "pakaiin", "konsumsi", "sendiri", "karyawan", "masak buat sendiri", "dimakan", "dipakai"
+    ],
+    "buat_menu": [
+      "buat menu", "bikin menu", "menu baru", "tambah menu", "tambahin menu", "resep baru", "daftarin menu"
+    ],
+    "rencana": [
+      "rencana", "wishlist", "beli nanti", "list belanja", "catatan belanja", "rencana beli", "besok beli", "beli minggu depan"
+    ]
+  },
+  "kata_sampah": [
+    "tolong", "bantuin", "bantu", "coba", "mohon", "plis", "please", "ya", "dong", "nih", "sih", "kan", "deh", "kok",
+    "tadi", "pagi", "siang", "sore", "malam", "kemarin", "besok", "lusa", "minggu", "bulan", "hari ini", "sekarang", "nanti", "depan",
+    "aku", "saya", "gue", "gua", "kita", "kami", "kamu", "lu", "lo", "anda", "dia", "mereka",
+    "habis", "lumayan", "sisa", "dibuang", "karena", "buat", "bikin", "baru", "masukin", "tambahin", "jualan", "udah", "sudah", "lagi", "sama", "terus", "dan", "dengan", "untuk", "buat", "sedang", "akan", "mau", "pengen", "ingin", "bisa", "boleh", "harus",
+    "rupiah", "perak", "uang", "modal", "harga", "total", "semua", "banyak", "sedikit", "setengah", "seperempat", "kurang", "lebih", "pas", "cuma", "hanya", "aja", "saja", "kok", "gitu", "begitu"
+  ],
+  "satuan": [
+    "kg", "kilo", "kilogram", "gram", "gr", "ons", "liter", "ltr", "ml", "mili",
+    "porsi", "piring", "mangkok", "gelas", "cup", "botol", "kaleng", "bungkus", "bks", "pack", "pak", "pax", "sachet", "pcs", "biji", "buah", "butir", "ekor", "ikat", "batang", "lembar", "karung", "dus", "box"
+  ],
+  "harga_multiplier": {
+    "ribu": ["ribu", "rb", "k", "rbu"],
+    "juta": ["juta", "jt", "jta"]
+  },
+  "sinonim_bahan": {
+    "Ayam": ["ayam", "ayam potong", "ayam fillet", "daging ayam", "ceker", "kepala ayam", "sayap ayam"],
+    "Beras": ["beras", "beras putih", "beras merah", "beras pandan wangi"],
+    "Telur": ["telur", "telor", "telur ayam", "telur bebek", "telur puyuh"],
+    "Minyak": ["minyak", "minyak goreng", "minyak sayur", "minyak kelapa", "migor"],
+    "Bawang Merah": ["bawang merah", "bamer", "bawang"],
+    "Bawang Putih": ["bawang putih", "baput"],
+    "Cabai": ["cabai", "cabe", "cabe merah", "cabe rawit", "lombok", "cengek"],
+    "Gas": ["gas", "gas melon", "lpg", "gas 3kg", "gas elpiji", "bright gas"],
+    "Daging Sapi": ["daging sapi", "sapi", "daging has", "daging tetelan", "daging giling"],
+    "Kentang": ["kentang", "kentang goreng", "potato"],
+    "Tepung": ["tepung", "tepung terigu", "tepung bumbu", "tepung beras", "tepung tapioka", "kanji"],
+    "Gula": ["gula", "gula pasir", "gula merah", "gula aren", "gula batu"],
+    "Garam": ["garam", "garam halus", "garam dapur"],
+    "Plastik": ["plastik", "kantong plastik", "kresek", "plastik bening", "plastik es"],
+    "Air": ["air", "air mineral", "air galon", "aqua", "leminerale"]
+  },
+  "sinonim_menu": {
+    "Nasi Goreng": ["nasi goreng", "nasgor", "nasi goreng spesial", "nasi goreng telur"],
+    "Mie Goreng": ["mie goreng", "migor", "mi goreng", "indomie goreng"],
+    "Mie Ayam": ["mie ayam", "mi ayam", "mie ayam bakso", "mie pangsit"],
+    "Es Teh": ["es teh", "es teh manis", "esteh", "teh dingin", "teh manis dingin"],
+    "Es Jeruk": ["es jeruk", "es jeruk manis", "jeruk dingin", "es jeruk peras"],
+    "Bakso": ["bakso", "baso", "mie bakso", "bakso urat", "bakso telur", "bakso tahu"],
+    "Ayam Geprek": ["ayam geprek", "geprek", "ayam goreng geprek", "ayam krispi geprek"],
+    "Ayam Goring": ["ayam goreng", "ayam krispi", "ayam kentucky", "ayam crispy"],
+    "Sate": ["sate", "sate ayam", "sate kambing", "sate usus", "sate telur"],
+    "Tahu": ["tahu", "tahu goreng", "tahu bacem", "tahu isi"],
+    "Tempe": ["tempe", "tempe goreng", "tempe mendoan", "tempe bacem"],
+    "Soto": ["soto", "soto ayam", "soto daging", "soto betawi"],
+    "Kopi": ["kopi", "kopi hitam", "kopi susu", "es kopi", "kopi tubruk"]
+  },
+  "kategori_bahan": {
+    "Bahan Baku Utama": ["ayam", "daging", "beras", "sayur", "telur", "ikan", "sapi", "kambing", "kentang", "tahu", "tempe"],
+    "Bumbu & Pelengkap": ["bawang", "cabai", "cabe", "garam", "gula", "merica", "ketumbar", "kemiri", "jahe", "kunyit", "lengkuas", "daun", "sereh", "penyedap", "saus", "kecap"],
+    "Minyak, Gas & Energi": ["minyak", "gas", "lpg", "bensin", "listrik", "arang", "kayu bakar"],
+    "Kemasan & Perlengkapan": ["plastik", "kertas", "cup", "gelas plastik", "sedotan", "kantong", "box", "dus", "tisu", "sumpit", "sendok plastik"],
+    "Operasional & Lainnya": ["sabun", "pewangi", "parkir", "kebersihan", "sewa", "gaji", "maintenance", "perbaikan", "transport"]
+  }
+}
