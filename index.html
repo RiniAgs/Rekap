@@ -6280,38 +6280,26 @@
       updateMicToggleUI(false);
     }
 
-    function fetchGroqJSONP(teks, context) {
+    function fetchGroq(teks, context) {
         return new Promise((resolve, reject) => {
-            const callbackName = 'jsonp_callback_' + Math.round(100000 * Math.random());
-            const script = document.createElement('script');
-            
-            window[callbackName] = function(data) {
-                delete window[callbackName];
-                if (script.parentNode) document.body.removeChild(script);
-                resolve(data);
-            };
-            
             let limitedContext = { ...context };
             if (limitedContext.daftarTersedia && limitedContext.daftarTersedia.length > 20) {
                 limitedContext.daftarTersedia = limitedContext.daftarTersedia.slice(0, 20);
             }
 
-            const url = syncConfig.webAppUrl + '?token=' + encodeURIComponent(syncConfig.apiToken) + '&action=groq&text=' + encodeURIComponent(teks) + '&context=' + encodeURIComponent(JSON.stringify(limitedContext)) + '&callback=' + callbackName;
-            script.src = url;
-            script.onerror = function() {
-                delete window[callbackName];
-                if (script.parentNode) document.body.removeChild(script);
-                reject(new Error('JSONP request failed'));
-            };
-            document.body.appendChild(script);
-
-            setTimeout(() => {
-                if (window[callbackName]) {
-                    delete window[callbackName];
-                    if (script.parentNode) document.body.removeChild(script);
-                    reject(new Error('JSONP timeout'));
-                }
-            }, 15000);
+            fetch(syncConfig.webAppUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    token: syncConfig.apiToken,
+                    action: 'groq',
+                    text: teks,
+                    context: limitedContext
+                })
+            })
+            .then(res => res.json())
+            .then(data => resolve(data))
+            .catch(err => reject(err));
         });
     }
 
@@ -6626,7 +6614,7 @@
         if (navigator.onLine && syncConfig.webAppUrl) {
             tambahChat('system', '⏳ Sebentar ya, saya pahami dulu maksudnya...');
             try {
-                const hasil = await fetchGroqJSONP(teks, { intentSaatIni: voiceWizard.intent, dataTerisi: voiceWizard.data });
+                const hasil = await fetchGroq(teks, { intentSaatIni: voiceWizard.intent, dataTerisi: voiceWizard.data });
                 if (hasil.success && hasil.data) {
                     let aiData = hasil.data.data || {};
                     if (aiData.intent) voiceWizard.intent = aiData.intent;
