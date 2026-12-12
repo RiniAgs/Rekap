@@ -2018,6 +2018,17 @@
       document.getElementById('syncTokenInput').value = '';
       document.getElementById('syncConfigModal').classList.remove('hidden');
     }
+    
+    function handleSyncButton() {
+    // Jika sudah ada URL dan Token, maka tombol berfungsi untuk memutus koneksi (Lepas Sync)
+    if (syncConfig && syncConfig.webAppUrl && syncConfig.apiToken) {
+        lepasSync();
+    } 
+    // Jika belum tersambung, buka modal untuk memasukkan Token
+    else {
+        bukaModalSync();
+    }
+}
 
     function bukaModalKonflik() {
       if (daftarKonflik.length === 0) return;
