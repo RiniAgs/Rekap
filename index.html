@@ -6635,6 +6635,23 @@
         isVoiceProcessing = false;
       }
     }
+    
+    function mergeVoiceData(newData) {
+        if (newData.status === 'not-found') {
+            voiceWizard.data.nama = newData.nama;
+            voiceWizard.data.selected = null;
+        } else if (newData.selected) {
+            voiceWizard.data.nama = newData.selected.nama;
+            voiceWizard.data.selected = newData.selected;
+            voiceWizard.data.kategori = newData.selected.kategori || 'Bahan Baku Utama';
+        } else if (newData.nama) {
+            voiceWizard.data.nama = newData.nama;
+        }
+        if (newData.qtyVoice !== null) voiceWizard.data.qtyVoice = newData.qtyVoice;
+        if (newData.hargaVoice !== null) voiceWizard.data.hargaVoice = newData.hargaVoice;
+        if (newData.unit) voiceWizard.data.unit = newData.unit;
+        if (newData.mode) voiceWizard.data.mode = newData.mode;
+    }
 
     function cekDanKonfirmasi() {
        let missing = [];
