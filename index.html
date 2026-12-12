@@ -6760,7 +6760,7 @@
     function konfirmasiData() {
       voiceWizard.step = 'KONFIRMASI';
       let info = `${voiceWizard.intent === 'buat-menu' ? 'Menu' : 'Bahan'}: ${voiceWizard.data.nama}`;
-      
+      if (voiceWizard.data.unit) info += ` (${voiceWizard.data.unit})`; 
       if (voiceWizard.data.qtyVoice !== null) info += `, Jumlah: ${voiceWizard.data.qtyVoice} ${voiceWizard.data.mode === 'persen' ? '%' : 'Porsi'}`;
       if (voiceWizard.data.hargaVoice !== null) info += `, Harga: ${formatRupiah(voiceWizard.data.hargaVoice)}`;
       
@@ -6775,8 +6775,9 @@
 
     function prosesSelesaiItem() {
       let info = `✅ ${voiceWizard.data.nama}`;
+  if (voiceWizard.data.unit) info += ` (${voiceWizard.data.unit})`;
       if (voiceWizard.data.qtyVoice !== null) info += ` ${voiceWizard.data.qtyVoice} ${voiceWizard.data.mode === 'persen' ? '%' : 'Porsi'}`;
-      if (voiceWizard.data.hargaVoice !== null) info += ` (Rp ${formatRupiah(voiceWizard.data.hargaVoice)})`;
+      if (voiceWizard.data.hargaVoice !== null) info += ` (${formatRupiah(voiceWizard.data.hargaVoice)})`;
       
       if (!voiceWizard.data.list) voiceWizard.data.list = [];
       voiceWizard.data.list.push({ ...voiceWizard.data });
@@ -6796,8 +6797,7 @@
       }
     }
 
-    function eksekusiVoiceWizard() {
-      if (isVoiceProcessing) return; 
+    function eksekusiVoiceWizard() {; 
       isVoiceProcessing = true;
 
       hentikanMendengar();
@@ -7606,6 +7606,88 @@
       }).catch(err => console.log('Service Worker gagal:', err));
     }
   }
+
+  async function tesAICommand() {
+  console.clear();
+  console.log("%c🚀 MEMULAI TES KECERDASAN GROQ AI", "color: #0ea5e9; font-weight: bold; font-size: 16px;");
+  
+  const delay = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // Skenario pengujian
+  const testCases = [
+    { 
+      text: "tadi pagi aku habis keluar uang 50 ribu buat beli ayam sekilo", 
+      context: { daftarTersedia: ["Ayam", "Bumbu Ayam", "Beras"] }, 
+      role: "satpam" 
+    },
+    { 
+      text: "jual ayam geprek 3 porsi", 
+      context: { daftarMenu: ["Ayam Geprek", "Es Teh", "Nasi Goreng"] }, 
+      role: "satpam" 
+    },
+    { 
+      text: "beli gas lpg 50 persen", 
+      context: { daftarTersedia: ["Gas LPG", "Minyak Goreng"] }, 
+      role: "satpam" 
+    },
+    { 
+      text: "basi ayam 2 porsi", 
+      context: { daftarBahan: ["Ayam", "Beras"] }, 
+      role: "satpam" 
+    },
+    { 
+      text: "beli ayam", 
+      context: { daftarTersedia: ["Ayam"] }, 
+      role: "satpam" 
+    },
+    { 
+      text: "salah harga, harusnya 60 ribu", 
+      context: { chatLog: [{ role: 'user', text: 'beli ayam 50rb' }] }, 
+      role: "polisi" 
+    }
+  ];
+
+  for (let i = 0; i < testCases.length; i++) {
+    const tc = testCases[i];
+    console.log(`\n%c[SKENARIO ${i+1}] (Role: ${tc.role.toUpperCase()})`, "color: #d97706; font-weight: bold;");
+    console.log(`👤 Input   : "${tc.text}"`);
+    
+    try {
+      console.log("⏳ Menunggu respon dari Groq AI...");
+      
+      // Memanggil fungsi fetchGroq yang ada di aplikasi Anda
+      const res = await fetchGroq(tc.text, tc.context, tc.role);
+      
+      if (res && res.success) {
+        console.log(`%c✅ AI BERHASIL MERESPON!`, "color: #10b981; font-weight: bold;");
+        console.log(`🤖 Balasan :`, res.data.reply ? `"${res.data.reply}"` : "(Tidak ada balasan)");
+        
+        if (res.data.data) {
+            console.log(`🧠 Intent  :`, res.data.data.intent || "-");
+            console.log(`📦 Data    :`, {
+                Nama: res.data.data.nama,
+                Qty: res.data.data.qty,
+                Harga: res.data.data.harga,
+                Unit: res.data.data.unit
+            });
+        }
+      } else {
+        console.error(`❌ AI GAGAL:`, res ? res.message : "Unknown error");
+      }
+    } catch (err) {
+      console.error(`💥 Error Sistem:`, err);
+    }
+    
+    // Jeda 1.5 detik agar console tidak terlalu cepat dan mudah dibaca
+    await delay(1500); 
+  }
+
+  console.log("\n%c🏁 TES SELESAI! Periksa apakah AI memahami bahasa natural dan konteksnya.", "color: #0ea5e9; font-weight: bold; font-size: 16px;");
+}
+
+// Jalankan pengujian
+tesAICommand();
+
   </script>
 </body>
 </html>
