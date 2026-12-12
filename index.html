@@ -6384,7 +6384,7 @@
                         '&text=' + encodeURIComponent(teks) + 
                         '&context=' + encodeURIComponent(JSON.stringify(limitedContext)) + 
                         '&callback=' + callbackName;
-                        
+            console.log("CEK URL INI:", url);            
             script.src = url;
             script.onerror = function() {
                 delete window[callbackName];
