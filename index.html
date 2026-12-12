@@ -6607,57 +6607,13 @@
 
         // 5. Fallback ke Groq (Jika Lokal Gagal/Bingung)
         if (navigator.onLine && syncConfig.webAppUrl) {
-            tambahChat('system', '⏳ Sebentar ya, saya pahami dulu maksudnya...');
-            try {
-                const hasil = await fetchGroq(teks, { intentSaatIni: voiceWizard.intent, dataTerisi: voiceWizard.data });
-                if (hasil.success && hasil.data) {
-                    let aiData = hasil.data.data || {};
-                    if (aiData.intent) voiceWizard.intent = aiData.intent;
-                    
-                    if (aiData.nama) voiceWizard.data.nama = aiData.nama;
-                    if (aiData.qty) voiceWizard.data.qtyVoice = aiData.qty;
-                    if (aiData.unit) voiceWizard.data.unit = aiData.unit;
-                    if (aiData.harga) voiceWizard.data.hargaVoice = aiData.harga;
-                    if (aiData.porsiAwal) voiceWizard.data.qtyVoice = aiData.porsiAwal;
-                    
-                    if (aiData.nama && !voiceWizard.data.selected) {
-                        let listSource = voiceWizard.intent === 'jual' ? state.menuList : state.masterTMP;
-                        let hasilCari = cariNamaDiDatabase(aiData.nama, listSource);
-                        if (hasilCari.selected) {
-                            voiceWizard.data.nama = hasilCari.selected.nama;
-                            voiceWizard.data.selected = hasilCari.selected;
-                        }
-                    }
-                    cekDanKonfirmasi();
-                }
-            } catch (e) {
-                console.warn("Groq gagal:", e);
-                balasSistem('Maaf, sistem AI sedang sibuk. Silakan ulangi atau ketik manual.');
-            }
-        } else {
-            balasSistem('Maaf, koneksi terputus. Silakan ulangi dengan format standar (misal: Beli ayam 1 kg).');
-        }
-
-      } catch (err) {
-        console.error("Voice Error:", err);
-        showToast("Gagal memproses, coba lagi.", "error");
-      } finally {
-        isVoiceProcessing = false;
-      }
-    }
-
-          // --- FALLBACK GROQ ---
-        // 5. Fallback ke Groq (Jika Lokal Gagal/Bingung)
-        if (navigator.onLine && syncConfig.webAppUrl) {
             tambahChat('system', '⏳ Sebentar ya, Satpam AI kami sedang mengecek...');
             try {
-                // Tentukan Role: Jika user sedang koreksi, panggil Polisi (Key 2). Jika tidak, panggil Satpam (Key 1)
                 let roleAI = (voiceWizard.step === 'PILIH_KOREKSI' || voiceWizard.step.startsWith('WAITING_FIX')) ? 'polisi' : 'satpam';
                 
-                // Jika memanggil Polisi, kirim riwayat chat agar AI tahu apa yang salah
                 let contextData = { intentSaatIni: voiceWizard.intent, dataTerisi: voiceWizard.data };
                 if (roleAI === 'polisi') {
-                    contextData.chatLog = chatLog; // Kirim riwayat obrolan
+                    contextData.chatLog = chatLog; 
                 }
 
                 const hasil = await fetchGroq(teks, contextData, roleAI);
@@ -6680,7 +6636,6 @@
                         }
                     }
                     
-                    // Jika AI memberikan balasan (misal: "Oke sudah saya perbaiki"), tampilkan
                     if (hasil.data.reply) tambahChat('system', hasil.data.reply);
 
                     cekDanKonfirmasi();
@@ -6689,15 +6644,17 @@
                 console.warn("Groq gagal:", e);
                 balasSistem('Maaf, Satpam & Polisi AI sedang sibuk. Silakan ketik manual.');
             }
+        } else {
+            balasSistem('Maaf, koneksi terputus. Silakan ulangi dengan format standar (misal: Beli ayam 1 kg).');
         }
 
-        } catch (err) {
-          console.error("Voice Error:", err);
-          showToast("Gagal memproses, coba lagi.", "error");
-        } finally {
-          isVoiceProcessing = false;
-        }
+      } catch (err) {
+        console.error("Voice Error:", err);
+        showToast("Gagal memproses, coba lagi.", "error");
+      } finally {
+        isVoiceProcessing = false;
       }
+    }
 
     function mergeVoiceData(newData) {
         // Hanya update nama jika memang ada nama baru yang valid
