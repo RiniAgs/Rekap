@@ -6368,13 +6368,14 @@
             
             window[callbackName] = function(data) {
                 delete window[callbackName];
-                document.body.removeChild(script);
+                if (script.parentNode) document.body.removeChild(script);
                 resolve(data);
             };
             
+            // Batasi data maksimal 20 item agar URL tidak terlalu panjang (Penyebab JSONP Gagal)
             let limitedContext = { ...context };
-            if (limitedContext.daftarTersedia && limitedContext.daftarTersedia.length > 50) {
-                limitedContext.daftarTersedia = limitedContext.daftarTersedia.slice(0, 50);
+            if (limitedContext.daftarTersedia && limitedContext.daftarTersedia.length > 20) {
+                limitedContext.daftarTersedia = limitedContext.daftarTersedia.slice(0, 20);
             }
 
             const url = syncConfig.webAppUrl + 
@@ -6387,10 +6388,19 @@
             script.src = url;
             script.onerror = function() {
                 delete window[callbackName];
-                document.body.removeChild(script);
-                reject(new Error('JSONP request failed'));
+                if (script.parentNode) document.body.removeChild(script);
+                reject(new Error('JSONP request failed (Cek koneksi atau URL Apps Script)'));
             };
             document.body.appendChild(script);
+
+            // Timeout 15 detik jika AI terlalu lama merespons
+            setTimeout(() => {
+                if (window[callbackName]) {
+                    delete window[callbackName];
+                    if (script.parentNode) document.body.removeChild(script);
+                    reject(new Error('JSONP timeout'));
+                }
+            }, 15000);
         });
     }
 
