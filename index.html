@@ -4350,16 +4350,27 @@
       let totalInvestasiBesok = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          // Gunakan Total Porsi dari Riwayat Belanja (Sama persis dengan Spreadsheet)
-          const totalPorsiBeli = state.riwayatBelanja
-              .filter(r => r.nama.toLowerCase() === b.nama.toLowerCase())
-              .reduce((sum, r) => sum + (Number(r.porsiAwal) || 0), 0);
-          const hargaPerPorsi = totalPorsiBeli > 0 ? (b.totalModal / totalPorsiBeli) : 0;
-          totalInvestasiBesok += Math.round(hargaPerPorsi * (parseFloat(b.sisaPorsi) || 0));
+          // Persis seperti SUMIF di Spreadsheet
+          let totalPorsiBeli = 0;
+          state.riwayatBelanja.forEach(r => {
+            if (String(r.nama).toLowerCase().trim() === String(b.nama).toLowerCase().trim()) {
+              totalPorsiBeli += (Number(r.porsiAwal) || 0);
+            }
+          });
+
+          // Persis seperti IFERROR(..., 1)
+          let pembagi = totalPorsiBeli === 0 ? 1 : totalPorsiBeli;
+          
+          // (E / pembagi) * F
+          let nilaiSisa = (b.totalModal / pembagi) * (parseFloat(b.sisaPorsi) || 0);
+          totalInvestasiBesok += nilaiSisa;
         } else if (b.mode === 'persen') {
-          totalInvestasiBesok += Math.round((b.totalModal * (Number(b.persenSisa) || 0)) / 100);
+          // (E * (G / 100))
+          totalInvestasiBesok += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
         }
       });
+      // Bulatkan di akhir saja
+      totalInvestasiBesok = Math.round(totalInvestasiBesok);
 
       document.getElementById('kpiOmzet').textContent = formatRupiah(omzet);
       document.getElementById('kpiTotalBelanja').textContent = formatRupiah(totalModalBelanja);
@@ -4525,15 +4536,27 @@
       let totalInvestasi = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          const totalPorsiBeli = state.riwayatBelanja
-              .filter(r => r.nama.toLowerCase() === b.nama.toLowerCase())
-              .reduce((sum, r) => sum + (Number(r.porsiAwal) || 0), 0);
-          const hargaPerPorsi = totalPorsiBeli > 0 ? (b.totalModal / totalPorsiBeli) : 0;
-          totalInvestasi += Math.round(hargaPerPorsi * (parseFloat(b.sisaPorsi) || 0));
-        } else {
-          totalInvestasi += Math.round((b.totalModal * (Number(b.persenSisa) || 0)) / 100);
+          // Persis seperti SUMIF di Spreadsheet
+          let totalPorsiBeli = 0;
+          state.riwayatBelanja.forEach(r => {
+            if (String(r.nama).toLowerCase().trim() === String(b.nama).toLowerCase().trim()) {
+              totalPorsiBeli += (Number(r.porsiAwal) || 0);
+            }
+          });
+
+          // Persis seperti IFERROR(..., 1)
+          let pembagi = totalPorsiBeli === 0 ? 1 : totalPorsiBeli;
+          
+          // (E / pembagi) * F
+          let nilaiSisa = (b.totalModal / pembagi) * (parseFloat(b.sisaPorsi) || 0);
+          totalInvestasiBesok += nilaiSisa;
+        } else if (b.mode === 'persen') {
+          // (E * (G / 100))
+          totalInvestasiBesok += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
         }
       });
+      // Bulatkan di akhir saja
+      totalInvestasiBesok = Math.round(totalInvestasi);
 
       const margin = omzet > 0 ? (labaKotor / omzet) * 100 : 0;
       const foodCost = omzet > 0 ? (modalTerjual / omzet) * 100 : 0;
@@ -5511,15 +5534,27 @@
       let totalInvestasi = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          const totalPorsiBeli = state.riwayatBelanja
-              .filter(r => r.nama.toLowerCase() === b.nama.toLowerCase())
-              .reduce((sum, r) => sum + (Number(r.porsiAwal) || 0), 0);
-          const hargaPerPorsi = totalPorsiBeli > 0 ? (b.totalModal / b.totalPorsiBeli) : 0;
-          totalInvestasi += Math.round(hargaPerPorsi * (parseFloat(b.sisaPorsi) || 0));
-        } else {
-          totalInvestasi += Math.round((b.totalModal * (Number(b.persenSisa) || 0)) / 100);
+          // Persis seperti SUMIF di Spreadsheet
+          let totalPorsiBeli = 0;
+          state.riwayatBelanja.forEach(r => {
+            if (String(r.nama).toLowerCase().trim() === String(b.nama).toLowerCase().trim()) {
+              totalPorsiBeli += (Number(r.porsiAwal) || 0);
+            }
+          });
+
+          // Persis seperti IFERROR(..., 1)
+          let pembagi = totalPorsiBeli === 0 ? 1 : totalPorsiBeli;
+          
+          // (E / pembagi) * F
+          let nilaiSisa = (b.totalModal / pembagi) * (parseFloat(b.sisaPorsi) || 0);
+          totalInvestasiBesok += nilaiSisa;
+        } else if (b.mode === 'persen') {
+          // (E * (G / 100))
+          totalInvestasiBesok += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
         }
       });
+      // Bulatkan di akhir saja
+      totalInvestasiBesok = Math.round(totalInvestasi);
 
       let totalPotensiOmzet = 0;
       if (filterPotensiAktif === 'estimasi') {
