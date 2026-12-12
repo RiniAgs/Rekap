@@ -4350,27 +4350,21 @@
       let totalInvestasiBesok = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          // Persis seperti SUMIF di Spreadsheet
           let totalPorsiBeli = 0;
           state.riwayatBelanja.forEach(r => {
-            if (String(r.nama).toLowerCase().trim() === String(b.nama).toLowerCase().trim()) {
+            if (String(r.nama).trim().toLowerCase() === String(b.nama).trim().toLowerCase()) {
               totalPorsiBeli += (Number(r.porsiAwal) || 0);
             }
           });
 
-          // Persis seperti IFERROR(..., 1)
           let pembagi = totalPorsiBeli === 0 ? 1 : totalPorsiBeli;
-          
-          // (E / pembagi) * F
           let nilaiSisa = (b.totalModal / pembagi) * (parseFloat(b.sisaPorsi) || 0);
-          totalInvestasiBesok += nilaiSisa;
+          totalInvestasi += nilaiSisa;
         } else if (b.mode === 'persen') {
-          // (E * (G / 100))
-          totalInvestasiBesok += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
+          totalInvestasi += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
         }
       });
-      // Bulatkan di akhir saja
-      totalInvestasiBesok = Math.round(totalInvestasiBesok);
+      totalInvestasi = Math.round(totalInvestasiBesok);
 
       document.getElementById('kpiOmzet').textContent = formatRupiah(omzet);
       document.getElementById('kpiTotalBelanja').textContent = formatRupiah(totalModalBelanja);
@@ -4536,27 +4530,21 @@
       let totalInvestasi = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          // Persis seperti SUMIF di Spreadsheet
           let totalPorsiBeli = 0;
           state.riwayatBelanja.forEach(r => {
-            if (String(r.nama).toLowerCase().trim() === String(b.nama).toLowerCase().trim()) {
+            if (String(r.nama).trim().toLowerCase() === String(b.nama).trim().toLowerCase()) {
               totalPorsiBeli += (Number(r.porsiAwal) || 0);
             }
           });
 
-          // Persis seperti IFERROR(..., 1)
           let pembagi = totalPorsiBeli === 0 ? 1 : totalPorsiBeli;
-          
-          // (E / pembagi) * F
           let nilaiSisa = (b.totalModal / pembagi) * (parseFloat(b.sisaPorsi) || 0);
-          totalInvestasiBesok += nilaiSisa;
+          totalInvestasi += nilaiSisa;
         } else if (b.mode === 'persen') {
-          // (E * (G / 100))
-          totalInvestasiBesok += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
+          totalInvestasi += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
         }
       });
-      // Bulatkan di akhir saja
-      totalInvestasiBesok = Math.round(totalInvestasi);
+      totalInvestasi = Math.round(totalInvestasi);
 
       const margin = omzet > 0 ? (labaKotor / omzet) * 100 : 0;
       const foodCost = omzet > 0 ? (modalTerjual / omzet) * 100 : 0;
@@ -5534,27 +5522,21 @@
       let totalInvestasi = 0;
       state.bahanStok.forEach(b => {
         if (b.mode === 'porsi') {
-          // Persis seperti SUMIF di Spreadsheet
           let totalPorsiBeli = 0;
           state.riwayatBelanja.forEach(r => {
-            if (String(r.nama).toLowerCase().trim() === String(b.nama).toLowerCase().trim()) {
+            if (String(r.nama).trim().toLowerCase() === String(b.nama).trim().toLowerCase()) {
               totalPorsiBeli += (Number(r.porsiAwal) || 0);
             }
           });
 
-          // Persis seperti IFERROR(..., 1)
           let pembagi = totalPorsiBeli === 0 ? 1 : totalPorsiBeli;
-          
-          // (E / pembagi) * F
           let nilaiSisa = (b.totalModal / pembagi) * (parseFloat(b.sisaPorsi) || 0);
-          totalInvestasiBesok += nilaiSisa;
+          totalInvestasi += nilaiSisa;
         } else if (b.mode === 'persen') {
-          // (E * (G / 100))
-          totalInvestasiBesok += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
+          totalInvestasi += b.totalModal * ((Number(b.persenSisa) || 0) / 100);
         }
       });
-      // Bulatkan di akhir saja
-      totalInvestasiBesok = Math.round(totalInvestasi);
+      totalInvestasi = Math.round(totalInvestasi);
 
       let totalPotensiOmzet = 0;
       if (filterPotensiAktif === 'estimasi') {
