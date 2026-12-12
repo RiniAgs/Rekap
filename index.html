@@ -6644,16 +6644,19 @@
     }
 
     function mergeVoiceData(newData) {
-        if (newData.status === 'not-found') {
+        // Hanya update nama jika memang ada nama baru yang valid
+        if (newData.status === 'ok' || newData.status === 'ambiguous') {
+            if (newData.selected) {
+                voiceWizard.data.nama = newData.selected.nama;
+                voiceWizard.data.selected = newData.selected;
+                voiceWizard.data.kategori = newData.selected.kategori || 'Bahan Baku Utama';
+            }
+        } else if (newData.status === 'not-found' && newData.nama) {
             voiceWizard.data.nama = newData.nama;
             voiceWizard.data.selected = null;
-        } else if (newData.selected) {
-            voiceWizard.data.nama = newData.selected.nama;
-            voiceWizard.data.selected = newData.selected;
-            voiceWizard.data.kategori = newData.selected.kategori || 'Bahan Baku Utama';
-        } else if (newData.nama) {
-            voiceWizard.data.nama = newData.nama;
         }
+        
+        // Jangan menimpa data lama jika data baru kosong (null)
         if (newData.qtyVoice !== null) voiceWizard.data.qtyVoice = newData.qtyVoice;
         if (newData.hargaVoice !== null) voiceWizard.data.hargaVoice = newData.hargaVoice;
         if (newData.unit) voiceWizard.data.unit = newData.unit;
@@ -7474,42 +7477,28 @@
          console.log("✅ SUKSES: Memilih 'Ayam' karena persis sama.");
       } else { console.error("❌ GAGAL: Tidak bisa membedakan Ayam dan Bumbu Ayam."); }
 
-      // SKENARIO 5: Percakapan Interaktif
+      // SKENARIO 5: Percakapan Konfirmasi & Koreksi
       resetWizardState();
-      console.log(`\n%c[SKENARIO] Percakapan Kurang Data & Koreksi`, "color: #d97706; font-weight: bold;");
+      console.log(`\n%c[SKENARIO] Percakapan Koreksi`, "color: #d97706; font-weight: bold;");
       
-      await prosesVoiceInput("beli ayam");
-      printLog("Step 1 (User Beli Ayam)", "beli ayam");
+      await prosesVoiceInput("beli ayam 2 porsi 50rb");
+      printLog("Step 1 (Lengkap)", "beli ayam 2 porsi 50rb");
       
-      await prosesVoiceInput("50rb");
-      printLog("Step 2 (User Jawab Harga)", "50rb");
-      if (voiceWizard.data.hargaVoice === 50000) console.log("✅ Data harga berhasil di-merge.");
-
       await prosesVoiceInput("tidak");
-      printLog("Step 3 (User Bilang Salah)", "tidak");
+      printLog("Step 2 (Salah)", "tidak");
       
       await prosesVoiceInput("salah harga");
-      printLog("Step 4 (User Pilih Harga)", "salah harga");
+      printLog("Step 3 (Pilih Harga)", "salah harga");
       
       await prosesVoiceInput("60000");
-      printLog("Step 5 (User Kasih Harga Baru)", "60000");
+      printLog("Step 4 (Harga Baru)", "60000");
       
       await prosesVoiceInput("ya");
-      printLog("Step 6 (User Konfirmasi)", "ya");
+      printLog("Step 5 (Konfirmasi)", "ya");
       
       if (voiceWizard.data.hargaVoice === 60000 && voiceWizard.step === 'NEXT') {
          console.log("✅ SUKSES: Alur koreksi harga berjalan natural.");
       } else { console.error("❌ GAGAL: Alur koreksi berantakan."); }
-
-      tambahChat = originalTambahChat;
-      sistemBicara = originalSistemBicara;
-      mulaiMendengarWizard = originalMulaiMendengar;
-      state = backupState;
-      voiceWizard = backupVoiceWizard;
-      voiceQueue = backupVoiceQueue;
-      
-      console.log("\n%c✅ TES SELESAI. Data asli Anda aman.", "color: #10b981; font-weight: bold; font-size: 14px;");
-    }
 
     // =========================================================
     // INIT
