@@ -1883,37 +1883,55 @@
       // =========================================================
       // SYNC SPREADSHEET
       // =========================================================
-      function muatKonfigurasiSync() {
-        try {
-          const rawCfg = localStorage.getItem(SYNC_CONFIG_KEY);
-          if (rawCfg) {
-            const parsed = JSON.parse(rawCfg);
-            syncConfig = { webAppUrl: String(parsed.webAppUrl || '').trim(), apiToken: String(parsed.apiToken || '').trim() };
-          }
-          const rawQ = localStorage.getItem(SYNC_QUEUE_KEY);
-          syncQueue = rawQ ? JSON.parse(rawQ) : [];
-          const rawD = localStorage.getItem(DELETED_IDS_KEY);
-          if (rawD) {
-            const parsed = JSON.parse(rawD);
-            pendingDeletedIds = {
-              bahanStok: Array.isArray(parsed.bahanStok) ? parsed.bahanStok : [],
-              riwayatBelanja: Array.isArray(parsed.riwayatBelanja) ? parsed.riwayatBelanja : [],
-              menuList: Array.isArray(parsed.menuList) ? parsed.menuList : [],
-              penjualanList: Array.isArray(parsed.penjualanList) ? parsed.penjualanList : [],
-              statusKeluarList: Array.isArray(parsed.statusKeluarList) ? parsed.statusKeluarList : [],
-              masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : [],
-              rencanaBelanja: Array.isArray(parsed.rencanaBelanja) ? parsed.rencanaBelanja : []
-            };
-          }
-          const rawT = localStorage.getItem(TRASH_KEY);
-          trashBin = rawT ? JSON.parse(rawT) : [];
-        } catch (e) {
-          syncConfig = { webAppUrl: '', apiToken: '' };
-          syncQueue = [];
-          pendingDeletedIds = { bahanStok: [], riwayatBelanja: [], menuList: [], penjualanList: [], statusKeluarList: [], masterTMP: [], rencanaBelanja: [] };
+    function muatKonfigurasiSync() {
+      // 1. Muat Config Token (Terpisah)
+      try {
+        const rawCfg = localStorage.getItem(SYNC_CONFIG_KEY);
+        if (rawCfg) {
+          const parsed = JSON.parse(rawCfg);
+          syncConfig = { webAppUrl: String(parsed.webAppUrl || '').trim(), apiToken: String(parsed.apiToken || '').trim() };
         }
-        updateStatusSyncUI();
+      } catch (e) {
+        syncConfig = { webAppUrl: '', apiToken: '' };
       }
+
+      // 2. Muat Antrean Sync (Terpisah)
+      try {
+        const rawQ = localStorage.getItem(SYNC_QUEUE_KEY);
+        syncQueue = rawQ ? JSON.parse(rawQ) : [];
+        if (!Array.isArray(syncQueue)) syncQueue = [];
+      } catch (e) {
+        syncQueue = [];
+      }
+
+      // 3. Muat Deleted IDs (Terpisah)
+      try {
+        const rawD = localStorage.getItem(DELETED_IDS_KEY);
+        if (rawD) {
+          const parsed = JSON.parse(rawD);
+          pendingDeletedIds = {
+            bahanStok: Array.isArray(parsed.bahanStok) ? parsed.bahanStok : [],
+            riwayatBelanja: Array.isArray(parsed.riwayatBelanja) ? parsed.riwayatBelanja : [],
+            menuList: Array.isArray(parsed.menuList) ? parsed.menuList : [],
+            penjualanList: Array.isArray(parsed.penjualanList) ? parsed.penjualanList : [],
+            statusKeluarList: Array.isArray(parsed.statusKeluarList) ? parsed.statusKeluarList : [],
+            masterTMP: Array.isArray(parsed.masterTMP) ? parsed.masterTMP : [],
+            rencanaBelanja: Array.isArray(parsed.rencanaBelanja) ? parsed.rencanaBelanja : []
+          };
+        }
+      } catch (e) { }
+
+      // 4. Muat Tong Sampah / Trash (Terpisah)
+      try {
+        const rawT = localStorage.getItem(TRASH_KEY);
+        trashBin = rawT ? JSON.parse(rawT) : [];
+        if (!Array.isArray(trashBin)) trashBin = [];
+      } catch (e) { 
+        trashBin = []; 
+      }
+
+      updateStatusSyncUI();
+    }
 
       function catatHapus(sheetKey, id) {
         if (!pendingDeletedIds[sheetKey]) pendingDeletedIds[sheetKey] = [];
